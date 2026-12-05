@@ -78,139 +78,138 @@ class _DroneDashboardScreenState extends State<DroneDashboardScreen> {
                 categories.length;
             _selectCategory(categories[next], explicitDirection: direction);
           },
-          child: Stack(
-            children: [
-              // 1. Full-bleed sky-blue to white background extending into status bar
-              Positioned.fill(
-                child: DecoratedBox(
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
-                    image: DecorationImage(
-                      image: AssetImage('assets/app_bg.png'),
-                      alignment: Alignment.topCenter,
-                      fit: BoxFit.fitWidth,
-                    ),
-                  ),
-                  // Subtle atmospheric scrim to guarantee text legibility on any sky hue
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            child: Stack(
+              children: [
+                // Background stays at the top of the scrollable content.
+                Positioned.fill(
                   child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        stops: const [0.0, 0.35, 0.75],
-                        colors: [
-                          Colors.white.withValues(alpha: 0.12),
-                          Colors.white.withValues(alpha: 0.28),
-                          Colors.white.withValues(alpha: 0.92),
-                        ],
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      image: DecorationImage(
+                        image: AssetImage('assets/app_bg.png'),
+                        alignment: Alignment.topCenter,
+                        fit: BoxFit.fitWidth,
                       ),
                     ),
-                  ),
-                ),
-              ),
-
-              // 2. Scrollable foreground content
-              SafeArea(
-                bottom: false,
-                child: SingleChildScrollView(
-                  physics: const BouncingScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(18, 12, 18, 110),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildTopNav(context),
-                      const SizedBox(height: 20),
-
-                      // Hero header with subtle depth for sky-blue contrast
-                      Text(
-                        'Choose your drone',
-                        style: TextStyle(
-                          fontSize: 29,
-                          fontWeight: FontWeight.w800,
-                          color: _inkPrimary,
-                          letterSpacing: -0.6,
-                          height: 1.15,
-                          shadows: [
-                            Shadow(
-                              color: Colors.white.withValues(alpha: 0.7),
-                              blurRadius: 12,
-                              offset: const Offset(0, 1),
-                            ),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          stops: const [0.0, 0.35, 0.75],
+                          colors: [
+                            Colors.white.withValues(alpha: 0.12),
+                            Colors.white.withValues(alpha: 0.28),
+                            Colors.white.withValues(alpha: 0.92),
                           ],
                         ),
                       ),
-                      const SizedBox(height: 6),
-
-                      // Subtle glass pill hint for swipe affordance
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.swipe_rounded,
-                            size: 15,
-                            color: _inkSecondary.withValues(alpha: 0.85),
-                          ),
-                          const SizedBox(width: 6),
-                          const Text(
-                            'Swipe left or right to switch modes',
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w500,
-                              color: _inkSecondary,
-                              letterSpacing: -0.1,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Frosted glass segmented control
-                      DroneTypeSelector(
-                        selectedCategory: _selectedCategory,
-                        onSelected: _selectCategory,
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Interactive 3D Showcase
-                      Drone3DShowcase(
-                        selectedCategory: _selectedCategory,
-                        slideDirection: _slideDirection,
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Smoothly animated Info Card transition
-                      AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 340),
-                        switchInCurve: Curves.easeOutCubic,
-                        switchOutCurve: Curves.easeInCubic,
-                        transitionBuilder: (child, animation) {
-                          final offsetTween = Tween<Offset>(
-                            begin: Offset(_slideDirection * 0.06, 0),
-                            end: Offset.zero,
-                          );
-                          return FadeTransition(
-                            opacity: animation,
-                            child: SlideTransition(
-                              position: offsetTween.animate(animation),
-                              child: child,
-                            ),
-                          );
-                        },
-                        child: KeyedSubtree(
-                          key: ValueKey(_selectedCategory),
-                          child: DroneInfoCard(droneInfo: droneInfo),
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-
-                      _PrimaryGlassCta(
-                        label: 'Next: Book Service',
-                        onTap: _onBookService,
-                      ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+                SafeArea(
+                  bottom: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 12, 18, 110),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildTopNav(context),
+                        const SizedBox(height: 20),
+
+                        // Hero header with subtle depth for sky-blue contrast
+                        Text(
+                          'Choose your drone',
+                          style: TextStyle(
+                            fontSize: 29,
+                            fontWeight: FontWeight.w800,
+                            color: _inkPrimary,
+                            letterSpacing: -0.6,
+                            height: 1.15,
+                            shadows: [
+                              Shadow(
+                                color: Colors.white.withValues(alpha: 0.7),
+                                blurRadius: 12,
+                                offset: const Offset(0, 1),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+
+                        // Subtle glass pill hint for swipe affordance
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.swipe_rounded,
+                              size: 15,
+                              color: _inkSecondary.withValues(alpha: 0.85),
+                            ),
+                            const SizedBox(width: 6),
+                            const Text(
+                              'Swipe left or right to switch modes',
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w500,
+                                color: _inkSecondary,
+                                letterSpacing: -0.1,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+
+                        // Frosted glass segmented control
+                        DroneTypeSelector(
+                          selectedCategory: _selectedCategory,
+                          onSelected: _selectCategory,
+                        ),
+                        const SizedBox(height: 16),
+
+                        // Interactive 3D Showcase
+                        Drone3DShowcase(
+                          selectedCategory: _selectedCategory,
+                          slideDirection: _slideDirection,
+                        ),
+                        const SizedBox(height: 16),
+
+                        // Smoothly animated Info Card transition
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 340),
+                          switchInCurve: Curves.easeOutCubic,
+                          switchOutCurve: Curves.easeInCubic,
+                          transitionBuilder: (child, animation) {
+                            final offsetTween = Tween<Offset>(
+                              begin: Offset(_slideDirection * 0.06, 0),
+                              end: Offset.zero,
+                            );
+                            return FadeTransition(
+                              opacity: animation,
+                              child: SlideTransition(
+                                position: offsetTween.animate(animation),
+                                child: child,
+                              ),
+                            );
+                          },
+                          child: KeyedSubtree(
+                            key: ValueKey(_selectedCategory),
+                            child: DroneInfoCard(droneInfo: droneInfo),
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+
+                        _PrimaryGlassCta(
+                          label: 'Next: Book Service',
+                          onTap: _onBookService,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
