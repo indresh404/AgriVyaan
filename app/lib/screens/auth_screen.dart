@@ -470,9 +470,7 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
           const SizedBox(height: 16),
 
           OutlinedButton(
-            onPressed: () {
-              _handleDirectDemoLogin();
-            },
+            onPressed: _isLoading ? null : _handleDirectDemoLogin,
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 16),
               side: BorderSide(color: Colors.grey.shade300),
@@ -480,10 +478,19 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
                 borderRadius: BorderRadius.circular(12),
               ),
             ),
-            child: const Text(
-              'Demo / Quick Access Login',
-              style: TextStyle(fontWeight: FontWeight.w600, color: Colors.black87),
-            ),
+            child: _isLoading
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text(
+                    'Demo / Quick Access Login',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: Colors.black87,
+                    ),
+                  ),
           ),
           const SizedBox(height: 32),
 
@@ -1036,8 +1043,9 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
     }
   }
 
-  void _handleDirectDemoLogin() {
+  Future<void> _handleDirectDemoLogin() async {
     final appState = AppStateProvider.of(context);
+    setState(() => _isLoading = true);
     appState.setLanguage(_selectedLangCode);
     final profile = FarmerProfile(
       name: 'Demo Farmer',
@@ -1049,6 +1057,10 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
       areaUnit: 'acres',
       mainCrop: 'Cotton',
     );
-    appState.loginDemo(profile);
+    try {
+      await appState.loginDemo(profile);
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 }

@@ -46,7 +46,75 @@ class AgrivyaanApp extends StatelessWidget {
         title: 'Agrivyaan',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.theme,
-        home: const AppShell(),
+        home: const _StartupGate(),
+      ),
+    );
+  }
+}
+
+class _StartupGate extends StatefulWidget {
+  const _StartupGate();
+
+  @override
+  State<_StartupGate> createState() => _StartupGateState();
+}
+
+class _StartupGateState extends State<_StartupGate> {
+  bool _minimumSplashTimeElapsed = false;
+  bool _initialRouteResolved = false;
+  bool _wasLoggedIn = false;
+  bool _showingLoginSplash = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Future<void>.delayed(const Duration(milliseconds: 2200), () {
+      if (mounted) setState(() => _minimumSplashTimeElapsed = true);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final appState = AppStateProvider.of(context);
+    if (!_minimumSplashTimeElapsed || !appState.isSessionReady) {
+      return const _SplashScreen();
+    }
+
+    // Initial app launch: the splash already ran, so route straight through.
+    if (!_initialRouteResolved) {
+      _initialRouteResolved = true;
+      _wasLoggedIn = appState.isLoggedIn;
+      return const AppShell();
+    }
+
+    // A new registration, OTP login, or demo login gets the same one-time
+    // splash before the dashboard is revealed.
+    if (!_wasLoggedIn && appState.isLoggedIn && !_showingLoginSplash) {
+      _wasLoggedIn = true;
+      _showingLoginSplash = true;
+      Future<void>.delayed(const Duration(milliseconds: 2200), () {
+        if (mounted) setState(() => _showingLoginSplash = false);
+      });
+      return const _SplashScreen();
+    }
+    _wasLoggedIn = appState.isLoggedIn;
+    if (_showingLoginSplash) return const _SplashScreen();
+    return const AppShell();
+  }
+}
+
+class _SplashScreen extends StatelessWidget {
+  const _SplashScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      backgroundColor: Colors.white,
+      body: SizedBox.expand(
+        child: Image(
+          image: AssetImage('assets/splash_screen.gif'),
+          fit: BoxFit.cover,
+        ),
       ),
     );
   }
@@ -201,17 +269,40 @@ class _AppShellState extends State<AppShell> {
                     ],
                     border: Border.all(color: Colors.grey.shade100),
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    alignment: Alignment.topCenter,
                     children: [
-                      _buildBottomNavItem(context, appState, 0,
-                          Icons.home_outlined, Icons.home_rounded, 'Home'),
-                      _buildBottomNavItem(context, appState, 1,
-                          Icons.eco_outlined, Icons.eco_rounded, 'My Fields'),
-                      _buildBottomNavItem(context, appState, 2,
-                          Icons.history_outlined, Icons.history_rounded, 'History'),
-                      _buildBottomNavItem(context, appState, 3,
-                          Icons.person_outline, Icons.person_rounded, 'Profile'),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                        children: [
+                          _buildBottomNavItem(context, appState, 0,
+                              Icons.home_outlined, Icons.home_rounded, 'Home'),
+                          _buildBottomNavItem(context, appState, 1,
+                              Icons.eco_outlined, Icons.eco_rounded, 'My Fields'),
+                          _buildBottomNavItem(context, appState, 2,
+                              Icons.history_outlined, Icons.history_rounded, 'History'),
+                          _buildBottomNavItem(context, appState, 3,
+                              Icons.person_outline, Icons.person_rounded, 'Profile'),
+                        ],
+                      ),
+                      Positioned(
+                        top: -22,
+                        child: Material(
+                          color: const Color(0xFF14532D),
+                          shape: const CircleBorder(),
+                          elevation: 7,
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: () => Navigator.push(context,
+                              MaterialPageRoute(builder: (_) => const ChatScreen())),
+                            child: const Padding(
+                              padding: EdgeInsets.all(15),
+                              child: Icon(Icons.mic_rounded, color: Colors.white, size: 25),
+                            ),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),

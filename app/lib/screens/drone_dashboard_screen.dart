@@ -1,10 +1,10 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../models/drone_type.dart';
 import '../widgets/dashboard/drone_3d_showcase.dart';
 import '../widgets/dashboard/drone_info_card.dart';
 import '../widgets/dashboard/drone_type_selector.dart';
-import '../widgets/dashboard/glass_container.dart';
-import '../widgets/dashboard/sky_background.dart';
 import 'scans_screen.dart';
 
 class DroneDashboardScreen extends StatefulWidget {
@@ -23,10 +23,29 @@ class DroneDashboardScreen extends StatefulWidget {
 
 class _DroneDashboardScreenState extends State<DroneDashboardScreen> {
   DroneCategory _selectedCategory = DroneCategory.survey;
-  bool _scanEnabled = true;
-  bool _sprayEnabled = true;
+  int _slideDirection = 1;
+
+  // Harmonized palette tuned for sky-blue -> white atmospheric backgrounds
+  static const _inkPrimary = Color(0xFF0B1F3A); // Crisp deep navy
+  static const _inkSecondary = Color(0xFF3A5374); // Cool slate blue
+  static const _brandGreen = Color(0xFF15803D); // Vibrant agri-emerald
+
+  void _selectCategory(DroneCategory category, {int? explicitDirection}) {
+    if (category == _selectedCategory) return;
+    final categories = DroneCategory.values;
+    final nextIndex = categories.indexOf(category);
+    final currentIndex = categories.indexOf(_selectedCategory);
+
+    HapticFeedback.selectionClick();
+    setState(() {
+      _slideDirection =
+          explicitDirection ?? (nextIndex >= currentIndex ? 1 : -1);
+      _selectedCategory = category;
+    });
+  }
 
   void _onBookService() {
+    HapticFeedback.mediumImpact();
     const target = ScansScreen();
     if (widget.onPushScreen != null) {
       widget.onPushScreen!(target);
@@ -42,65 +61,156 @@ class _DroneDashboardScreenState extends State<DroneDashboardScreen> {
   Widget build(BuildContext context) {
     final droneInfo = DroneTypeInfo.fromCategory(_selectedCategory);
 
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: SkyBackground(
-        child: SafeArea(
-          bottom: false,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 110),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildTopNav(context),
-                const SizedBox(height: 18),
-                const Text(
-                  'Select Drone Type',
-                  style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF191B24),
-                    letterSpacing: -0.4,
-                    height: 1.18,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      // Ensures status bar icons are crisp dark navy over the sky-blue top
+      value: SystemUiOverlayStyle.dark,
+      child: Scaffold(
+        backgroundColor: Colors.white,
+        body: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onHorizontalDragEnd: (details) {
+            final velocity = details.primaryVelocity ?? 0;
+            if (velocity.abs() < 220) return;
+            final categories = DroneCategory.values;
+            final current = categories.indexOf(_selectedCategory);
+            final direction = velocity < 0 ? 1 : -1;
+            final next = (current + direction + categories.length) %
+                categories.length;
+            _selectCategory(categories[next], explicitDirection: direction);
+          },
+          child: Stack(
+            children: [
+              // 1. Full-bleed sky-blue to white background extending into status bar
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    image: DecorationImage(
+                      image: AssetImage('assets/app_bg.png'),
+                      alignment: Alignment.topCenter,
+                      fit: BoxFit.fitWidth,
+                    ),
+                  ),
+                  // Subtle atmospheric scrim to guarantee text legibility on any sky hue
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        stops: const [0.0, 0.35, 0.75],
+                        colors: [
+                          Colors.white.withValues(alpha: 0.12),
+                          Colors.white.withValues(alpha: 0.28),
+                          Colors.white.withValues(alpha: 0.92),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Choose the right drone for your farm',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w400,
-                    color: Color(0xFF434655),
+              ),
+
+              // 2. Scrollable foreground content
+              SafeArea(
+                bottom: false,
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(18, 12, 18, 110),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildTopNav(context),
+                      const SizedBox(height: 20),
+
+                      // Hero header with subtle depth for sky-blue contrast
+                      Text(
+                        'Choose your drone',
+                        style: TextStyle(
+                          fontSize: 29,
+                          fontWeight: FontWeight.w800,
+                          color: _inkPrimary,
+                          letterSpacing: -0.6,
+                          height: 1.15,
+                          shadows: [
+                            Shadow(
+                              color: Colors.white.withValues(alpha: 0.7),
+                              blurRadius: 12,
+                              offset: const Offset(0, 1),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+
+                      // Subtle glass pill hint for swipe affordance
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.swipe_rounded,
+                            size: 15,
+                            color: _inkSecondary.withValues(alpha: 0.85),
+                          ),
+                          const SizedBox(width: 6),
+                          const Text(
+                            'Swipe left or right to switch modes',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w500,
+                              color: _inkSecondary,
+                              letterSpacing: -0.1,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Frosted glass segmented control
+                      DroneTypeSelector(
+                        selectedCategory: _selectedCategory,
+                        onSelected: _selectCategory,
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Interactive 3D Showcase
+                      Drone3DShowcase(
+                        selectedCategory: _selectedCategory,
+                        slideDirection: _slideDirection,
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Smoothly animated Info Card transition
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 340),
+                        switchInCurve: Curves.easeOutCubic,
+                        switchOutCurve: Curves.easeInCubic,
+                        transitionBuilder: (child, animation) {
+                          final offsetTween = Tween<Offset>(
+                            begin: Offset(_slideDirection * 0.06, 0),
+                            end: Offset.zero,
+                          );
+                          return FadeTransition(
+                            opacity: animation,
+                            child: SlideTransition(
+                              position: offsetTween.animate(animation),
+                              child: child,
+                            ),
+                          );
+                        },
+                        child: KeyedSubtree(
+                          key: ValueKey(_selectedCategory),
+                          child: DroneInfoCard(droneInfo: droneInfo),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+
+                      _PrimaryGlassCta(
+                        label: 'Next: Book Service',
+                        onTap: _onBookService,
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 14),
-                DroneTypeSelector(
-                  selectedCategory: _selectedCategory,
-                  onSelected: (category) {
-                    setState(() => _selectedCategory = category);
-                  },
-                ),
-                const SizedBox(height: 16),
-                Drone3DShowcase(
-                  selectedCategory: _selectedCategory,
-                  scanEnabled: _scanEnabled,
-                  sprayEnabled: _sprayEnabled,
-                  onToggleEffect: () {
-                    setState(() {
-                      if (_selectedCategory == DroneCategory.survey) {
-                        _scanEnabled = !_scanEnabled;
-                      } else {
-                        _sprayEnabled = !_sprayEnabled;
-                      }
-                    });
-                  },
-                ),
-                const SizedBox(height: 16),
-                DroneInfoCard(droneInfo: droneInfo),
-                const SizedBox(height: 18),
-                _buildPrimaryCta(),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -111,56 +221,49 @@ class _DroneDashboardScreenState extends State<DroneDashboardScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        _CircleGlassIconButton(
-          icon: Icons.arrow_back_rounded,
-          onTap: () {
-            if (widget.onBackPressed != null) {
-              widget.onBackPressed!();
-            } else if (Navigator.canPop(context)) {
-              Navigator.pop(context);
-            }
-          },
-        ),
-        Column(
+        Row(
           children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.eco_rounded,
-                  size: 22,
-                  color: const Color(0xFF14532D),
+            Container(
+              padding: const EdgeInsets.all(7),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.65),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.85),
                 ),
-                const SizedBox(width: 6),
-                const Text(
-                  'AgriVyaan',
-                  style: TextStyle(
-                    fontSize: 21,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF191B24),
-                    letterSpacing: -0.3,
-                  ),
-                ),
-              ],
+              ),
+              child: const Icon(
+                Icons.eco_rounded,
+                size: 21,
+                color: _brandGreen,
+              ),
             ),
-            const SizedBox(height: 1),
+            const SizedBox(width: 9),
             const Text(
-              'Smart Drones. Smarter Farming.',
+              'AgriVyaan',
               style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w400,
-                color: Color(0xFF434655),
+                fontSize: 24,
+                fontWeight: FontWeight.w800,
+                color: _inkPrimary,
+                letterSpacing: -0.6,
               ),
             ),
           ],
         ),
         _CircleGlassIconButton(
           icon: Icons.notifications_none_rounded,
+          iconColor: _inkPrimary,
+          hasBadge: false,
           onTap: () {
+            HapticFeedback.lightImpact();
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('No new notifications'),
+              SnackBar(
+                content: const Text('No new notifications'),
                 behavior: SnackBarBehavior.floating,
+                backgroundColor: _inkPrimary,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             );
           },
@@ -168,46 +271,79 @@ class _DroneDashboardScreenState extends State<DroneDashboardScreen> {
       ],
     );
   }
+}
 
-  Widget _buildPrimaryCta() {
+class _PrimaryGlassCta extends StatefulWidget {
+  final String label;
+  final VoidCallback onTap;
+
+  const _PrimaryGlassCta({
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  State<_PrimaryGlassCta> createState() => _PrimaryGlassCtaState();
+}
+
+class _PrimaryGlassCtaState extends State<_PrimaryGlassCta> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: _onBookService,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(999),
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF0057E7), Color(0xFF0042B3)],
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF0057E7).withValues(alpha: 0.32),
-              blurRadius: 16,
-              offset: const Offset(0, 6),
+      onTapDown: (_) => setState(() => _pressed = true),
+      onTapUp: (_) {
+        setState(() => _pressed = false);
+        widget.onTap();
+      },
+      onTapCancel: () => setState(() => _pressed = false),
+      child: AnimatedScale(
+        scale: _pressed ? 0.975 : 1.0,
+        duration: const Duration(milliseconds: 140),
+        curve: Curves.easeOutCubic,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(999),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF0A66FF), Color(0xFF0044BD)],
             ),
-          ],
-        ),
-        child: const Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              'Next: Book Service',
-              style: TextStyle(
-                fontSize: 15.5,
-                fontWeight: FontWeight.w600,
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.35),
+              width: 1.1,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF0057E7).withValues(alpha: 0.34),
+                blurRadius: 18,
+                offset: const Offset(0, 7),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                widget.label,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.2,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Icon(
+                Icons.arrow_forward_rounded,
+                size: 20,
                 color: Colors.white,
               ),
-            ),
-            SizedBox(width: 8),
-            Icon(
-              Icons.arrow_forward_rounded,
-              size: 20,
-              color: Colors.white,
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -216,25 +352,66 @@ class _DroneDashboardScreenState extends State<DroneDashboardScreen> {
 
 class _CircleGlassIconButton extends StatelessWidget {
   final IconData icon;
+  final Color iconColor;
+  final bool hasBadge;
   final VoidCallback onTap;
 
   const _CircleGlassIconButton({
     required this.icon,
+    required this.iconColor,
     required this.onTap,
+    this.hasBadge = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: GlassContainer(
-        borderRadius: 999,
-        padding: const EdgeInsets.all(10),
-        backgroundColor: Colors.white.withValues(alpha: 0.68),
-        child: Icon(
-          icon,
-          size: 20,
-          color: const Color(0xFF191B24),
+    return ClipOval(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            customBorder: const CircleBorder(),
+            child: Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Colors.white.withValues(alpha: 0.72),
+                    Colors.white.withValues(alpha: 0.38),
+                  ],
+                ),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.85),
+                  width: 1.2,
+                ),
+              ),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Icon(icon, size: 21, color: iconColor),
+                  if (hasBadge)
+                    Positioned(
+                      top: 10,
+                      right: 11,
+                      child: Container(
+                        width: 7,
+                        height: 7,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFF0A66FF),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );

@@ -37,8 +37,8 @@ class DroneTypeInfo {
 
   static const survey = DroneTypeInfo(
     category: DroneCategory.survey,
-    name: 'Survey Drone',
-    shortName: 'Survey',
+    name: 'Monitoring Drone',
+    shortName: 'Monitoring',
     subtitle: 'Crop Monitoring & Mapping',
     glbAsset: 'assets/f450_drone.glb',
     iconAsset: 'assets/quadcopter_icon.png',
@@ -89,11 +89,11 @@ class DroneTypeInfo {
 
   static const both = DroneTypeInfo(
     category: DroneCategory.both,
-    name: 'Survey + Spraying',
+    name: 'Monitoring + Spraying',
     shortName: 'Both',
     subtitle: 'Full-cycle mapping & precision spray',
     glbAsset: 'assets/f450_drone.glb',
-    fallbackIcon: Icons.apps_rounded,
+    iconAsset: 'assets/quadcopter_icon.png',
     specs: [
       DroneSpecItem(
         icon: Icons.apps_rounded,

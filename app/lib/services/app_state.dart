@@ -20,6 +20,9 @@ class AppState extends ChangeNotifier {
   bool _isLoadingAuth = false;
   bool get isLoadingAuth => _isLoadingAuth;
 
+  bool _isSessionReady = false;
+  bool get isSessionReady => _isSessionReady;
+
   FarmerProfile? _currentProfile;
   FarmerProfile? get currentProfile => _currentProfile;
 
@@ -139,6 +142,22 @@ class AppState extends ChangeNotifier {
         debugPrint('Restored language preference: $savedLang');
       }
 
+      // Returning users should never be sent through language/login again.
+      // Keep a small local profile snapshot so the dashboard is available even
+      // while Supabase is unavailable during startup.
+      final localProfile = prefs.getString('saved_farmer_profile');
+      if (prefs.getBool('has_completed_onboarding') == true &&
+          localProfile != null &&
+          localProfile.isNotEmpty) {
+        _currentProfile = FarmerProfile.fromMap(
+          Map<String, dynamic>.from(jsonDecode(localProfile) as Map),
+        );
+        _isLoggedIn = true;
+        _needsProfileSetup = false;
+        debugPrint('Restored local farmer session for ${_currentProfile?.name}');
+        return;
+      }
+
       final session = _supabase.auth.currentSession;
       final user = _supabase.auth.currentUser;
 
@@ -163,6 +182,7 @@ class AppState extends ChangeNotifier {
           _currentProfile = FarmerProfile.fromMap(profileRes);
           _isLoggedIn = true;
           _needsProfileSetup = false;
+          await _saveLocalProfile(prefs, _currentProfile!);
           debugPrint('Restored farmer session for FID: $savedFid (${_currentProfile?.name})');
           await loadUserDataFromSupabase(savedFid, phone: _currentProfile?.phone);
           return;
@@ -178,6 +198,7 @@ class AppState extends ChangeNotifier {
           _currentProfile = FarmerProfile.fromMap(profileRes);
           _isLoggedIn = true;
           _needsProfileSetup = false;
+          await _saveLocalProfile(prefs, _currentProfile!);
           final fid = _currentProfile?.fid ?? profileRes['fid']?.toString();
           if (fid != null) {
             await prefs.setString('saved_farmer_fid', fid);
@@ -190,6 +211,9 @@ class AppState extends ChangeNotifier {
       debugPrint('No active farmer session found on startup.');
     } catch (e) {
       debugPrint('Error checking existing Supabase session: $e');
+    } finally {
+      _isSessionReady = true;
+      notifyListeners();
     }
   }
 
@@ -275,6 +299,9 @@ class AppState extends ChangeNotifier {
           await prefs.setString('saved_farmer_fid', fidToUse);
           if (_currentProfile?.phone != null && _currentProfile!.phone.isNotEmpty) {
             await prefs.setString('saved_farmer_phone', _currentProfile!.phone);
+          }
+          if (_isLoggedIn && _currentProfile != null) {
+            await _saveLocalProfile(prefs, _currentProfile!);
           }
         } catch (_) {}
 
@@ -472,6 +499,7 @@ class AppState extends ChangeNotifier {
         if (profile.phone.isNotEmpty) {
           await prefs.setString('saved_farmer_phone', profile.phone);
         }
+        await _saveLocalProfile(prefs, _currentProfile!);
       } catch (e) {
         debugPrint('Error saving session locally: $e');
       }
@@ -483,6 +511,8 @@ class AppState extends ChangeNotifier {
       _currentProfile = profile.copyWith(fid: profile.fid ?? const Uuid().v4());
       _isLoggedIn = true;
       _needsProfileSetup = false;
+      final prefs = await SharedPreferences.getInstance();
+      await _saveLocalProfile(prefs, _currentProfile!);
     }
 
     notifyListeners();
@@ -581,10 +611,16 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void loginDemo(FarmerProfile profile) {
+  Future<void> loginDemo(FarmerProfile profile) async {
     _currentProfile = profile;
     _isLoggedIn = true;
     _currentRole = 'FARMER';
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await _saveLocalProfile(prefs, profile);
+    } catch (e) {
+      debugPrint('Could not persist demo session: $e');
+    }
     notifyListeners();
   }
 
@@ -598,6 +634,8 @@ class AppState extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove('saved_farmer_fid');
       await prefs.remove('saved_farmer_phone');
+      await prefs.remove('saved_farmer_profile');
+      await prefs.remove('has_completed_onboarding');
     } catch (e) {
       debugPrint('Error clearing local session: $e');
     }
@@ -608,6 +646,27 @@ class AppState extends ChangeNotifier {
     _soilHealthCards = {};
     _initializeData();
     notifyListeners();
+  }
+
+  Future<void> _saveLocalProfile(
+    SharedPreferences prefs,
+    FarmerProfile profile,
+  ) async {
+    await prefs.setBool('has_completed_onboarding', true);
+    await prefs.setString(
+      'saved_farmer_profile',
+      jsonEncode({
+        'fid': profile.fid,
+        'name': profile.name,
+        'phone_no': profile.phone,
+        'email': profile.email,
+        'preferred_language': profile.preferredLanguage,
+        'location': profile.location,
+        'farm_area': profile.farmArea,
+        'area_unit': profile.areaUnit,
+        'main_crop': profile.mainCrop,
+      }),
+    );
   }
 
   // --- Profile Management ---

@@ -36,14 +36,18 @@ const MODELS = [
 ];
 
 const MONITOR = {
-  cameraX: -0.8,
+  // 10° clockwise: presents the monitoring camera toward the screen.
+  yaw: THREE.MathUtils.degToRad(10),
+  cameraX: -0.9,
   cameraY: 0.6,
-  cameraZ: 1.5,
+  // Slight zoom-in; tune cameraX/Y/Z to move the camera around the drone.
+  cameraZ: 1.02,
   lookAtHeight: -0.1,
-  hoverHeight: 0.35,
+  hoverHeight: 0.56,
   hoverBob: 0.05,
   hoverTilt: 0.04,
-  landingSize: 0.5,
+  // Increase this number to make the landing area larger.
+  landingSize: 0.70,
   scanCenter: -1,
   scanRange: 16,
   scanSpeed: 0.2,
@@ -56,13 +60,14 @@ const MONITOR = {
 };
 
 const SPRAY = {
-  hoverHeight: 0.30,
+  hoverHeight: 0.46,
   hoverBob: 0.03,
   hoverTilt: 0.035,
   delay: 0.8,
   ramp: 0.6,
-  rate: 3300,
-  pool: 6000,
+  // Smaller particle pool keeps propellers and spray fluid on mid-range phones.
+  rate: 900,
+  pool: 900,
   speed: 0.8,
   gravity: 1.0,
   drag: 0.45,
@@ -79,7 +84,7 @@ const FLIGHT = {
   spinupTime: 3.0,
   takeoffDelay: 1.8,
   takeoffTime: 3.5,
-  maxOmega: 55,
+  maxOmega: 42,
   drift: 0.02,
   takeoffPitch: 0.05,
   vibration: 0.0003
@@ -98,6 +103,7 @@ const ease = x => { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(
 const rad = THREE.MathUtils.degToRad;
 
 const scene = new THREE.Scene();
+// Keep the canvas transparent; Flutter provides the card styling behind it.
 scene.background = null;
 
 const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.01, 1000);
@@ -106,7 +112,7 @@ camera.lookAt(0, 0.65, 0);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setSize(innerWidth, innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 document.body.appendChild(renderer.domElement);
@@ -117,10 +123,6 @@ scene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 0.8));
 const sunlight = new THREE.DirectionalLight(0xffffff, 2);
 sunlight.position.set(5, 10, 5);
 scene.add(sunlight);
-
-const grid = new THREE.GridHelper(20, 20, 0x7fa6c4, 0xb9d4e8);
-grid.position.y = 0;
-scene.add(grid);
 
 function makePadTexture() {
   const canvas = document.createElement('canvas');
@@ -190,6 +192,8 @@ let transition = 1;
 let transitionFrom = null;
 let transitionTo = null;
 let effectsEnabled = true;
+let bothMode = false;
+let bothTimer = null;
 
 const UP = new THREE.Vector3(0, 1, 0);
 const X_AXIS = new THREE.Vector3(1, 0, 0);
@@ -398,6 +402,8 @@ function createSpray(state) {
 function updateSpray(state, dt, ready) {
   if (!state.spray || !state.nozzles.length) return;
   const spray = state.spray;
+  spray.points.visible = state.index === activeIndex;
+  if (!spray.points.visible) return;
   const target = ready && effectsEnabled ? 1 : 0;
   spray.level += (target - spray.level) * Math.min(1, dt / SPRAY.ramp);
   state.root.updateMatrixWorld(true);
@@ -534,11 +540,12 @@ async function loadDrone(config, index) {
   const originalSize = originalBox.getSize(new THREE.Vector3());
   const originalCenter = originalBox.getCenter(new THREE.Vector3());
   const maxDimension = Math.max(originalSize.x, originalSize.y, originalSize.z) || 1;
-  const scale = DISPLAY_SIZE / maxDimension;
+  const displaySize = DISPLAY_SIZE * (config.type === 'spraying' ? 1.10 : 0.93);
+  const scale = displaySize / maxDimension;
   drone.scale.setScalar(scale);
   drone.position.set(-originalCenter.x * scale, -originalBox.min.y * scale, -originalCenter.z * scale);
 
-  state.modelSize = DISPLAY_SIZE;
+  state.modelSize = displaySize;
   state.shadowSize = Math.max(originalSize.x, originalSize.z) * scale * 1.1;
   state.root.add(drone);
   state.root.position.set(0, 0, 0);
@@ -602,7 +609,11 @@ function updateFlight(state, dt) {
   const vibration = FLIGHT.vibration * (1 - climb) * spin * Math.sin(55 * t);
 
   state.root.position.set(climb * dx, altitude + climb * bob + vibration, climb * dz);
-  state.root.rotation.set(climb * rx - FLIGHT.takeoffPitch * Math.sin(Math.PI * climbProgress), 0, climb * rz);
+  state.root.rotation.set(
+    climb * rx - FLIGHT.takeoffPitch * Math.sin(Math.PI * climbProgress),
+    isMonitoring ? MONITOR.yaw : 0,
+    climb * rz,
+  );
 
   const altitudeRatio = clamp(altitude / (hoverHeight || 1));
   shadow.position.x = state.root.position.x;
@@ -615,14 +626,23 @@ function updateFlight(state, dt) {
   else updateSpray(state, dt, readyForEffects);
 }
 
-function switchDrone(nextIndex) {
+function switchDrone(nextIndex, direction = 1) {
   if (nextIndex === activeIndex || !droneStates[nextIndex]) return;
   const oldState = droneStates[activeIndex];
   const newState = droneStates[nextIndex];
-  if (oldState) oldState.root.visible = false;
+  if (oldState) {
+    oldState.root.visible = true;
+    oldState.slideStartX = oldState.root.position.x;
+    // The scan/spray meshes live in the scene, not inside a drone root.
+    if (oldState.scan) oldState.scan.group.visible = false;
+    if (oldState.spray) oldState.spray.points.visible = false;
+  }
   activeIndex = nextIndex;
   newState.root.visible = true;
+  if (newState.scan) newState.scan.group.visible = false;
+  if (newState.spray) newState.spray.points.visible = true;
   resetFlight(newState);
+  newState.slideStartX = 1.8 * direction;
   shadow.position.set(0, 0.01, 0);
   shadow.scale.setScalar(newState.shadowSize);
   shadow.material.opacity = 0.9;
@@ -631,10 +651,29 @@ function switchDrone(nextIndex) {
   transitionTo = newState;
 }
 
+function stopBothSequence() {
+  bothMode = false;
+  if (bothTimer) clearTimeout(bothTimer);
+  bothTimer = null;
+}
+
+function runBothSequence(direction = 1) {
+  stopBothSequence();
+  bothMode = true;
+  switchDrone(0, direction);
+  const next = () => {
+    if (!bothMode) return;
+    switchDrone(activeIndex === 0 ? 1 : 0);
+    bothTimer = setTimeout(next, 6200);
+  };
+  bothTimer = setTimeout(next, 6200);
+}
+
 window.AgriVyaan3D = {
-  selectDrone(type) {
-    const idx = type === 'spraying' ? 1 : 0;
-    switchDrone(idx);
+  selectDrone(type, direction = 1) {
+    if (type === 'both') { runBothSequence(direction); return; }
+    stopBothSequence();
+    switchDrone(type === 'spraying' ? 1 : 0, direction);
   },
   replayAnimation() {
     resetFlight(droneStates[activeIndex]);
@@ -656,8 +695,21 @@ function animate() {
   if (transition < 1) {
     transition = Math.min(1, transition + dt * 2.5);
     const eased = smooth(transition);
-    if (transitionTo) transitionTo.root.scale.setScalar(0.94 + 0.06 * eased);
-    if (transition >= 1) { transitionFrom = null; transitionTo = null; }
+    if (transitionTo) {
+      // Incoming drone enters from the right while the previous one exits left.
+      transitionTo.root.position.x += transitionTo.slideStartX * (1 - eased);
+      transitionTo.root.scale.setScalar(0.94 + 0.06 * eased);
+    }
+    if (transitionFrom) {
+      const direction = transitionTo && transitionTo.slideStartX < 0 ? -1 : 1;
+      transitionFrom.root.position.x = transitionFrom.slideStartX - 1.8 * direction * eased;
+      transitionFrom.root.scale.setScalar(1 - 0.06 * eased);
+    }
+    if (transition >= 1) {
+      if (transitionFrom) transitionFrom.root.visible = false;
+      transitionFrom = null;
+      transitionTo = null;
+    }
   }
   renderer.render(scene, camera);
 }
@@ -682,7 +734,7 @@ window.addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 });
 </script>
 </body>

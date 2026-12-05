@@ -44,3 +44,4 @@ flutter:
     - assets/drone_viewer.html
     - assets/hexcopter_icon.png
     - assets/quadcopter_icon.png
+    - assets/splash_screen.gif
