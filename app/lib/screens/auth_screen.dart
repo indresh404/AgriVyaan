@@ -1,10 +1,11 @@
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:sms_autofill/sms_autofill.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../models/models.dart';
 import '../services/app_state.dart';
 import '../utils/app_theme.dart';
@@ -19,12 +20,6 @@ class AuthScreen extends StatefulWidget {
 class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
   int _currentStep = 0; // 0: Language Selection, 1: Login, 2: OTP Verification, 3: Profile Register
   bool _isLoading = false;
-
-  // Silently pre-fills the test OTP (Supabase phone test mode uses 123456)
-  void _prefillTestOtp() {
-    _pinController.text = '123456';
-    _pinController.selection = const TextSelection.collapsed(offset: 6);
-  }
 
   final _loginFormKey = GlobalKey<FormState>();
   final _registerFormKey = GlobalKey<FormState>();
@@ -64,7 +59,8 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
         permission = await Geolocator.requestPermission();
       }
 
-      if (permission == LocationPermission.whileInUse || permission == LocationPermission.always) {
+      if (permission == LocationPermission.whileInUse ||
+          permission == LocationPermission.always) {
         Position position = await Geolocator.getCurrentPosition(
           desiredAccuracy: LocationAccuracy.high,
           timeLimit: const Duration(seconds: 8),
@@ -77,7 +73,11 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
     if (lat == null || lng == null) {
       try {
         final res = await http
-            .get(Uri.parse('https://api.bigdatacloud.net/data/reverse-geocode-client'))
+            .get(
+              Uri.parse(
+                'https://api.bigdatacloud.net/data/reverse-geocode-client',
+              ),
+            )
             .timeout(const Duration(seconds: 5));
         if (res.statusCode == 200) {
           final data = json.decode(res.body);
@@ -89,16 +89,21 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
 
     if (lat != null && lng != null) {
       try {
-        final nomRes = await http.get(
-          Uri.parse('https://nominatim.openstreetmap.org/reverse?format=json&lat=$lat&lon=$lng&zoom=18&addressdetails=1'),
-          headers: {'User-Agent': 'AgrivyaanApp/1.0'},
-        ).timeout(const Duration(seconds: 5));
+        final nomRes = await http
+            .get(
+              Uri.parse(
+                'https://nominatim.openstreetmap.org/reverse?format=json&lat=$lat&lon=$lng&zoom=18&addressdetails=1',
+              ),
+              headers: {'User-Agent': 'AgrivyaanApp/1.0'},
+            )
+            .timeout(const Duration(seconds: 5));
 
         if (nomRes.statusCode == 200) {
           final nomData = json.decode(nomRes.body);
           final address = nomData['address'] as Map<String, dynamic>?;
           if (address != null) {
-            final village = address['village'] ??
+            final village =
+                address['village'] ??
                 address['suburb'] ??
                 address['town'] ??
                 address['hamlet'] ??
@@ -107,7 +112,9 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
                 address['county'];
             final state = address['state'] ?? '';
             if (village != null && village.toString().isNotEmpty) {
-              exactVillageName = state.toString().isNotEmpty ? '$village, $state' : village.toString();
+              exactVillageName = state.toString().isNotEmpty
+                  ? '$village, $state'
+                  : village.toString();
             }
           }
         }
@@ -129,7 +136,8 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
       setState(() {
         _detectedLat = lat;
         _detectedLng = lng;
-        _locationController.text = '$exactVillageName (Lat: $formattedLat, Long: $formattedLng)';
+        _locationController.text =
+            '$exactVillageName (Lat: $formattedLat, Long: $formattedLng)';
         _isGettingLocation = false;
       });
     }
@@ -189,7 +197,10 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 24.0,
+              vertical: 16.0,
+            ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 400),
               child: _buildCurrentStepWidget(),
@@ -263,12 +274,17 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
                   },
                   borderRadius: BorderRadius.circular(12),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 16,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: isSelected ? Colors.green.shade600 : Colors.grey.shade200,
+                        color: isSelected
+                            ? Colors.blue.shade600
+                            : Colors.grey.shade200,
                         width: isSelected ? 2.0 : 1.0,
                       ),
                     ),
@@ -279,15 +295,23 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
                           lang['native']!,
                           style: TextStyle(
                             fontSize: 15,
-                            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                            color: isSelected ? Colors.green.shade800 : Colors.black87,
+                            fontWeight: isSelected
+                                ? FontWeight.bold
+                                : FontWeight.normal,
+                            color: isSelected
+                                ? Colors.blue.shade800
+                                : Colors.black87,
                           ),
                         ),
                         if (isSelected)
                           const CircleAvatar(
                             radius: 10,
-                            backgroundColor: Colors.green,
-                            child: Icon(Icons.check, color: Colors.white, size: 12),
+                            backgroundColor: Colors.blue,
+                            child: Icon(
+                              Icons.check,
+                              color: Colors.white,
+                              size: 12,
+                            ),
                           ),
                       ],
                     ),
@@ -306,7 +330,7 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
             });
           },
           style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.green.shade800,
+            backgroundColor: Colors.blue.shade800,
             foregroundColor: Colors.white,
             padding: const EdgeInsets.symmetric(vertical: 16),
             shape: RoundedRectangleBorder(
@@ -335,7 +359,7 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
               width: 80,
               height: 80,
               decoration: BoxDecoration(
-                color: Colors.green.shade50,
+                color: Colors.blue.shade50,
                 shape: BoxShape.circle,
               ),
             ),
@@ -343,17 +367,13 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
               top: 10,
               child: Icon(
                 Icons.toys_outlined,
-                color: Colors.green.shade800,
+                color: Colors.blue.shade800,
                 size: 42,
               ),
             ),
             Positioned(
               bottom: 10,
-              child: Icon(
-                Icons.eco,
-                color: Colors.green.shade600,
-                size: 30,
-              ),
+              child: Icon(Icons.eco, color: Colors.blue.shade600, size: 30),
             ),
           ],
         ),
@@ -363,7 +383,7 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
           style: TextStyle(
             fontSize: 28,
             fontWeight: FontWeight.w900,
-            color: Colors.green,
+            color: Colors.blue,
             letterSpacing: -0.5,
           ),
         ),
@@ -405,7 +425,10 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
               hintText: 'Enter mobile number',
               prefixText: '+91 ',
               counterText: '',
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 16,
+              ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
                 borderSide: BorderSide(color: Colors.grey.shade300),
@@ -416,16 +439,15 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide(color: Colors.green.shade600, width: 1.5),
+                borderSide: BorderSide(color: Colors.blue.shade600, width: 1.5),
               ),
             ),
             keyboardType: TextInputType.phone,
             maxLength: 10,
-            inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
-            ],
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             validator: (v) {
-              if (v == null || v.trim().isEmpty) return 'Please enter mobile number';
+              if (v == null || v.trim().isEmpty)
+                return 'Please enter mobile number';
               final cleaned = v.replaceAll(RegExp(r'\D'), '');
               if (cleaned.length != 10) return 'Enter a valid 10-digit number';
               return null;
@@ -436,7 +458,7 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
           ElevatedButton(
             onPressed: _isLoading ? null : _handleSendOtp,
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.green.shade800,
+              backgroundColor: Colors.blue.shade800,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 16),
               shape: RoundedRectangleBorder(
@@ -448,7 +470,10 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
                 ? const SizedBox(
                     width: 22,
                     height: 22,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
                   )
                 : const Text(
                     'Send OTP',
@@ -462,7 +487,10 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
               Expanded(child: Divider(color: Colors.grey.shade300)),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text('or', style: TextStyle(color: Colors.grey.shade500, fontSize: 13)),
+                child: Text(
+                  'or',
+                  style: TextStyle(color: Colors.grey.shade500, fontSize: 13),
+                ),
               ),
               Expanded(child: Divider(color: Colors.grey.shade300)),
             ],
@@ -514,7 +542,10 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
                   const SizedBox(width: 8),
                   Text(
                     _selectedLangName,
-                    style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.black87),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: Colors.black87,
+                    ),
                   ),
                   const Spacer(),
                   const Icon(Icons.keyboard_arrow_down, color: Colors.black54),
@@ -527,7 +558,10 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text("Don't have an account? ", style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
+              Text(
+                "Don't have an account? ",
+                style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+              ),
               InkWell(
                 onTap: () {
                   setState(() {
@@ -537,7 +571,7 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
                 child: const Text(
                   'Register',
                   style: TextStyle(
-                    color: Colors.green,
+                    color: Colors.blue,
                     fontWeight: FontWeight.bold,
                     fontSize: 13,
                   ),
@@ -560,21 +594,27 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
       _isLoading = true;
     });
 
-    await SmsAutoFill().listenForCode();
-
+    var sent = false;
     try {
+      await SmsAutoFill().listenForCode();
       await appState.sendOtpToPhone(rawPhone);
+      sent = true;
     } catch (e) {
       debugPrint('Error sending OTP: $e');
+      _showAuthError(
+        'Could not send the verification code. Check your connection and Supabase Phone Auth setup, or use Demo Login.',
+      );
     } finally {
       if (mounted) {
         setState(() {
-          _currentStep = 2;
           _isLoading = false;
+          if (sent) _currentStep = 2;
         });
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          _pinFocusNode.requestFocus();
-        });
+        if (sent) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            _pinFocusNode.requestFocus();
+          });
+        }
       }
     }
   }
@@ -601,10 +641,7 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
         Text(
           'Enter the 6-digit code sent to +91 ${_phoneController.text}',
           textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 14,
-            color: Colors.grey.shade600,
-          ),
+          style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
         ),
         const SizedBox(height: 28),
 
@@ -626,9 +663,7 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
                     keyboardType: TextInputType.number,
                     maxLength: 6,
                     autofocus: true,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.digitsOnly,
-                    ],
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     onChanged: (val) {
                       setState(() {});
                       if (val.length == 6) {
@@ -650,7 +685,8 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
                 children: List.generate(6, (index) {
                   final isFilled = index < currentPin.length;
                   final digit = isFilled ? currentPin[index] : '';
-                  final isFocused = _pinFocusNode.hasFocus &&
+                  final isFocused =
+                      _pinFocusNode.hasFocus &&
                       (index == currentPin.length ||
                           (index == 5 && currentPin.length == 6));
 
@@ -659,13 +695,17 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
                     height: 54,
                     decoration: BoxDecoration(
                       color: isFilled
-                          ? Colors.green.shade50
-                          : (isFocused ? Colors.green.shade50.withValues(alpha: 0.3) : Colors.grey.shade50),
+                          ? Colors.blue.shade50
+                          : (isFocused
+                                ? Colors.blue.shade50.withValues(alpha: 0.3)
+                                : Colors.grey.shade50),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: isFocused
-                            ? Colors.green.shade800
-                            : (isFilled ? Colors.green.shade600 : Colors.grey.shade300),
+                            ? Colors.blue.shade800
+                            : (isFilled
+                                  ? Colors.blue.shade600
+                                  : Colors.grey.shade300),
                         width: isFocused ? 2.0 : 1.2,
                       ),
                     ),
@@ -675,7 +715,7 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
                       style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.bold,
-                        color: Colors.green.shade900,
+                        color: Colors.blue.shade900,
                       ),
                     ),
                   );
@@ -685,13 +725,12 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
           ),
         ),
 
-
         const SizedBox(height: 12),
 
         ElevatedButton(
           onPressed: _isLoading ? null : _handleVerifyOtp,
           style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.green.shade800,
+            backgroundColor: Colors.blue.shade800,
             foregroundColor: Colors.white,
             padding: const EdgeInsets.symmetric(vertical: 16),
             shape: RoundedRectangleBorder(
@@ -703,7 +742,10 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
               ? const SizedBox(
                   width: 22,
                   height: 22,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
                 )
               : const Text(
                   'Verify & Continue',
@@ -713,10 +755,10 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
         const SizedBox(height: 12),
 
         TextButton(
-          onPressed: _handleResendOtp,
+          onPressed: _isLoading ? null : _handleResendOtp,
           child: const Text(
             'Resend OTP',
-            style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold),
+            style: TextStyle(color: Colors.blue, fontWeight: FontWeight.bold),
           ),
         ),
         const SizedBox(height: 8),
@@ -730,9 +772,14 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
           style: OutlinedButton.styleFrom(
             padding: const EdgeInsets.symmetric(vertical: 12),
             side: BorderSide(color: Colors.grey.shade200),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
           ),
-          child: const Text('Back to Login', style: TextStyle(color: Colors.black87)),
+          child: const Text(
+            'Back to Login',
+            style: TextStyle(color: Colors.black87),
+          ),
         ),
         const SizedBox(height: 20),
       ],
@@ -753,15 +800,18 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
     });
 
     try {
-      await appState.verifyOtpToken(rawPhone, otp);
+      final existingProfile = await appState.verifyOtpToken(rawPhone, otp);
+      if (!existingProfile && mounted) {
+        setState(() => _currentStep = 3);
+      }
     } catch (e) {
       debugPrint('Verify OTP error: $e');
+      _showAuthError(
+        'The verification code was not accepted. Check it and try again.',
+      );
     } finally {
       if (mounted) {
-        setState(() {
-          _currentStep = 3;
-          _isLoading = false;
-        });
+        setState(() => _isLoading = false);
       }
     }
   }
@@ -769,15 +819,23 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
   Future<void> _handleResendOtp() async {
     final appState = AppStateProvider.of(context);
     final rawPhone = _phoneController.text.trim();
-    await SmsAutoFill().listenForCode();
+    setState(() => _isLoading = true);
     try {
+      await SmsAutoFill().listenForCode();
       await appState.sendOtpToPhone(rawPhone);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('A new verification code was sent.')),
+        );
+      }
     } catch (e) {
       debugPrint('Resend OTP error: $e');
+      _showAuthError(
+        'Could not resend the verification code. Please try again.',
+      );
     } finally {
-      _prefillTestOtp();
       if (mounted) {
-        setState(() {});
+        setState(() => _isLoading = false);
         _pinFocusNode.requestFocus();
       }
     }
@@ -812,17 +870,21 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
               labelText: 'Name *',
               hintText: 'Enter your full name',
               prefixIcon: const Icon(Icons.person_outline),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
                 borderSide: BorderSide(color: Colors.grey.shade300),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide(color: Colors.green.shade600, width: 1.5),
+                borderSide: BorderSide(color: Colors.blue.shade600, width: 1.5),
               ),
             ),
-            validator: (v) => (v == null || v.trim().isEmpty) ? 'Please enter your name' : null,
+            validator: (v) => (v == null || v.trim().isEmpty)
+                ? 'Please enter your name'
+                : null,
           ),
           const SizedBox(height: 16),
 
@@ -841,22 +903,23 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
                         height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Text(
-                        '📍',
-                        style: TextStyle(fontSize: 20),
-                      ),
+                    : const Text('📍', style: TextStyle(fontSize: 20)),
               ),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
                 borderSide: BorderSide(color: Colors.grey.shade300),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide(color: Colors.green.shade600, width: 1.5),
+                borderSide: BorderSide(color: Colors.blue.shade600, width: 1.5),
               ),
             ),
-            validator: (v) => (v == null || v.trim().isEmpty) ? 'Please enter your village location' : null,
+            validator: (v) => (v == null || v.trim().isEmpty)
+                ? 'Please enter your village location'
+                : null,
           ),
           const SizedBox(height: 6),
           Align(
@@ -873,11 +936,13 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
                     const SizedBox(width: 6),
                     Flexible(
                       child: Text(
-                        _isGettingLocation ? 'Detecting exact GPS location...' : 'Click to fetch live location & GPS coordinates',
+                        _isGettingLocation
+                            ? 'Detecting exact GPS location...'
+                            : 'Click to fetch live location & GPS coordinates',
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: Colors.green.shade800,
+                          color: Colors.blue.shade800,
                           decoration: TextDecoration.underline,
                         ),
                         maxLines: 2,
@@ -894,18 +959,22 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: Colors.green.shade50,
+                color: Colors.blue.shade50,
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.green.shade200),
+                border: Border.all(color: Colors.blue.shade200),
               ),
               child: Row(
                 children: [
-                  Icon(Icons.gps_fixed, size: 16, color: Colors.green.shade800),
+                  Icon(Icons.gps_fixed, size: 16, color: Colors.blue.shade800),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'Live GPS: Latitude ${_detectedLat!.toStringAsFixed(4)}, Longitude ${_detectedLng!.toStringAsFixed(4)}',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.green.shade900),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.blue.shade900,
+                      ),
                     ),
                   ),
                 ],
@@ -922,18 +991,24 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
                   controller: _areaController,
                   decoration: InputDecoration(
                     labelText: 'Farm Area Size',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(10),
                       borderSide: BorderSide(color: Colors.grey.shade300),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(10),
-                      borderSide: BorderSide(color: Colors.green.shade600, width: 1.5),
+                      borderSide: BorderSide(
+                        color: Colors.blue.shade600,
+                        width: 1.5,
+                      ),
                     ),
                   ),
                   keyboardType: TextInputType.number,
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                  validator: (v) =>
+                      (v == null || v.trim().isEmpty) ? 'Required' : null,
                 ),
               ),
               const SizedBox(width: 12),
@@ -951,8 +1026,13 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
                     });
                   },
                   decoration: InputDecoration(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 14,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(10),
                       borderSide: BorderSide(color: Colors.grey.shade300),
@@ -967,17 +1047,22 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
           ElevatedButton(
             onPressed: _isLoading ? null : _handleSubmitProfile,
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.green.shade800,
+              backgroundColor: Colors.blue.shade800,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 16),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
               elevation: 0,
             ),
             child: _isLoading
                 ? const SizedBox(
                     width: 22,
                     height: 22,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
                   )
                 : const Text(
                     'Submit & Continue',
@@ -995,9 +1080,14 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 12),
               side: BorderSide(color: Colors.grey.shade200),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
             ),
-            child: const Text('Back to OTP', style: TextStyle(color: Colors.black87)),
+            child: const Text(
+              'Back to OTP',
+              style: TextStyle(color: Colors.black87),
+            ),
           ),
           const SizedBox(height: 20),
         ],
@@ -1018,11 +1108,15 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
           ? _phoneController.text.trim()
           : '9876543210';
       final profile = FarmerProfile(
-        name: _nameController.text.trim().isEmpty ? 'Farmer' : _nameController.text.trim(),
+        name: _nameController.text.trim().isEmpty
+            ? 'Farmer'
+            : _nameController.text.trim(),
         phone: phone,
         email: '',
         preferredLanguage: _selectedLangCode,
-        location: _locationController.text.trim().isEmpty ? 'Wardha, Maharashtra' : _locationController.text.trim(),
+        location: _locationController.text.trim().isEmpty
+            ? 'Wardha, Maharashtra'
+            : _locationController.text.trim(),
         farmArea: double.tryParse(_areaController.text) ?? 5.0,
         areaUnit: _selectedUnit,
         mainCrop: _selectedCrop,
@@ -1034,6 +1128,9 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
       );
     } catch (e) {
       debugPrint('Save profile error: $e');
+      _showAuthError(
+        'Your profile could not be saved to Supabase. Please try again; your registration is not complete.',
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -1062,5 +1159,14 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  void _showAuthError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+      );
   }
 }

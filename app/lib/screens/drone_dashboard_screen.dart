@@ -1,11 +1,16 @@
 import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../models/drone_type.dart';
+import '../services/app_state.dart';
 import '../widgets/dashboard/drone_3d_showcase.dart';
 import '../widgets/dashboard/drone_info_card.dart';
 import '../widgets/dashboard/drone_type_selector.dart';
 import 'scans_screen.dart';
+import 'soil_health_card_screen.dart';
+import 'soil_health_card_upload_screen.dart';
 
 class DroneDashboardScreen extends StatefulWidget {
   final VoidCallback? onBackPressed;
@@ -24,11 +29,12 @@ class DroneDashboardScreen extends StatefulWidget {
 class _DroneDashboardScreenState extends State<DroneDashboardScreen> {
   DroneCategory _selectedCategory = DroneCategory.survey;
   int _slideDirection = 1;
+  String? _selectedSoilFieldId;
 
   // Harmonized palette tuned for sky-blue -> white atmospheric backgrounds
   static const _inkPrimary = Color(0xFF0B1F3A); // Crisp deep navy
   static const _inkSecondary = Color(0xFF3A5374); // Cool slate blue
-  static const _brandGreen = Color(0xFF15803D); // Vibrant agri-emerald
+  static const _brandBlue = Color(0xFF0A66FF);
 
   void _selectCategory(DroneCategory category, {int? explicitDirection}) {
     if (category == _selectedCategory) return;
@@ -46,14 +52,14 @@ class _DroneDashboardScreenState extends State<DroneDashboardScreen> {
 
   void _onBookService() {
     HapticFeedback.mediumImpact();
-    const target = ScansScreen();
+    _pushScreen(const ScansScreen());
+  }
+
+  void _pushScreen(Widget target) {
     if (widget.onPushScreen != null) {
       widget.onPushScreen!(target);
     } else {
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => target),
-      );
+      Navigator.push(context, MaterialPageRoute(builder: (_) => target));
     }
   }
 
@@ -63,6 +69,7 @@ class _DroneDashboardScreenState extends State<DroneDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final appState = AppStateProvider.of(context);
     final droneInfo = DroneTypeInfo.fromCategory(_selectedCategory);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -78,12 +85,12 @@ class _DroneDashboardScreenState extends State<DroneDashboardScreen> {
             final categories = DroneCategory.values;
             final current = categories.indexOf(_selectedCategory);
             final direction = velocity < 0 ? 1 : -1;
-            final next = (current + direction + categories.length) %
-                categories.length;
+            final next =
+                (current + direction + categories.length) % categories.length;
             _selectCategory(categories[next], explicitDirection: direction);
           },
           child: RefreshIndicator(
-            color: _brandGreen,
+            color: _brandBlue,
             onRefresh: _refreshDashboard,
             child: SingleChildScrollView(
               physics: const AlwaysScrollableScrollPhysics(
@@ -212,6 +219,8 @@ class _DroneDashboardScreenState extends State<DroneDashboardScreen> {
                             label: 'Next: Book Service',
                             onTap: _onBookService,
                           ),
+                          const SizedBox(height: 16),
+                          _buildSoilHealthCard(appState),
                         ],
                       ),
                     ),
@@ -236,15 +245,9 @@ class _DroneDashboardScreenState extends State<DroneDashboardScreen> {
               decoration: BoxDecoration(
                 color: Colors.white.withValues(alpha: 0.65),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.85),
-                ),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.85)),
               ),
-              child: const Icon(
-                Icons.eco_rounded,
-                size: 21,
-                color: _brandGreen,
-              ),
+              child: const Icon(Icons.eco_rounded, size: 21, color: _brandBlue),
             ),
             const SizedBox(width: 9),
             const Text(
@@ -279,16 +282,195 @@ class _DroneDashboardScreenState extends State<DroneDashboardScreen> {
       ],
     );
   }
+
+  Widget _buildSoilHealthCard(AppState appState) {
+    if (appState.isLoadingAuth) {
+      return Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.94),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: _brandBlue.withValues(alpha: 0.18)),
+        ),
+        child: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Loading soil records...',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+            SizedBox(height: 12),
+            LinearProgressIndicator(color: _brandBlue),
+          ],
+        ),
+      );
+    }
+
+    final fields = appState.fields;
+    if (fields.isEmpty) {
+      return Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.94),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: _brandBlue.withValues(alpha: 0.18)),
+        ),
+        child: const Row(
+          children: [
+            Icon(Icons.science_outlined, color: _brandBlue, size: 28),
+            SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'Soil Health Card\nAdd a field in My Fields before uploading a soil report.',
+                style: TextStyle(height: 1.4, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final matchingFields = fields.where(
+      (field) => field.id == _selectedSoilFieldId,
+    );
+    final selectedField = matchingFields.isEmpty
+        ? fields.first
+        : matchingFields.first;
+    final cards = appState.getCardsForField(selectedField.id);
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.96),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: _brandBlue.withValues(alpha: 0.2)),
+        boxShadow: [
+          BoxShadow(
+            color: _brandBlue.withValues(alpha: 0.08),
+            blurRadius: 18,
+            offset: const Offset(0, 7),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEAF2FF),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: const Icon(
+                  Icons.science_outlined,
+                  color: _brandBlue,
+                  size: 23,
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Soil Health Card',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: _inkPrimary,
+                      ),
+                    ),
+                    SizedBox(height: 3),
+                    Text(
+                      'Keep your soil test results with this field.',
+                      style: TextStyle(fontSize: 12, color: _inkSecondary),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          DropdownButtonFormField<String>(
+            value: selectedField.id,
+            decoration: InputDecoration(
+              labelText: 'Choose field',
+              filled: true,
+              fillColor: const Color(0xFFF6F9FF),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 10,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide.none,
+              ),
+            ),
+            items: fields
+                .map(
+                  (field) => DropdownMenuItem(
+                    value: field.id,
+                    child: Text(
+                      field.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                )
+                .toList(),
+            onChanged: (fieldId) {
+              if (fieldId != null) {
+                setState(() => _selectedSoilFieldId = fieldId);
+              }
+            },
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () => _pushScreen(
+                SoilHealthCardUploadScreen(
+                  fieldId: selectedField.id,
+                  fieldName: selectedField.name,
+                ),
+              ),
+              icon: const Icon(Icons.upload_file_rounded),
+              label: const Text('Upload image or PDF'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _brandBlue,
+                foregroundColor: Colors.white,
+              ),
+            ),
+          ),
+          if (cards.isNotEmpty)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: () => _pushScreen(
+                  SoilHealthCardScreen(
+                    fieldId: selectedField.id,
+                    fieldName: selectedField.name,
+                  ),
+                ),
+                icon: const Icon(Icons.history_rounded, size: 17),
+                label: Text(
+                  '${cards.length} saved record${cards.length == 1 ? '' : 's'}',
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class _PrimaryGlassCta extends StatefulWidget {
   final String label;
   final VoidCallback onTap;
 
-  const _PrimaryGlassCta({
-    required this.label,
-    required this.onTap,
-  });
+  const _PrimaryGlassCta({required this.label, required this.onTap});
 
   @override
   State<_PrimaryGlassCta> createState() => _PrimaryGlassCtaState();

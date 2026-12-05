@@ -1,18 +1,51 @@
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
+
 import '../models/models.dart';
+
+class SarvamApiException implements Exception {
+  final String message;
+
+  const SarvamApiException(this.message);
+
+  @override
+  String toString() => message;
+}
 
 class SarvamService {
   static final SarvamService _instance = SarvamService._internal();
   factory SarvamService() => _instance;
   SarvamService._internal();
 
-  String get _apiKey {
-    final key = dotenv.env['SARVAM_API_KEY'];
-    if (key != null && key.isNotEmpty) return key;
-    return 'sk_6c3q4w2g_w8zUzcbIoNPO2x6KL2r8snYO';
+  String get _backendBaseUrl {
+    final configured = dotenv.isInitialized
+        ? dotenv.env['SARVAM_BACKEND_URL']?.trim()
+        : null;
+    if (configured != null && configured.isNotEmpty) {
+      return configured.replaceFirst(RegExp(r'/+$'), '');
+    }
+    return defaultTargetPlatform == TargetPlatform.android
+        ? 'http://10.0.2.2:8000'
+        : 'http://127.0.0.1:8000';
+  }
+
+  Uri _endpoint(String path) => Uri.parse('$_backendBaseUrl$path');
+
+  SarvamApiException _apiError(http.Response response) {
+    try {
+      final payload = jsonDecode(response.body);
+      if (payload is Map && payload['detail'] is String) {
+        return SarvamApiException(payload['detail'] as String);
+      }
+    } on FormatException {
+      // Use the status code when the backend response is not JSON.
+    }
+    return SarvamApiException(
+      'Sarvam service request failed (HTTP ${response.statusCode}).',
+    );
   }
 
   // Sarvam Language Code Mapping
@@ -26,6 +59,8 @@ class SarvamService {
         return 'gu-IN';
       case 'pa':
         return 'pa-IN';
+      case 'ta':
+        return 'ta-IN';
       case 'kn':
         return 'kn-IN';
       case 'te':
@@ -36,135 +71,65 @@ class SarvamService {
     }
   }
 
-  /// Text-to-Speech (TTS) via Sarvam AI API
+  /// Text-to-Speech (TTS) through the configured backend.
   Future<Uint8List?> textToSpeech({
     required String text,
     required String languageCode,
     String speaker = 'ritu',
   }) async {
-    try {
-      final sarvamLang = getSarvamLangCode(languageCode);
-      final url = Uri.parse('https://api.sarvam.ai/text-to-speech');
+    final sarvamLang = getSarvamLangCode(languageCode);
+    final cleanText = text.replaceAll(RegExp(r'[\*\#\_]'), '').trim();
+    final truncated = cleanText.length > 500
+        ? '${cleanText.substring(0, 497)}...'
+        : cleanText;
+    if (truncated.isEmpty) return null;
 
-      // Clean text to avoid speech errors — keep it short for TTS
-      final cleanText = text.replaceAll(RegExp(r'[\*\#\_]'), '').trim();
-      // Truncate to 500 chars for TTS reliability
-      final truncated = cleanText.length > 500 ? '${cleanText.substring(0, 497)}...' : cleanText;
-      if (truncated.isEmpty) return null;
+    final response = await http
+        .post(
+          _endpoint('/api/tts'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'text': truncated,
+            'language_code': sarvamLang,
+            'speaker': speaker,
+          }),
+        )
+        .timeout(const Duration(seconds: 25));
 
-      final body = {
-        'inputs': [truncated],
-        'target_language_code': sarvamLang,
-        'speaker': speaker,
-        'pitch': 0,
-        'pace': 1.0,
-        'loudness': 1.5,
-        'speech_sample_rate': 8000,
-        'enable_preprocessing': true,
-        'model': 'bulbul:v3',
-      };
-
-      debugPrint('Sarvam TTS Request: $sarvamLang, length: ${truncated.length}');
-
-      final response = await http.post(
-        url,
-        headers: {
-          'api-subscription-key': _apiKey,
-          'Content-Type': 'application/json',
-        },
-        body: jsonEncode(body),
-      );
-
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        final audios = data['audios'] as List?;
-        if (audios != null && audios.isNotEmpty) {
-          final base64String = audios.first as String;
-          return base64Decode(base64String);
-        }
-      } else {
-        debugPrint('Sarvam TTS Failed (${response.statusCode}): ${response.body}');
-      }
-    } catch (e) {
-      debugPrint('Sarvam TTS Error: $e');
+    if (response.statusCode != 200) throw _apiError(response);
+    final data = jsonDecode(response.body);
+    final audio = data is Map ? data['audio_base64'] : null;
+    if (audio is! String || audio.isEmpty) {
+      throw const SarvamApiException('Sarvam returned no speech audio.');
     }
-    return null;
+    return base64Decode(audio);
   }
 
-  /// Speech-to-Text (STT) via Sarvam AI API
-  Future<String?> speechToText({
-    required Uint8List audioBytes,
-    required String languageCode,
-    String filename = 'recording.wav',
-  }) async {
-    try {
-      final sarvamLang = getSarvamLangCode(languageCode);
-      final url = Uri.parse('https://api.sarvam.ai/speech-to-text');
-
-      final request = http.MultipartRequest('POST', url);
-      request.headers['api-subscription-key'] = _apiKey;
-      request.fields['language_code'] = sarvamLang;
-      request.fields['model'] = 'saaras:v1';
-
-      request.files.add(
-        http.MultipartFile.fromBytes(
-          'file',
-          audioBytes,
-          filename: filename,
-        ),
-      );
-
-      final streamedResponse = await request.send();
-      final response = await http.Response.fromStream(streamedResponse);
-
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        return data['transcript'] as String?;
-      } else {
-        debugPrint('Sarvam STT Failed (${response.statusCode}): ${response.body}');
-      }
-    } catch (e) {
-      debugPrint('Sarvam STT Error: $e');
-    }
-    return null;
-  }
-
-  /// Text Translation via Sarvam AI API
+  /// Text translation through the configured backend.
   Future<String> translateText({
     required String text,
     required String sourceLang,
     required String targetLang,
   }) async {
     if (sourceLang == targetLang) return text;
-    try {
-      final srcSarvam = getSarvamLangCode(sourceLang);
-      final tgtSarvam = getSarvamLangCode(targetLang);
-
-      final url = Uri.parse('https://api.sarvam.ai/translate');
-      final body = {
-        'input': text,
-        'source_language_code': srcSarvam,
-        'target_language_code': tgtSarvam,
-        'model': 'mayura:v1',
-      };
-
-      final response = await http.post(
-        url,
-        headers: {
-          'api-subscription-key': _apiKey,
-          'Content-Type': 'application/json',
-        },
-        body: jsonEncode(body),
-      );
-
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        return data['translated_text'] as String? ?? text;
-      }
-    } catch (e) {
-      debugPrint('Sarvam Translate Error: $e');
+    final response = await http
+        .post(
+          _endpoint('/api/translate'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'text': text,
+            'source_language_code': getSarvamLangCode(sourceLang),
+            'target_language_code': getSarvamLangCode(targetLang),
+          }),
+        )
+        .timeout(const Duration(seconds: 25));
+    if (response.statusCode != 200) throw _apiError(response);
+    final data = jsonDecode(response.body);
+    final translatedText = data is Map ? data['translated_text'] : null;
+    if (translatedText is! String || translatedText.isEmpty) {
+      throw const SarvamApiException('Sarvam returned an empty translation.');
     }
-    return text;
+    return translatedText;
   }
 
   /// Intelligent AI Farmer Response with context, history-awareness and app guidance
@@ -190,17 +155,26 @@ class SarvamService {
     String baseEnglishResponse = '';
 
     // --- APP USAGE GUIDANCE ---
-    if (lower.contains('how to use') || lower.contains('help') || lower.contains('guide') ||
-        lower.contains('what can') || lower.contains('features') || lower.contains('kaise use') ||
-        lower.contains('क्या कर') || lower.contains('मदद') || lower.contains('कैसे') ||
-        lower.contains('सहायता') || lower.contains('usage') || lower.contains('tutorial')) {
-      baseEnglishResponse = '''Welcome to Agrivyaan, $farmerName! Here's how to use your smart farming app:
+    if (lower.contains('how to use') ||
+        lower.contains('help') ||
+        lower.contains('guide') ||
+        lower.contains('what can') ||
+        lower.contains('features') ||
+        lower.contains('kaise use') ||
+        lower.contains('क्या कर') ||
+        lower.contains('मदद') ||
+        lower.contains('कैसे') ||
+        lower.contains('सहायता') ||
+        lower.contains('usage') ||
+        lower.contains('tutorial')) {
+      baseEnglishResponse =
+          '''Welcome to Agrivyaan, $farmerName! Here's how to use your smart farming app:
 
 🏠 HOME TAB: View your farm overview, weather, AI Assistant (me!), active alerts, and quick actions.
 
 🌾 FIELDS TAB: Add and manage your fields. Tap "+" to register a new field with GPS location, crop type, and area.
 
-📊 REPORTS TAB: View detailed drone scan reports with NDVI maps, zone analysis, and health scores for each field.
+📦 STORES TAB: View saved drone scan reports and field records.
 
 👤 PROFILE TAB: Update your details, preferred language, farm information, and view your Soil Health Cards.
 
@@ -208,28 +182,37 @@ class SarvamService {
 
 🔧 FARM TOOLS: Access calculators for irrigation, fertilizer, seed rate, pesticide, cost, and area.
 
-💬 ASK ME: Type or speak any farming question in your language. I support Hindi, Marathi, Gujarati, Punjabi, Kannada, and Telugu!
+💬 ASK ME: Type a farming question in your language. I support Hindi, Marathi, Gujarati, Punjabi, Kannada, Tamil, and Telugu.
 
-🎤 VOICE INPUT: Tap the microphone to ask questions using your voice. I'll understand and respond in your language.
-
-🔊 VOICE REPLY: Tap the speaker icon on any of my answers to hear it spoken aloud.
+🔊 SARVAM VOICE: Answers are spoken automatically. Tap the speaker icon to replay an answer.
 
 What farming help do you need today?''';
     }
     // --- GREETING ---
-    else if (lower.contains('hello') || lower.contains('hi ') || lower.contains('namaste') ||
-        lower.contains('नमस्ते') || lower.contains('सुप्रभात') || lower.contains('good morning') ||
-        lower.contains('good evening') || lower == 'hi') {
+    else if (lower.contains('hello') ||
+        lower.contains('hi ') ||
+        lower.contains('namaste') ||
+        lower.contains('नमस्ते') ||
+        lower.contains('सुप्रभात') ||
+        lower.contains('good morning') ||
+        lower.contains('good evening') ||
+        lower == 'hi') {
       final timeGreeting = _getTimeGreeting();
-      baseEnglishResponse = '$timeGreeting $farmerName! I\'m your AI Farming Assistant powered by Sarvam AI. I can help you with:\n\n• Crop health & disease advice\n• Fertilizer & irrigation guidance\n• Weather & spraying conditions\n• Pest management\n• Farm tool calculations\n• How to use this app\n\nYou have ${fields?.length ?? 0} field(s) registered in $location. What farming question can I help you with today?';
+      baseEnglishResponse =
+          '$timeGreeting $farmerName! I\'m your AI Farming Assistant powered by Sarvam AI. I can help you with:\n\n• Crop health & disease advice\n• Fertilizer & irrigation guidance\n• Weather & spraying conditions\n• Pest management\n• Farm tool calculations\n• How to use this app\n\nYou have ${fields?.length ?? 0} field(s) registered in $location. What farming question can I help you with today?';
     }
     // --- FIELD HEALTH ---
-    else if (lower.contains('health') || lower.contains('decreasing') || lower.contains('score') ||
-        lower.contains('स्वास्थ्य') || lower.contains('घट') || lower.contains('कम')) {
+    else if (lower.contains('health') ||
+        lower.contains('decreasing') ||
+        lower.contains('score') ||
+        lower.contains('स्वास्थ्य') ||
+        lower.contains('घट') ||
+        lower.contains('कम')) {
       final fieldInfo = fields != null && fields.isNotEmpty
           ? 'Your field "${fields.first.name}" currently shows a health score of ${fields.first.healthScore}/100.'
           : 'Your field health data is being monitored.';
-      baseEnglishResponse = '''$fieldInfo
+      baseEnglishResponse =
+          '''$fieldInfo
 
 Common causes of declining field health:
 
@@ -241,15 +224,21 @@ Common causes of declining field health:
 
 4. 🌡️ WEATHER STRESS: Extreme heat (>40°C) or cold (<10°C) can stress crops. Use mulching to moderate soil temperature.
 
-For your $mainCrop in $location, book a drone scan for precise zone-wise analysis. Go to Reports tab to view previous scan results.
+For your $mainCrop in $location, book a drone scan for precise zone-wise analysis. Go to Stores tab to view previous scan results.
 
 Immediate action: Check Zone 2 moisture and run irrigation if needed.''';
     }
     // --- WEATHER / SPRAYING ---
-    else if (lower.contains('weather') || lower.contains('spray') || lower.contains('rain') ||
-        lower.contains('wind') || lower.contains('मौसम') || lower.contains('छिड़काव') ||
-        lower.contains('फवारणी') || lower.contains('हवामान')) {
-      baseEnglishResponse = '''Current weather conditions for $location:
+    else if (lower.contains('weather') ||
+        lower.contains('spray') ||
+        lower.contains('rain') ||
+        lower.contains('wind') ||
+        lower.contains('मौसम') ||
+        lower.contains('छिड़काव') ||
+        lower.contains('फवारणी') ||
+        lower.contains('हवामान')) {
+      baseEnglishResponse =
+          '''Current weather conditions for $location:
 
 ✅ OPTIMAL SPRAYING CONDITIONS:
 • Wind speed below 15 km/h
@@ -270,9 +259,15 @@ For $mainCrop, apply pesticides and fertilizers during the optimal window for ma
 Tip: Check the Weather tab for 7-day forecast and daily spraying suitability scores!''';
     }
     // --- DISEASE / BLIGHT / FUNGUS ---
-    else if (lower.contains('blight') || lower.contains('spot') || lower.contains('fungus') ||
-        lower.contains('disease') || lower.contains('leaf') || lower.contains('रोग') ||
-        lower.contains('करपा') || lower.contains('झुलसा') || lower.contains('पत्ती')) {
+    else if (lower.contains('blight') ||
+        lower.contains('spot') ||
+        lower.contains('fungus') ||
+        lower.contains('disease') ||
+        lower.contains('leaf') ||
+        lower.contains('रोग') ||
+        lower.contains('करपा') ||
+        lower.contains('झुलसा') ||
+        lower.contains('पत्ती')) {
       baseEnglishResponse = '''Disease Management for $mainCrop in $location:
 
 🔴 EARLY BLIGHT / LEAF SPOT:
@@ -297,10 +292,17 @@ Tip: Check the Weather tab for 7-day forecast and daily spraying suitability sco
 Tip: Use the Pest Library in the app to identify diseases with photos!''';
     }
     // --- FERTILIZER / NPK / SOIL ---
-    else if (lower.contains('fertilizer') || lower.contains('urea') || lower.contains('npk') ||
-        lower.contains('dap') || lower.contains('nitrogen') || lower.contains('खाद') ||
-        lower.contains('उर्वरक') || lower.contains('खत') || lower.contains('पोषक')) {
-      baseEnglishResponse = '''Fertilizer Guide for $mainCrop (${farmArea} acres) in $location:
+    else if (lower.contains('fertilizer') ||
+        lower.contains('urea') ||
+        lower.contains('npk') ||
+        lower.contains('dap') ||
+        lower.contains('nitrogen') ||
+        lower.contains('खाद') ||
+        lower.contains('उर्वरक') ||
+        lower.contains('खत') ||
+        lower.contains('पोषक')) {
+      baseEnglishResponse =
+          '''Fertilizer Guide for $mainCrop (${farmArea} acres) in $location:
 
 📋 SOIL HEALTH CARD RECOMMENDATION:
 Based on typical soil in your region, apply:
@@ -323,10 +325,16 @@ FOLIAR SPRAY:
 Use the Fertilizer Calculator in Farm Tools for precise dosage based on your field area!''';
     }
     // --- MOISTURE / IRRIGATION ---
-    else if (lower.contains('moisture') || lower.contains('irrigation') || lower.contains('water') ||
-        lower.contains('drip') || lower.contains('नमी') || lower.contains('सिंचाई') ||
-        lower.contains('ओलावा') || lower.contains('पाणी')) {
-      baseEnglishResponse = '''Irrigation Guide for $mainCrop in $location:
+    else if (lower.contains('moisture') ||
+        lower.contains('irrigation') ||
+        lower.contains('water') ||
+        lower.contains('drip') ||
+        lower.contains('नमी') ||
+        lower.contains('सिंचाई') ||
+        lower.contains('ओलावा') ||
+        lower.contains('पाणी')) {
+      baseEnglishResponse =
+          '''Irrigation Guide for $mainCrop in $location:
 
 💧 OPTIMAL SOIL MOISTURE: 35-60%
 
@@ -351,7 +359,9 @@ Use the Irrigation Calculator in Farm Tools tab to calculate exact water require
 Check Zone-wise moisture in your field reports for targeted irrigation.''';
     }
     // --- COTTON SPECIFIC ---
-    else if (lower.contains('cotton') || lower.contains('bollworm') || lower.contains('कपास') ||
+    else if (lower.contains('cotton') ||
+        lower.contains('bollworm') ||
+        lower.contains('कपास') ||
         lower.contains('बोलवर्म')) {
       baseEnglishResponse = '''Cotton Crop Management Guide:
 
@@ -377,7 +387,9 @@ Check Zone-wise moisture in your field reports for targeted irrigation.''';
 Tip: Check the Crop Library tab for detailed cotton growing calendar!''';
     }
     // --- TOMATO SPECIFIC ---
-    else if (lower.contains('tomato') || lower.contains('fruit borer') || lower.contains('wilt') ||
+    else if (lower.contains('tomato') ||
+        lower.contains('fruit borer') ||
+        lower.contains('wilt') ||
         lower.contains('टमाटर')) {
       baseEnglishResponse = '''Tomato Crop Management Guide:
 
@@ -408,9 +420,14 @@ Tip: Check the Crop Library tab for detailed cotton growing calendar!''';
 Check the Crop Library for complete tomato growing calendar!''';
     }
     // --- PEST MANAGEMENT ---
-    else if (lower.contains('pest') || lower.contains('insect') || lower.contains('worm') ||
-        lower.contains('aphid') || lower.contains('whitefly') || lower.contains('कीट') ||
-        lower.contains('कीड़ा') || lower.contains('कीटक')) {
+    else if (lower.contains('pest') ||
+        lower.contains('insect') ||
+        lower.contains('worm') ||
+        lower.contains('aphid') ||
+        lower.contains('whitefly') ||
+        lower.contains('कीट') ||
+        lower.contains('कीड़ा') ||
+        lower.contains('कीटक')) {
       baseEnglishResponse = '''Pest Management Guide for $mainCrop:
 
 🦟 SUCKING PESTS (Aphids, Whitefly, Mites, Thrips):
@@ -435,8 +452,12 @@ Check the Crop Library for complete tomato growing calendar!''';
 Use the Pest Library tab to identify pests by photo and get specific treatment advice!''';
     }
     // --- SEED / SOWING ---
-    else if (lower.contains('seed') || lower.contains('sowing') || lower.contains('variety') ||
-        lower.contains('बीज') || lower.contains('बुआई') || lower.contains('बियाणे')) {
+    else if (lower.contains('seed') ||
+        lower.contains('sowing') ||
+        lower.contains('variety') ||
+        lower.contains('बीज') ||
+        lower.contains('बुआई') ||
+        lower.contains('बियाणे')) {
       baseEnglishResponse = '''Seed & Sowing Guide for $location:
 
 🌱 SEED TREATMENT (before sowing):
@@ -459,10 +480,16 @@ Use the Pest Library tab to identify pests by photo and get specific treatment a
 Use the Seed Calculator in Farm Tools to calculate exact quantity for your ${farmArea}-acre farm!''';
     }
     // --- YIELD / MARKET / PROFIT ---
-    else if (lower.contains('yield') || lower.contains('cost') || lower.contains('profit') ||
-        lower.contains('market') || lower.contains('price') || lower.contains('उत्पादन') ||
-        lower.contains('कमाई') || lower.contains('लाभ')) {
-      baseEnglishResponse = '''Farm Economics Guide for $mainCrop ($farmArea acres):
+    else if (lower.contains('yield') ||
+        lower.contains('cost') ||
+        lower.contains('profit') ||
+        lower.contains('market') ||
+        lower.contains('price') ||
+        lower.contains('उत्पादन') ||
+        lower.contains('कमाई') ||
+        lower.contains('लाभ')) {
+      baseEnglishResponse =
+          '''Farm Economics Guide for $mainCrop ($farmArea acres):
 
 📊 ESTIMATED YIELD (with good management):
 • Cotton: 8-12 quintal/acre
@@ -488,7 +515,9 @@ Use the Seed Calculator in Farm Tools to calculate exact quantity for your ${far
 Use the Farming Cost Calculator in Farm Tools for complete profit/loss analysis!''';
     }
     // --- DRONE / SCAN ---
-    else if (lower.contains('drone') || lower.contains('scan') || lower.contains('ड्रोन') ||
+    else if (lower.contains('drone') ||
+        lower.contains('scan') ||
+        lower.contains('ड्रोन') ||
         lower.contains('स्कैन')) {
       baseEnglishResponse = '''Drone Scanning with Agrivyaan:
 
@@ -512,15 +541,18 @@ Use the Farming Cost Calculator in Farm Tools for complete profit/loss analysis!
 • Before/After comparison
 
 📱 VIEW REPORTS:
-• Go to Reports tab to view all scan history
+• Go to Stores tab to view all scan history
 • Each report has zone-wise recommendations
 • Export PDF for government records
 
 Current scan status: Check your Scans tab for booking history!''';
     }
     // --- SOIL HEALTH CARD ---
-    else if (lower.contains('soil health') || lower.contains('shc') || lower.contains('मृदा') ||
-        lower.contains('soil card') || lower.contains('मिट्टी जांच')) {
+    else if (lower.contains('soil health') ||
+        lower.contains('shc') ||
+        lower.contains('मृदा') ||
+        lower.contains('soil card') ||
+        lower.contains('मिट्टी जांच')) {
       baseEnglishResponse = '''Soil Health Card (SHC) Guide:
 
 📋 WHAT IS SOIL HEALTH CARD?
@@ -534,8 +566,9 @@ Government-issued card showing your soil's nutrient status, helping you apply th
 • Micronutrients
 
 📱 IN AGRIVYAAN:
-• Go to Profile → Soil Health Cards
-• Upload your card photo for digital storage
+• Upload from the Soil Health Card panel on Home, or open a field in My Fields
+• View that field's saved card history from its Soil Health Card Records
+• Profile shows your most recently uploaded card
 • View lab results and recommendations
 • Get AI-powered fertilizer suggestions based on your results
 
@@ -555,7 +588,8 @@ Tip: Test your soil every 2 years for optimal fertilization!''';
           ? 'Based on our conversation about ${recentTopics.join(', ')}, '
           : '';
 
-      baseEnglishResponse = '''${contextNote}Regarding your question about "$query" for $mainCrop farming in $location:
+      baseEnglishResponse =
+          '''${contextNote}Regarding your question about "$query" for $mainCrop farming in $location:
 
 I can help you with specific farming advice. Here are topics I specialize in:
 
@@ -571,7 +605,7 @@ I can help you with specific farming advice. Here are topics I specialize in:
 • Farm cost calculations
 • How to use this app
 
-💬 You can also tap the microphone 🎤 to ask in your language!
+🔊 I can speak my answer aloud in your selected language.
 
 Try asking: "How do I increase my cotton yield?" or "What pesticide for leaf spot?"''';
     }
@@ -599,7 +633,9 @@ Try asking: "How do I increase my cotton yield?" or "What pesticide for leaf spo
 
   String _buildHistoryContext(List<Map<String, dynamic>>? history) {
     if (history == null || history.isEmpty) return '';
-    final recent = history.length > 4 ? history.sublist(history.length - 4) : history;
+    final recent = history.length > 4
+        ? history.sublist(history.length - 4)
+        : history;
     return recent
         .where((m) => m['isUser'] == true)
         .map((m) => m['text'] as String? ?? '')
@@ -609,14 +645,19 @@ Try asking: "How do I increase my cotton yield?" or "What pesticide for leaf spo
   List<String> _extractRecentTopics(List<Map<String, dynamic>>? history) {
     if (history == null || history.length < 2) return [];
     final topics = <String>[];
-    final recent = history.length > 6 ? history.sublist(history.length - 6) : history;
+    final recent = history.length > 6
+        ? history.sublist(history.length - 6)
+        : history;
     for (final msg in recent) {
       if (msg['isUser'] == true) {
         final text = (msg['text'] as String? ?? '').toLowerCase();
         if (text.contains('health')) topics.add('crop health');
-        if (text.contains('fertilizer') || text.contains('urea')) topics.add('fertilizer');
-        if (text.contains('water') || text.contains('irrigation')) topics.add('irrigation');
-        if (text.contains('pest') || text.contains('disease')) topics.add('pest control');
+        if (text.contains('fertilizer') || text.contains('urea'))
+          topics.add('fertilizer');
+        if (text.contains('water') || text.contains('irrigation'))
+          topics.add('irrigation');
+        if (text.contains('pest') || text.contains('disease'))
+          topics.add('pest control');
         if (text.contains('weather')) topics.add('weather');
       }
     }

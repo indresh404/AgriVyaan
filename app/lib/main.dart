@@ -32,7 +32,8 @@ void main() async {
   try {
     await dotenv.load(fileName: ".env");
   } catch (e) {
-    debugPrint("Could not load .env file: $e");
+    debugPrint("Could not load local .env file: $e");
+    await dotenv.load(fileName: ".env.example");
   }
   try {
     await SupabaseService.initialize();
@@ -159,7 +160,9 @@ class _SplashScreen extends StatelessWidget {
                     shape: BoxShape.circle,
                     boxShadow: [
                       BoxShadow(
-                        color: AppBlueColors.primaryBlue.withValues(alpha: 0.22),
+                        color: AppBlueColors.primaryBlue.withValues(
+                          alpha: 0.22,
+                        ),
                         blurRadius: 16,
                         offset: const Offset(0, 6),
                       ),
@@ -204,12 +207,7 @@ class StickyTopRefreshView extends StatelessWidget {
   Widget build(BuildContext context) {
     return Stack(
       children: [
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          child: background,
-        ),
+        Positioned(top: 0, left: 0, right: 0, child: background),
         RefreshIndicator(
           onRefresh: onRefresh,
           edgeOffset: edgeOffset + MediaQuery.of(context).padding.top,
@@ -233,11 +231,7 @@ class AppBlueLoader extends StatelessWidget {
   final String? message;
   final double size;
 
-  const AppBlueLoader({
-    super.key,
-    this.message,
-    this.size = 34,
-  });
+  const AppBlueLoader({super.key, this.message, this.size = 34});
 
   @override
   Widget build(BuildContext context) {
@@ -364,7 +358,9 @@ class _AppShellState extends State<AppShell> {
             // Responsive Sidebar Navigation for Desktop (Blue Theme)
             if (isDesktop && appState.currentRole == 'FARMER')
               NavigationRail(
-                selectedIndex: _currentTabIndex,
+                selectedIndex: _currentTabIndex < 2
+                    ? _currentTabIndex
+                    : _currentTabIndex + 1,
                 indicatorColor: AppBlueColors.softBlueSurface,
                 selectedIconTheme: const IconThemeData(
                   color: AppBlueColors.primaryBlue,
@@ -377,7 +373,7 @@ class _AppShellState extends State<AppShell> {
                   if (idx == 2) {
                     _showActionSelectionModal(context, appState);
                   } else {
-                    _onSelectTab(idx);
+                    _onSelectTab(idx < 2 ? idx : idx - 1);
                   }
                 },
                 extended: width > 1000,
@@ -429,7 +425,7 @@ class _AppShellState extends State<AppShell> {
                   NavigationRailDestination(
                     icon: const Icon(Icons.assessment_outlined),
                     selectedIcon: const Icon(Icons.assessment),
-                    label: Text(appState.translate('reports')),
+                    label: const Text('Stores'),
                   ),
                   NavigationRailDestination(
                     icon: const Icon(Icons.person_outline),
@@ -478,7 +474,9 @@ class _AppShellState extends State<AppShell> {
                         borderRadius: BorderRadius.circular(40),
                         boxShadow: [
                           BoxShadow(
-                            color: AppBlueColors.darkBlue.withValues(alpha: 0.10),
+                            color: AppBlueColors.darkBlue.withValues(
+                              alpha: 0.10,
+                            ),
                             blurRadius: 20,
                             offset: const Offset(0, 8),
                           ),
@@ -522,9 +520,9 @@ class _AppShellState extends State<AppShell> {
                                   context,
                                   appState,
                                   2,
-                                  Icons.history_outlined,
-                                  Icons.history_rounded,
-                                  'History',
+                                  Icons.inventory_2_outlined,
+                                  Icons.inventory_2_rounded,
+                                  'Stores',
                                 ),
                                 _buildBottomNavItem(
                                   context,
@@ -558,8 +556,9 @@ class _AppShellState extends State<AppShell> {
                           border: Border.all(color: Colors.white, width: 3),
                           boxShadow: [
                             BoxShadow(
-                              color: AppBlueColors.primaryBlue
-                                  .withValues(alpha: 0.40),
+                              color: AppBlueColors.primaryBlue.withValues(
+                                alpha: 0.40,
+                              ),
                               blurRadius: 16,
                               offset: const Offset(0, 6),
                             ),
@@ -582,7 +581,7 @@ class _AppShellState extends State<AppShell> {
                             child: const Padding(
                               padding: EdgeInsets.all(15),
                               child: Icon(
-                                Icons.mic_rounded,
+                                Icons.volume_up_rounded,
                                 color: Colors.white,
                                 size: 28,
                               ),

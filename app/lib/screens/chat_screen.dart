@@ -1,9 +1,10 @@
-import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../services/app_state.dart';
+import '../services/sarvam_service.dart';
 
 class LanguageOption {
   final String name;
@@ -38,16 +39,19 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
   late final AnimationController _voiceWaveController;
 
   late final FixedExtentScrollController _wheelController;
+  final AudioPlayer _audioPlayer = AudioPlayer();
+  final SarvamService _sarvamService = SarvamService();
 
-  Timer? _wordTimer;
   List<String> _allWords = [];
   int _visibleWordCount = 0;
 
-  bool _isMuted = false;
   bool _isSpeakerOn = true;
-  bool _isAiSpeaking = true;
+  bool _isAiSpeaking = false;
+  bool _isLoadingSpeech = false;
   bool _isClosing = false;
   bool _isSelectingLanguage = false;
+  int _speechRequestId = 0;
+  String _currentSpeechText = '';
 
   String _selectedLanguage = 'English';
   int _focusedLanguageIndex = 0;
@@ -65,21 +69,21 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
 
   static const Map<String, String> _welcomePrompts = {
     'English':
-        'Hello! I am listening. Ask me anything about your crops, soil health, or drone scans.',
+        'Hello! I can help with your crops, soil health, or drone scans.',
     'Hindi':
-        'नमस्ते! मैं सुन रहा हूँ। अपनी फसल, मिट्टी या ड्रोन स्कैन के बारे में कुछ भी पूछें।',
+        'नमस्ते! मैं आपकी फसल, मिट्टी और ड्रोन स्कैन में मदद कर सकता हूँ।',
     'Marathi':
-        'नमस्कार! मी ऐकत आहे. तुमच्या पिकाबद्दल, मातीबद्दल किंवा ड्रोन स्कॅनबद्दल काहीही विचारा.',
+        'नमस्कार! मी तुमचे पीक, माती आणि ड्रोन स्कॅन याबद्दल मदत करू शकतो.',
     'Gujarati':
-        'નમસ્તે! હું સાંભળી રહ્યો છું. તમારા પાક, જમીન અથવા ડ્રોન સ્કેન વિશે કંઈપણ પૂછો.',
+        'નમસ્તે! હું તમારા પાક, જમીન અને ડ્રોન સ્કેનમાં મદદ કરી શકું છું.',
     'Punjabi':
-        'ਸਤ ਸ੍ਰੀ ਅਕਾਲ! ਮੈਂ ਸੁਣ ਰਿਹਾ ਹਾਂ। ਆਪਣੀ ਫ਼ਸਲ, ਮਿੱਟੀ ਜਾਂ ਡਰੋਨ ਸਕੈਨ ਬਾਰੇ ਕੁਝ ਵੀ ਪੁੱਛੋ।',
+        'ਸਤ ਸ੍ਰੀ ਅਕਾਲ! ਮੈਂ ਤੁਹਾਡੀ ਫ਼ਸਲ, ਮਿੱਟੀ ਅਤੇ ਡਰੋਨ ਸਕੈਨ ਵਿੱਚ ਮਦਦ ਕਰ ਸਕਦਾ ਹਾਂ।',
     'Tamil':
-        'வணக்கம்! நான் கேட்கிறேன். உங்கள் பயிர், மண் வளம் அல்லது ட்ரோன் ஸ்கேன் பற்றி எதையும் கேளுங்கள்.',
+        'வணக்கம்! உங்கள் பயிர், மண் வளம் மற்றும் ட்ரோன் ஸ்கேன் குறித்து உதவுகிறேன்.',
     'Telugu':
-        'నమస్కారం! నేను వింటున్నాను. మీ పంటలు, నేల ఆరోగ్యం లేదా డ్రోన్ స్కాన్‌ల గురించి ఏదైనా అడగండి.',
+        'నమస్కారం! మీ పంటలు, నేల ఆరోగ్యం, డ్రోన్ స్కాన్‌లలో సహాయం చేస్తాను.',
     'Kannada':
-        'ನಮಸ್ಕಾರ! ನಾನು ಕೇಳುತ್ತಿದ್ದೇನೆ. ನಿಮ್ಮ ಬೆಳೆ, ಮಣ್ಣು ಅಥವಾ ಡ್ರೋನ್ ಸ್ಕ್ಯಾನ್ ಬಗ್ಗೆ ಏನನ್ನಾದರೂ ಕೇಳಿ.',
+        'ನಮಸ್ಕಾರ! ನಿಮ್ಮ ಬೆಳೆ, ಮಣ್ಣು ಮತ್ತು ಡ್ರೋನ್ ಸ್ಕ್ಯಾನ್ ಕುರಿತು ಸಹಾಯ ಮಾಡುತ್ತೇನೆ.',
   };
 
   @override
@@ -87,6 +91,15 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     super.initState();
 
     _wheelController = FixedExtentScrollController(initialItem: 0);
+
+    _audioPlayer.onPlayerStateChanged.listen((state) {
+      if (mounted) {
+        setState(() => _isAiSpeaking = state == PlayerState.playing);
+      }
+    });
+    _audioPlayer.onPlayerComplete.listen((_) {
+      if (mounted) setState(() => _isAiSpeaking = false);
+    });
 
     _revealController = AnimationController(
       vsync: this,
@@ -111,22 +124,25 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     )..repeat(reverse: true);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        _revealController.forward();
-      }
-    });
-
-    Future.delayed(const Duration(milliseconds: 340), () {
       if (!mounted) return;
-      final initialText =
-          widget.prefilledPrompt ?? _welcomePrompts[_selectedLanguage]!;
-      _streamTextWordByWord(initialText);
+      _revealController.forward();
+      final appState = AppStateProvider.of(context);
+      final language = _languages.firstWhere(
+        (option) => option.code == appState.currentLanguage,
+        orElse: () => _languages.first,
+      );
+      setState(() => _selectedLanguage = language.name);
+      _playSpeech(
+        widget.prefilledPrompt ?? _welcomePrompts[language.name]!,
+        language.code,
+      );
     });
   }
 
   @override
   void dispose() {
-    _wordTimer?.cancel();
+    _speechRequestId++;
+    _audioPlayer.dispose();
     _wheelController.dispose();
     _revealController.dispose();
     _glowController.dispose();
@@ -134,40 +150,55 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     super.dispose();
   }
 
-  void _streamTextWordByWord(String fullText) {
-    _wordTimer?.cancel();
-    final words = fullText.trim().split(RegExp(r'\s+'));
+  Future<void> _playSpeech(String text, String languageCode) async {
+    final trimmedText = text.trim();
+    if (trimmedText.isEmpty) return;
+
+    final requestId = ++_speechRequestId;
+    final words = trimmedText.split(RegExp(r'\s+'));
     setState(() {
+      _currentSpeechText = trimmedText;
       _allWords = words;
-      _visibleWordCount = 0;
-      _isAiSpeaking = true;
+      _visibleWordCount = words.length;
+      _isLoadingSpeech = true;
+      _isAiSpeaking = false;
     });
 
-    _wordTimer = Timer.periodic(const Duration(milliseconds: 95), (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
+    try {
+      await _audioPlayer.stop();
+      final audio = await _sarvamService.textToSpeech(
+        text: trimmedText,
+        languageCode: languageCode,
+      );
+      if (!mounted || requestId != _speechRequestId) return;
+      if (audio == null || audio.isEmpty) {
+        throw const SarvamApiException('Sarvam returned no speech audio.');
       }
-      if (_visibleWordCount < _allWords.length) {
-        setState(() {
-          _visibleWordCount++;
-        });
-      } else {
-        timer.cancel();
-        if (mounted) {
-          setState(() {
-            _isAiSpeaking = false;
-          });
-        }
+      await _audioPlayer.play(BytesSource(audio, mimeType: 'audio/wav'));
+    } catch (error) {
+      if (mounted && requestId == _speechRequestId) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text('Sarvam voice reply failed: $error'),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
       }
-    });
+    } finally {
+      if (mounted && requestId == _speechRequestId) {
+        setState(() => _isLoadingSpeech = false);
+      }
+    }
   }
 
   Future<void> _handleClose() async {
     if (_isClosing) return;
     _isClosing = true;
     HapticFeedback.lightImpact();
-    _wordTimer?.cancel();
+    _speechRequestId++;
+    await _audioPlayer.stop();
     await _revealController.reverse();
     if (mounted) {
       Navigator.of(context).pop();
@@ -202,48 +233,26 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     setState(() {
       _selectedLanguage = chosen.name;
       _isSelectingLanguage = false;
-      _isMuted = false;
     });
 
-    try {
-      appState.setLanguage(chosen.code);
-    } catch (_) {}
+    appState.setLanguage(chosen.code);
 
-    _streamTextWordByWord(
+    _playSpeech(
       _welcomePrompts[chosen.name] ?? _welcomePrompts['English']!,
+      chosen.code,
     );
   }
 
-  void _toggleMute() {
-    HapticFeedback.mediumImpact();
-    setState(() {
-      _isMuted = !_isMuted;
-      if (_isMuted) {
-        _wordTimer?.cancel();
-        _isAiSpeaking = false;
-      }
-    });
-
-    if (_isMuted) {
-      setState(() {
-        _allWords = ['Microphone', 'muted'];
-        _visibleWordCount = 2;
-      });
-    } else {
-      _streamTextWordByWord(
-        _welcomePrompts[_selectedLanguage] ?? _welcomePrompts['English']!,
-      );
-    }
-  }
-
-  void _toggleSpeaker() {
+  Future<void> _toggleSpeaker() async {
     HapticFeedback.selectionClick();
+    final speakerOn = !_isSpeakerOn;
     setState(() {
-      _isSpeakerOn = !_isSpeakerOn;
+      _isSpeakerOn = speakerOn;
     });
+    await _audioPlayer.setVolume(speakerOn ? 1 : 0);
   }
 
-  void _onCenterVoiceAction() {
+  Future<void> _onCenterVoiceAction() async {
     HapticFeedback.mediumImpact();
     if (_isSelectingLanguage) {
       setState(() {
@@ -252,20 +261,21 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       return;
     }
 
-    if (_isAiSpeaking) {
-      _wordTimer?.cancel();
+    if (_isAiSpeaking || _isLoadingSpeech) {
+      _speechRequestId++;
+      await _audioPlayer.stop();
       setState(() {
         _isAiSpeaking = false;
-        _isMuted = false;
+        _isLoadingSpeech = false;
       });
-    } else {
-      setState(() {
-        _isMuted = false;
-      });
-      _streamTextWordByWord(
-        _welcomePrompts[_selectedLanguage] ?? _welcomePrompts['English']!,
-      );
+      return;
     }
+
+    final language = _languages.firstWhere(
+      (option) => option.name == _selectedLanguage,
+      orElse: () => _languages.first,
+    );
+    await _playSpeech(_currentSpeechText, language.code);
   }
 
   @override
@@ -332,7 +342,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                     final driftX2 = math.cos(angle * 0.8) * 0.50;
                     final pulse = 0.5 + 0.5 * math.sin(angle * 3);
 
-                    final baseOpacity = _isMuted
+                    final baseOpacity = !_isSpeakerOn
                         ? 0.10
                         : _isAiSpeaking
                             ? (0.50 + 0.14 * pulse)
@@ -463,15 +473,13 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                             _buildSideControlButton(
                               icon: _isSpeakerOn
                                   ? Icons.volume_up_rounded
-                                  : Icons.phone_in_talk_rounded,
+                                  : Icons.volume_off_rounded,
                               isActive: _isSpeakerOn,
                               activeColor: _glowGreenLight,
                               onTap: _toggleSpeaker,
                             ),
                             const SizedBox(width: 28),
                             _buildCenterVoiceButton(),
-                            const SizedBox(width: 28),
-                            _buildMuteControlButton(),
                           ],
                         ),
                       ),
@@ -748,7 +756,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
             child: Text(
               visibleWords[i],
               style: TextStyle(
-                color: _isMuted
+                color: !_isSpeakerOn
                     ? Colors.white.withValues(alpha: 0.55)
                     : Colors.white,
                 fontSize: 26,
@@ -810,7 +818,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       animation: _voiceWaveController,
       builder: (context, _) {
         final wave = _voiceWaveController.value;
-        final ringScale = _isMuted ? 1.0 : (1.0 + 0.08 * wave);
+        final ringScale = _isAiSpeaking ? (1.0 + 0.08 * wave) : 1.0;
 
         return GestureDetector(
           onTap: _onCenterVoiceAction,
@@ -825,7 +833,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: (_isAiSpeaking ? Colors.white : _glowGreenLight)
-                        .withValues(alpha: _isMuted ? 0.04 : 0.12),
+                        .withValues(alpha: _isSpeakerOn ? 0.12 : 0.04),
                   ),
                 ),
               ),
@@ -873,7 +881,17 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                         scale: anim,
                         child: FadeTransition(opacity: anim, child: child),
                       ),
-                      child: _isAiSpeaking
+                      child: _isLoadingSpeech
+                          ? const SizedBox(
+                              key: ValueKey('loading_speech'),
+                              width: 28,
+                              height: 28,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.5,
+                                color: _bgDeepDark,
+                              ),
+                            )
+                          : _isAiSpeaking
                           ? const Icon(
                               Icons.stop_rounded,
                               key: ValueKey('stop_ai'),
@@ -881,9 +899,9 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                               size: 32,
                             )
                           : const Icon(
-                              Icons.mic_rounded,
-                              key: ValueKey('voice_in'),
-                              color: Colors.white,
+                              Icons.volume_up_rounded,
+                              key: ValueKey('play_voice'),
+                              color: _bgDeepDark,
                               size: 31,
                             ),
                     ),
@@ -897,60 +915,6 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildMuteControlButton() {
-    return ClipOval(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: _toggleMute,
-            customBorder: const CircleBorder(),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 240),
-              curve: Curves.easeOutCubic,
-              width: 50,
-              height: 50,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: _isMuted
-                    ? const Color(0xFFDC2626)
-                    : const Color(0xFFEF4444).withValues(alpha: 0.16),
-                border: Border.all(
-                  color: _isMuted
-                      ? const Color(0xFFFCA5A5)
-                      : const Color(0xFFEF4444).withValues(alpha: 0.55),
-                  width: 1.4,
-                ),
-                boxShadow: _isMuted
-                    ? [
-                        BoxShadow(
-                          color: const Color(0xFFEF4444).withValues(alpha: 0.45),
-                          blurRadius: 14,
-                          offset: const Offset(0, 4),
-                        ),
-                      ]
-                    : [],
-              ),
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 200),
-                transitionBuilder: (child, anim) => ScaleTransition(
-                  scale: anim,
-                  child: child,
-                ),
-                child: Icon(
-                  _isMuted ? Icons.mic_off_rounded : Icons.mic_none_rounded,
-                  key: ValueKey(_isMuted),
-                  color: _isMuted ? Colors.white : const Color(0xFFFCA5A5),
-                  size: 21,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class BottomCircleRevealClipper extends CustomClipper<Path> {

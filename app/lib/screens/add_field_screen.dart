@@ -168,14 +168,16 @@ class _AddFieldScreenState extends State<AddFieldScreen> {
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: [
-                      AppTheme.primaryGreenSurface,
-                      Colors.green.shade100.withValues(alpha: 0.5),
+                      AppTheme.primaryBlueSurface,
+                      Colors.blue.shade100.withValues(alpha: 0.5),
                     ],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppTheme.primaryGreen.withValues(alpha: 0.2)),
+                  border: Border.all(
+                    color: AppTheme.primaryBlue.withValues(alpha: 0.2),
+                  ),
                 ),
                 child: Row(
                   children: [
@@ -183,7 +185,7 @@ class _AddFieldScreenState extends State<AddFieldScreen> {
                       width: 50,
                       height: 50,
                       decoration: BoxDecoration(
-                        color: AppTheme.primaryGreen,
+                        color: AppTheme.primaryBlue,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Icon(
@@ -198,7 +200,9 @@ class _AddFieldScreenState extends State<AddFieldScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            _isEditMode ? 'Update Field Records' : 'Register Field with Supabase',
+                            _isEditMode
+                                ? 'Update Field Records'
+                                : 'Register Field with Supabase',
                             style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
@@ -242,7 +246,10 @@ class _AddFieldScreenState extends State<AddFieldScreen> {
                           textCapitalization: TextCapitalization.words,
                           decoration: const InputDecoration(
                             hintText: 'e.g. North Plot',
-                            prefixIcon: Icon(Icons.landscape_outlined, color: AppTheme.textLight),
+                            prefixIcon: Icon(
+                              Icons.landscape_outlined,
+                              color: AppTheme.textLight,
+                            ),
                           ),
                           validator: (v) {
                             if (v == null || v.trim().isEmpty) {
@@ -267,7 +274,10 @@ class _AddFieldScreenState extends State<AddFieldScreen> {
                           keyboardType: TextInputType.number,
                           decoration: const InputDecoration(
                             hintText: 'e.g. 1',
-                            prefixIcon: Icon(Icons.tag, color: AppTheme.textLight),
+                            prefixIcon: Icon(
+                              Icons.tag,
+                              color: AppTheme.textLight,
+                            ),
                           ),
                           validator: (v) {
                             if (v == null || v.trim().isEmpty) {
@@ -294,7 +304,10 @@ class _AddFieldScreenState extends State<AddFieldScreen> {
                 textCapitalization: TextCapitalization.words,
                 decoration: const InputDecoration(
                   hintText: 'e.g. Ramesh Patel',
-                  prefixIcon: Icon(Icons.person_outline, color: AppTheme.textLight),
+                  prefixIcon: Icon(
+                    Icons.person_outline,
+                    color: AppTheme.textLight,
+                  ),
                 ),
                 validator: (v) {
                   if (v == null || v.trim().isEmpty) {
@@ -306,7 +319,10 @@ class _AddFieldScreenState extends State<AddFieldScreen> {
               const SizedBox(height: 20),
 
               // Section 2: Crop & Area
-              _buildSectionHeader('Crop & Farm Dimensions', Icons.agriculture_outlined),
+              _buildSectionHeader(
+                'Crop & Farm Dimensions',
+                Icons.agriculture_outlined,
+              ),
               const SizedBox(height: 12),
 
               // Crop Name (crop_name)
@@ -315,8 +331,14 @@ class _AddFieldScreenState extends State<AddFieldScreen> {
                 isExpanded: true,
                 value: _selectedCrop,
                 decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.grass_outlined, color: AppTheme.textLight),
-                  contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                  prefixIcon: Icon(
+                    Icons.grass_outlined,
+                    color: AppTheme.textLight,
+                  ),
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 14,
+                  ),
                 ),
                 items: _cropOptions
                     .map((c) => DropdownMenuItem(value: c, child: Text(c)))
@@ -357,10 +379,15 @@ class _AddFieldScreenState extends State<AddFieldScreen> {
               _buildLabel('Field Area (in acres) *'),
               TextFormField(
                 controller: _areaCtrl,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 decoration: const InputDecoration(
                   hintText: 'e.g. 3.5',
-                  prefixIcon: Icon(Icons.square_foot, color: AppTheme.textLight),
+                  prefixIcon: Icon(
+                    Icons.square_foot,
+                    color: AppTheme.textLight,
+                  ),
                   suffixText: 'Acres',
                 ),
                 validator: (v) {
@@ -377,7 +404,10 @@ class _AddFieldScreenState extends State<AddFieldScreen> {
               const SizedBox(height: 20),
 
               // Section 3: Geographic Coordinates
-              _buildSectionHeader('Geographic Coordinates (GPS)', Icons.pin_drop_outlined),
+              _buildSectionHeader(
+                'Geographic Coordinates (GPS)',
+                Icons.pin_drop_outlined,
+              ),
               const SizedBox(height: 8),
 
               // Quick location presets
@@ -386,16 +416,32 @@ class _AddFieldScreenState extends State<AddFieldScreen> {
                 child: Row(
                   children: [
                     ActionChip(
-                      avatar: const Icon(Icons.my_location, size: 16, color: AppTheme.primaryGreen),
+                      avatar: const Icon(
+                        Icons.my_location,
+                        size: 16,
+                        color: AppTheme.primaryBlue,
+                      ),
                       label: const Text('Wardha Hub (20.7453, 78.6022)'),
-                      onPressed: () => _usePresetCoordinates(20.7453, 78.6022, 'Wardha Farm'),
-                      backgroundColor: AppTheme.primaryGreenSurface,
+                      onPressed: () => _usePresetCoordinates(
+                        20.7453,
+                        78.6022,
+                        'Wardha Farm',
+                      ),
+                      backgroundColor: AppTheme.primaryBlueSurface,
                     ),
                     const SizedBox(width: 8),
                     ActionChip(
-                      avatar: const Icon(Icons.location_city, size: 16, color: Colors.blue),
+                      avatar: const Icon(
+                        Icons.location_city,
+                        size: 16,
+                        color: Colors.blue,
+                      ),
                       label: const Text('Nagpur Region (21.1458, 79.0882)'),
-                      onPressed: () => _usePresetCoordinates(21.1458, 79.0882, 'Nagpur Region'),
+                      onPressed: () => _usePresetCoordinates(
+                        21.1458,
+                        79.0882,
+                        'Nagpur Region',
+                      ),
                       backgroundColor: Colors.blue.shade50,
                     ),
                   ],
@@ -414,10 +460,17 @@ class _AddFieldScreenState extends State<AddFieldScreen> {
                         _buildLabel('Latitude *'),
                         TextFormField(
                           controller: _latitudeCtrl,
-                          keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                            signed: true,
+                          ),
                           decoration: const InputDecoration(
                             hintText: '20.7453',
-                            prefixIcon: Icon(Icons.north, size: 18, color: AppTheme.textLight),
+                            prefixIcon: Icon(
+                              Icons.north,
+                              size: 18,
+                              color: AppTheme.textLight,
+                            ),
                           ),
                           validator: (v) {
                             if (v == null || v.trim().isEmpty) {
@@ -442,10 +495,17 @@ class _AddFieldScreenState extends State<AddFieldScreen> {
                         _buildLabel('Longitude *'),
                         TextFormField(
                           controller: _longitudeCtrl,
-                          keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                            signed: true,
+                          ),
                           decoration: const InputDecoration(
                             hintText: '78.6022',
-                            prefixIcon: Icon(Icons.east, size: 18, color: AppTheme.textLight),
+                            prefixIcon: Icon(
+                              Icons.east,
+                              size: 18,
+                              color: AppTheme.textLight,
+                            ),
                           ),
                           validator: (v) {
                             if (v == null || v.trim().isEmpty) {
@@ -466,7 +526,10 @@ class _AddFieldScreenState extends State<AddFieldScreen> {
               const SizedBox(height: 20),
 
               // Section 4: Sowing Date & Notes
-              _buildSectionHeader('Lifecycle & Notes', Icons.event_note_outlined),
+              _buildSectionHeader(
+                'Lifecycle & Notes',
+                Icons.event_note_outlined,
+              ),
               const SizedBox(height: 12),
 
               // Sowing Date
@@ -475,7 +538,10 @@ class _AddFieldScreenState extends State<AddFieldScreen> {
                 onTap: _pickDate,
                 borderRadius: BorderRadius.circular(12),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 14,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     border: Border.all(color: AppTheme.border),
@@ -483,14 +549,25 @@ class _AddFieldScreenState extends State<AddFieldScreen> {
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.calendar_month_outlined, color: AppTheme.primaryGreen, size: 20),
+                      const Icon(
+                        Icons.calendar_month_outlined,
+                        color: AppTheme.primaryBlue,
+                        size: 20,
+                      ),
                       const SizedBox(width: 12),
                       Text(
                         DateFormat('MMMM d, y').format(_sowingDate),
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: AppTheme.textPrimary),
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
+                          color: AppTheme.textPrimary,
+                        ),
                       ),
                       const Spacer(),
-                      const Icon(Icons.arrow_drop_down, color: AppTheme.textLight),
+                      const Icon(
+                        Icons.arrow_drop_down,
+                        color: AppTheme.textLight,
+                      ),
                     ],
                   ),
                 ),
@@ -504,14 +581,18 @@ class _AddFieldScreenState extends State<AddFieldScreen> {
                 maxLines: 2,
                 textCapitalization: TextCapitalization.sentences,
                 decoration: const InputDecoration(
-                  hintText: 'E.g., Black cotton soil, drip irrigation installed...',
+                  hintText:
+                      'E.g., Black cotton soil, drip irrigation installed...',
                   alignLabelWithHint: true,
                   prefixIcon: Align(
                     alignment: Alignment.topCenter,
                     heightFactor: 1.0,
                     child: Padding(
                       padding: EdgeInsets.only(top: 12),
-                      child: Icon(Icons.notes_outlined, color: AppTheme.textLight),
+                      child: Icon(
+                        Icons.notes_outlined,
+                        color: AppTheme.textLight,
+                      ),
                     ),
                   ),
                 ),
@@ -526,7 +607,9 @@ class _AddFieldScreenState extends State<AddFieldScreen> {
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 14),
                       ),
-                      onPressed: _isSaving ? null : () => Navigator.pop(context),
+                      onPressed: _isSaving
+                          ? null
+                          : () => Navigator.pop(context),
                       child: const Text('Cancel'),
                     ),
                   ),
@@ -535,7 +618,7 @@ class _AddFieldScreenState extends State<AddFieldScreen> {
                     flex: 2,
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.primaryGreen,
+                        backgroundColor: AppTheme.primaryBlue,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
@@ -550,15 +633,25 @@ class _AddFieldScreenState extends State<AddFieldScreen> {
                                 SizedBox(
                                   width: 18,
                                   height: 18,
-                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
                                 ),
                                 SizedBox(width: 10),
-                                Text('Saving to Supabase...', style: TextStyle(color: Colors.white)),
+                                Text(
+                                  'Saving to Supabase...',
+                                  style: TextStyle(color: Colors.white),
+                                ),
                               ],
                             )
                           : Text(
                               _isEditMode ? 'Save Changes' : 'Save Field',
-                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white),
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                              ),
                             ),
                     ),
                   ),
@@ -575,7 +668,7 @@ class _AddFieldScreenState extends State<AddFieldScreen> {
   Widget _buildSectionHeader(String title, IconData icon) {
     return Row(
       children: [
-        Icon(icon, size: 18, color: AppTheme.primaryGreen),
+        Icon(icon, size: 18, color: AppTheme.primaryBlue),
         const SizedBox(width: 8),
         Text(
           title,
@@ -613,8 +706,8 @@ class _AddFieldScreenState extends State<AddFieldScreen> {
         return Theme(
           data: Theme.of(context).copyWith(
             colorScheme: ColorScheme.fromSeed(
-              seedColor: AppTheme.primaryGreen,
-              primary: AppTheme.primaryGreen,
+              seedColor: AppTheme.primaryBlue,
+              primary: AppTheme.primaryBlue,
             ),
           ),
           child: child!,
@@ -639,7 +732,9 @@ class _AddFieldScreenState extends State<AddFieldScreen> {
       final areaVal = double.parse(_areaCtrl.text.trim());
       final latVal = double.parse(_latitudeCtrl.text.trim());
       final lngVal = double.parse(_longitudeCtrl.text.trim());
-      final notesVal = _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim();
+      final notesVal = _notesCtrl.text.trim().isEmpty
+          ? null
+          : _notesCtrl.text.trim();
       final locationStr = 'Lat: $latVal, Long: $lngVal';
 
       AppState? appState;
@@ -678,8 +773,10 @@ class _AddFieldScreenState extends State<AddFieldScreen> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Field "$fieldName" updated successfully in Supabase!'),
-              backgroundColor: AppTheme.primaryGreen,
+              content: Text(
+                'Field "$fieldName" updated successfully in Supabase!',
+              ),
+              backgroundColor: AppTheme.primaryBlue,
             ),
           );
           Navigator.pop(context, updated);
@@ -753,8 +850,10 @@ class _AddFieldScreenState extends State<AddFieldScreen> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Field "${saved.name}" (#${saved.fieldNumber}) saved to Supabase!'),
-              backgroundColor: AppTheme.primaryGreen,
+              content: Text(
+                'Field "${saved.name}" (#${saved.fieldNumber}) saved to Supabase!',
+              ),
+              backgroundColor: AppTheme.primaryBlue,
             ),
           );
           Navigator.pop(context, saved);

@@ -1,7 +1,9 @@
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../models/farm_field.dart';
 import '../models/models.dart';
 import '../models/soil_health_card.dart';
@@ -10,12 +12,16 @@ import 'soil_health_card_storage_service.dart';
 import 'booking_service.dart';
 import 'localization.dart';
 import 'soil_health_card_demo_data.dart';
+
 import 'package:uuid/uuid.dart';
 
 class AppState extends ChangeNotifier {
   // Authentication & Session
   bool _isLoggedIn = false;
   bool get isLoggedIn => _isLoggedIn;
+
+  bool _isDemoMode = false;
+  bool get isDemoMode => _isDemoMode;
 
   bool _isLoadingAuth = false;
   bool get isLoadingAuth => _isLoadingAuth;
@@ -26,7 +32,8 @@ class AppState extends ChangeNotifier {
   FarmerProfile? _currentProfile;
   FarmerProfile? get currentProfile => _currentProfile;
 
-  String? get currentFid => _currentProfile?.fid ?? _supabase.auth.currentUser?.id;
+  String? get currentFid =>
+      _currentProfile?.fid ?? _supabase.auth.currentUser?.id;
   bool _needsProfileSetup = false;
   bool get needsProfileSetup => _needsProfileSetup;
 
@@ -79,7 +86,8 @@ class AppState extends ChangeNotifier {
   // Services
   SupabaseClient get _supabase => Supabase.instance.client;
   final FieldStorageService _fieldStorageService = FieldStorageService();
-  final SoilHealthCardStorageService _shcStorageService = SoilHealthCardStorageService();
+  final SoilHealthCardStorageService _shcStorageService =
+      SoilHealthCardStorageService();
   final BookingService _bookingService = BookingService();
 
   // Persistent Chat History
@@ -99,7 +107,9 @@ class AppState extends ChangeNotifier {
       final jsonString = prefs.getString('sarvam_chat_history');
       if (jsonString != null && jsonString.isNotEmpty) {
         final List decoded = jsonDecode(jsonString);
-        _chatHistory = decoded.map((item) => Map<String, dynamic>.from(item)).toList();
+        _chatHistory = decoded
+            .map((item) => Map<String, dynamic>.from(item))
+            .toList();
         notifyListeners();
       }
     } catch (e) {
@@ -136,6 +146,7 @@ class AppState extends ChangeNotifier {
     try {
       // ALWAYS load saved language preference first, regardless of auth method
       final prefs = await SharedPreferences.getInstance();
+      _isDemoMode = prefs.getBool('is_demo_mode') ?? false;
       final savedLang = prefs.getString('app_preferred_language');
       if (savedLang != null && savedLang.isNotEmpty) {
         _currentLanguage = savedLang;
@@ -154,7 +165,27 @@ class AppState extends ChangeNotifier {
         );
         _isLoggedIn = true;
         _needsProfileSetup = false;
-        debugPrint('Restored local farmer session for ${_currentProfile?.name}');
+        debugPrint(
+          'Restored local farmer session for ${_currentProfile?.name}',
+        );
+        if (_isDemoMode) return;
+
+        final session = _supabase.auth.currentSession;
+        if (session != null) {
+          await loadUserDataFromSupabase(
+            session.user.id,
+            phone: session.user.phone,
+          );
+          return;
+        }
+
+        final savedFid = prefs.getString('saved_farmer_fid');
+        if (FieldStorageService.isUuid(savedFid)) {
+          await loadUserDataFromSupabase(
+            savedFid!,
+            phone: _currentProfile?.phone,
+          );
+        }
         return;
       }
 
@@ -162,7 +193,10 @@ class AppState extends ChangeNotifier {
       final user = _supabase.auth.currentUser;
 
       if (session != null && user != null) {
-        debugPrint('Active Supabase session detected for user: ${user.id} (${user.phone})');
+        _isDemoMode = false;
+        debugPrint(
+          'Active Supabase session detected for user: ${user.id} (${user.phone})',
+        );
         await loadUserDataFromSupabase(user.id, phone: user.phone);
         return;
       }
@@ -171,7 +205,9 @@ class AppState extends ChangeNotifier {
       final savedFid = prefs.getString('saved_farmer_fid');
       final savedPhone = prefs.getString('saved_farmer_phone');
 
-      if (savedFid != null && savedFid.isNotEmpty && FieldStorageService.isUuid(savedFid)) {
+      if (savedFid != null &&
+          savedFid.isNotEmpty &&
+          FieldStorageService.isUuid(savedFid)) {
         final profileRes = await _supabase
             .from('users')
             .select()
@@ -183,8 +219,13 @@ class AppState extends ChangeNotifier {
           _isLoggedIn = true;
           _needsProfileSetup = false;
           await _saveLocalProfile(prefs, _currentProfile!);
-          debugPrint('Restored farmer session for FID: $savedFid (${_currentProfile?.name})');
-          await loadUserDataFromSupabase(savedFid, phone: _currentProfile?.phone);
+          debugPrint(
+            'Restored farmer session for FID: $savedFid (${_currentProfile?.name})',
+          );
+          await loadUserDataFromSupabase(
+            savedFid,
+            phone: _currentProfile?.phone,
+          );
           return;
         }
       } else if (savedPhone != null && savedPhone.isNotEmpty) {
@@ -224,6 +265,7 @@ class AppState extends ChangeNotifier {
         final Session? session = data.session;
 
         if (event == AuthChangeEvent.signedIn && session != null) {
+          _isDemoMode = false;
           final user = session.user;
           await loadUserDataFromSupabase(user.id, phone: user.phone);
         } else if (event == AuthChangeEvent.signedOut) {
@@ -231,6 +273,7 @@ class AppState extends ChangeNotifier {
           // which triggered this event. Calling logout() again would loop.
           // Just clear local state silently.
           _isLoggedIn = false;
+          _isDemoMode = false;
           _currentProfile = null;
           _fields = [];
           _scans = [];
@@ -245,7 +288,10 @@ class AppState extends ChangeNotifier {
   }
 
   /// Load profile, fields, soil health cards, and bookings strictly for current authenticated farmer
-  Future<void> loadUserDataFromSupabase(String authOrFid, {String? phone}) async {
+  Future<void> loadUserDataFromSupabase(
+    String authOrFid, {
+    String? phone,
+  }) async {
     _isLoadingAuth = true;
     notifyListeners();
 
@@ -272,9 +318,13 @@ class AppState extends ChangeNotifier {
         _currentProfile = FarmerProfile.fromMap(profileRes);
         _isLoggedIn = true;
         _needsProfileSetup = false;
-        debugPrint('Loaded farmer profile from Supabase for: ${_currentProfile?.name} (FID: ${_currentProfile?.fid})');
+        debugPrint(
+          'Loaded farmer profile from Supabase for: ${_currentProfile?.name} (FID: ${_currentProfile?.fid})',
+        );
       } else {
-        debugPrint('Authenticated user has no profile record in users table yet.');
+        debugPrint(
+          'Authenticated user has no profile record in users table yet.',
+        );
         _currentProfile = FarmerProfile(
           name: 'Farmer',
           phone: phone ?? _supabase.auth.currentUser?.phone ?? '',
@@ -290,14 +340,17 @@ class AppState extends ChangeNotifier {
         _needsProfileSetup = true;
       }
 
-      final fidToUse = _currentProfile?.fid ?? (FieldStorageService.isUuid(authOrFid) ? authOrFid : null);
+      final fidToUse =
+          _currentProfile?.fid ??
+          (FieldStorageService.isUuid(authOrFid) ? authOrFid : null);
 
       if (fidToUse != null && fidToUse.isNotEmpty) {
         // Save session locally
         try {
           final prefs = await SharedPreferences.getInstance();
           await prefs.setString('saved_farmer_fid', fidToUse);
-          if (_currentProfile?.phone != null && _currentProfile!.phone.isNotEmpty) {
+          if (_currentProfile?.phone != null &&
+              _currentProfile!.phone.isNotEmpty) {
             await prefs.setString('saved_farmer_phone', _currentProfile!.phone);
           }
           if (_isLoggedIn && _currentProfile != null) {
@@ -343,7 +396,9 @@ class AppState extends ChangeNotifier {
     } catch (e) {
       debugPrint('OTP send error: $e');
       // Re-throw with a cleaner message
-      if (e.toString().contains('Twilio') || e.toString().contains('provider') || e.toString().contains('phone_provider')) {
+      if (e.toString().contains('Twilio') ||
+          e.toString().contains('provider') ||
+          e.toString().contains('phone_provider')) {
         throw Exception(
           'SMS provider not configured. Please enable Phone Auth + Twilio in Supabase Dashboard, '
           'or use Demo Login to test the app without SMS.',
@@ -359,59 +414,61 @@ class AppState extends ChangeNotifier {
   Future<bool> verifyOtpToken(String phone, String token) async {
     final formattedPhone = _formatIndianPhone(phone);
     final cleanDigits = phone.replaceAll(RegExp(r'\D'), '');
-    final tenDigits = cleanDigits.length >= 10 ? cleanDigits.substring(cleanDigits.length - 10) : cleanDigits;
+    final tenDigits = cleanDigits.length >= 10
+        ? cleanDigits.substring(cleanDigits.length - 10)
+        : cleanDigits;
 
-    debugPrint('Attempting OTP verification for: $formattedPhone (clean: $tenDigits)');
-    User? authUser;
-    try {
-      final response = await _supabase.auth.verifyOTP(
-        phone: formattedPhone,
-        token: token,
-        type: OtpType.sms,
+    debugPrint(
+      'Attempting OTP verification for: $formattedPhone (clean: $tenDigits)',
+    );
+    final response = await _supabase.auth.verifyOTP(
+      phone: formattedPhone,
+      token: token,
+      type: OtpType.sms,
+    );
+    final authUser = response.user ?? _supabase.auth.currentUser;
+    if (authUser == null) {
+      throw StateError(
+        'OTP verification did not create an authenticated session.',
       );
-      authUser = response.user ?? _supabase.auth.currentUser;
-    } catch (e) {
-      debugPrint('OTP verification skipped/fallback: $e');
     }
+    _isDemoMode = false;
 
     // Check if user profile already exists in public.users table by auth_id or phone_no
-    Map<String, dynamic>? profileRes;
-    if (authUser != null) {
+    Map<String, dynamic>? profileRes = await _supabase
+        .from('users')
+        .select()
+        .eq('auth_id', authUser.id)
+        .maybeSingle();
+
+    if (profileRes == null && tenDigits.isNotEmpty) {
       profileRes = await _supabase
           .from('users')
           .select()
-          .eq('auth_id', authUser.id)
+          .or(
+            'phone_no.eq.$phone,phone_no.eq.$tenDigits,phone_no.eq.+$tenDigits,phone_no.eq.+91$tenDigits',
+          )
           .maybeSingle();
     }
 
-    if (profileRes == null && tenDigits.isNotEmpty) {
-      try {
-        final results = await _supabase
-            .from('users')
-            .select()
-            .or('phone_no.eq.$phone,phone_no.eq.$tenDigits,phone_no.eq.+$tenDigits,phone_no.eq.+91$tenDigits')
-            .maybeSingle();
-        if (results != null) {
-          profileRes = results;
-        }
-      } catch (e) {
-        debugPrint('Error searching user by phone in Supabase: $e');
-      }
-    }
-
     if (profileRes != null) {
+      _isDemoMode = false;
       _currentProfile = FarmerProfile.fromMap(profileRes);
       _isLoggedIn = true;
       _needsProfileSetup = false;
       final fid = _currentProfile?.fid ?? profileRes['fid']?.toString();
-      debugPrint('Existing user found for phone $tenDigits! Logging directly in: ${_currentProfile?.name} (FID: $fid)');
+      debugPrint(
+        'Existing user found for phone $tenDigits! Logging directly in: ${_currentProfile?.name} (FID: $fid)',
+      );
       if (fid != null && fid.isNotEmpty) {
         await loadUserDataFromSupabase(fid, phone: phone);
       }
       notifyListeners();
       return true; // Phone number already exists -> directly to Home!
     } else {
-      debugPrint('New phone number $tenDigits detected -> Prompting for details.');
+      debugPrint(
+        'New phone number $tenDigits detected -> Prompting for details.',
+      );
       return false; // Phone number is new -> ask for details
     }
   }
@@ -423,98 +480,52 @@ class AppState extends ChangeNotifier {
   }
 
   /// Create or update farmer profile in Supabase `users` table
-  /// Works for both authenticated users and direct/demo users
   Future<void> saveFarmerProfileToSupabase(FarmerProfile profile) async {
     final authId = _supabase.auth.currentUser?.id;
-    debugPrint('Saving farmer profile to Supabase (auth_id: $authId, phone: ${profile.phone})...');
+    if (authId == null || authId.isEmpty) {
+      throw StateError(
+        'Verify your phone number before saving your farmer profile.',
+      );
+    }
+    debugPrint(
+      'Saving farmer profile to Supabase (auth_id: $authId, phone: ${profile.phone})...',
+    );
 
-    // Only include columns that exist in the actual users table schema:
-    // fid (auto), phone_no, name, location, auth_id
-    final mapData = <String, dynamic>{
-      'phone_no': profile.phone,
-      'name': profile.name,
-      'location': profile.location.isNotEmpty ? profile.location : null,
-    };
-
-    if (authId != null && authId.isNotEmpty) {
-      mapData['auth_id'] = authId;
+    final mapData = profile.toMap(authId);
+    late final Map<String, dynamic> savedRow;
+    try {
+      savedRow = await _supabase
+          .from('users')
+          .upsert(mapData, onConflict: 'auth_id')
+          .select()
+          .single();
+    } catch (e) {
+      debugPrint('Error saving farmer profile to Supabase: $e');
+      rethrow;
     }
 
-    Map<String, dynamic>? savedRow;
+    final newFid = savedRow['fid'].toString();
+    _currentProfile = profile.copyWith(fid: newFid);
+    _isLoggedIn = true;
+    _isDemoMode = false;
+    _needsProfileSetup = false;
+    debugPrint(
+      'Successfully saved farmer profile to Supabase users table! FID: $newFid',
+    );
 
     try {
-      if (authId != null && authId.isNotEmpty) {
-        savedRow = await _supabase
-            .from('users')
-            .upsert(mapData, onConflict: 'auth_id')
-            .select()
-            .single();
-      } else {
-        // Unauthenticated/direct entry: check if phone already exists
-        final existing = await _supabase
-            .from('users')
-            .select()
-            .eq('phone_no', profile.phone)   // match actual column name
-            .maybeSingle();
-
-        if (existing != null) {
-          savedRow = await _supabase
-              .from('users')
-              .update(mapData)
-              .eq('fid', existing['fid'])
-              .select()
-              .single();
-        } else {
-          savedRow = await _supabase
-              .from('users')
-              .insert(mapData)
-              .select()
-              .single();
-        }
-      }
-    } catch (e) {
-      debugPrint('Primary save to Supabase users table failed: $e. Retrying plain insert...');
-      try {
-        savedRow = await _supabase
-            .from('users')
-            .insert(mapData)
-            .select()
-            .single();
-      } catch (retryError) {
-        debugPrint('Error saving profile to Supabase on retry: $retryError');
-      }
-    }
-
-    if (savedRow != null) {
-      final newFid = savedRow['fid'].toString();
-      _currentProfile = profile.copyWith(fid: newFid);
-      _isLoggedIn = true;
-      _needsProfileSetup = false;
-      debugPrint('Successfully saved farmer profile to Supabase users table! FID: $newFid');
-
-      // Persist session to SharedPreferences
-      try {
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString('saved_farmer_fid', newFid);
-        if (profile.phone.isNotEmpty) {
-          await prefs.setString('saved_farmer_phone', profile.phone);
-        }
-        await _saveLocalProfile(prefs, _currentProfile!);
-      } catch (e) {
-        debugPrint('Error saving session locally: $e');
-      }
-
-      // Load data strictly for this newly registered/updated farmer
-      await loadUserDataFromSupabase(newFid, phone: profile.phone);
-    } else {
-      // Local fallback
-      _currentProfile = profile.copyWith(fid: profile.fid ?? const Uuid().v4());
-      _isLoggedIn = true;
-      _needsProfileSetup = false;
       final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('saved_farmer_fid', newFid);
+      await prefs.setBool('is_demo_mode', false);
+      if (profile.phone.isNotEmpty) {
+        await prefs.setString('saved_farmer_phone', profile.phone);
+      }
       await _saveLocalProfile(prefs, _currentProfile!);
+    } catch (e) {
+      debugPrint('Error saving session locally: $e');
     }
 
+    await loadUserDataFromSupabase(newFid, phone: profile.phone);
     notifyListeners();
   }
 
@@ -542,12 +553,18 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<void> addSoilHealthCard(String fieldId, SoilHealthCard card, {String? localFilePath}) async {
+  Future<void> addSoilHealthCard(
+    String fieldId,
+    SoilHealthCard card, {
+    String? localFilePath,
+  }) async {
     await _shcStorageService.addCard(
       _soilHealthCards,
       fieldId,
       card,
       localFilePath: localFilePath,
+      fid: _isDemoMode ? null : currentFid,
+      localOnly: _isDemoMode,
     );
 
     _addNotification(
@@ -560,7 +577,13 @@ class AppState extends ChangeNotifier {
 
   Future<void> updateSoilHealthCard(String fieldId, SoilHealthCard card) async {
     final fidToUse = currentFid;
-    await _shcStorageService.updateCard(_soilHealthCards, fieldId, card, fid: fidToUse);
+    await _shcStorageService.updateCard(
+      _soilHealthCards,
+      fieldId,
+      card,
+      fid: _isDemoMode ? null : fidToUse,
+      localOnly: _isDemoMode,
+    );
     notifyListeners();
   }
 
@@ -592,7 +615,8 @@ class AppState extends ChangeNotifier {
         _actions.insert(0, action);
         _addNotification(
           title: 'Action Synced Successfully',
-          description: 'Your offline action "${action.title} on ${action.zoneName}" has been synchronized with cloud.',
+          description:
+              'Your offline action "${action.title} on ${action.zoneName}" has been synchronized with cloud.',
           isCritical: false,
         );
       }
@@ -607,6 +631,11 @@ class AppState extends ChangeNotifier {
     double? lat,
     double? lng,
   }) async {
+    if (_supabase.auth.currentUser == null) {
+      throw StateError(
+        'Your phone number must be verified before registration can be saved.',
+      );
+    }
     await saveFarmerProfileToSupabase(profile);
     notifyListeners();
   }
@@ -614,9 +643,11 @@ class AppState extends ChangeNotifier {
   Future<void> loginDemo(FarmerProfile profile) async {
     _currentProfile = profile;
     _isLoggedIn = true;
+    _isDemoMode = true;
     _currentRole = 'FARMER';
     try {
       final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('is_demo_mode', true);
       await _saveLocalProfile(prefs, profile);
     } catch (e) {
       debugPrint('Could not persist demo session: $e');
@@ -636,10 +667,12 @@ class AppState extends ChangeNotifier {
       await prefs.remove('saved_farmer_phone');
       await prefs.remove('saved_farmer_profile');
       await prefs.remove('has_completed_onboarding');
+      await prefs.remove('is_demo_mode');
     } catch (e) {
       debugPrint('Error clearing local session: $e');
     }
     _isLoggedIn = false;
+    _isDemoMode = false;
     _currentProfile = null;
     _fields = [];
     _scans = [];
@@ -677,12 +710,18 @@ class AppState extends ChangeNotifier {
   // --- Field Management ---
   Future<void> addField(CropField field) async {
     final fidToUse = currentFid;
-    final userName = _currentProfile?.name ?? (field.userName != null && field.userName!.isNotEmpty ? field.userName! : 'Farmer');
-    
+    final userName =
+        _currentProfile?.name ??
+        (field.userName != null && field.userName!.isNotEmpty
+            ? field.userName!
+            : 'Farmer');
+
     final farmField = FarmField.fromCropField(field).copyWith(
       id: FieldStorageService.isUuid(field.id) ? field.id : const Uuid().v4(),
       userName: userName,
-      fieldNumber: field.fieldNumber > 0 ? field.fieldNumber : (_fields.length + 1),
+      fieldNumber: field.fieldNumber > 0
+          ? field.fieldNumber
+          : (_fields.length + 1),
     );
 
     final saved = await _fieldStorageService.addField(
@@ -697,7 +736,8 @@ class AppState extends ChangeNotifier {
 
     _addNotification(
       title: 'New Field Registered',
-      description: 'Field "${newCropField.name}" (#${newCropField.fieldNumber}) was successfully registered and saved.',
+      description:
+          'Field "${newCropField.name}" (#${newCropField.fieldNumber}) was successfully registered and saved.',
       isCritical: false,
     );
     notifyListeners();
@@ -710,8 +750,14 @@ class AppState extends ChangeNotifier {
 
       final farmField = FarmField.fromCropField(updatedField);
       final fidToUse = currentFid;
-      final userName = _currentProfile?.name ?? updatedField.userName ?? 'Farmer';
-      await _fieldStorageService.updateField([], farmField, fid: fidToUse, userName: userName);
+      final userName =
+          _currentProfile?.name ?? updatedField.userName ?? 'Farmer';
+      await _fieldStorageService.updateField(
+        [],
+        farmField,
+        fid: fidToUse,
+        userName: userName,
+      );
 
       notifyListeners();
     }
@@ -735,7 +781,7 @@ class AppState extends ChangeNotifier {
     DateTime? bookingDatetime,
   }) async {
     final fidToUse = currentFid ?? 'demo_farmer_id';
-    
+
     String? fieldName;
     try {
       final field = _fields.firstWhere((f) => f.id == fieldId);
@@ -769,7 +815,8 @@ class AppState extends ChangeNotifier {
 
     _addNotification(
       title: 'Drone Scan Requested',
-      description: 'A $scanType scan has been requested for $displayName on $date.',
+      description:
+          'A $scanType scan has been requested for $displayName on $date.',
       isCritical: false,
     );
     notifyListeners();
@@ -796,7 +843,8 @@ class AppState extends ChangeNotifier {
     );
     _addNotification(
       title: 'Drone Booking Cancelled',
-      description: 'Your ${scan.scanType} booking for ${scan.fieldName ?? 'your field'} has been cancelled.',
+      description:
+          'Your ${scan.scanType} booking for ${scan.fieldName ?? 'your field'} has been cancelled.',
       isCritical: false,
     );
     notifyListeners();
@@ -830,9 +878,7 @@ class AppState extends ChangeNotifier {
   void operatorStartScan(String scanId) async {
     final idx = _scans.indexWhere((s) => s.id == scanId);
     if (idx != -1) {
-      _scans[idx] = _scans[idx].copyWith(
-        status: DroneScanStatus.inProgress,
-      );
+      _scans[idx] = _scans[idx].copyWith(status: DroneScanStatus.inProgress);
 
       await _bookingService.updateBookingStatus(
         scanId,
@@ -845,9 +891,7 @@ class AppState extends ChangeNotifier {
   void operatorCompleteScan(String scanId) async {
     final idx = _scans.indexWhere((s) => s.id == scanId);
     if (idx != -1) {
-      _scans[idx] = _scans[idx].copyWith(
-        status: DroneScanStatus.processing,
-      );
+      _scans[idx] = _scans[idx].copyWith(status: DroneScanStatus.processing);
 
       await _bookingService.updateBookingStatus(
         scanId,
@@ -881,7 +925,11 @@ class AppState extends ChangeNotifier {
   }
 
   // Expert/Admin Actions
-  void adminVerifyReport(String scanId, String verificationStatus, {int? healthScore}) async {
+  void adminVerifyReport(
+    String scanId,
+    String verificationStatus, {
+    int? healthScore,
+  }) async {
     final idx = _scans.indexWhere((s) => s.id == scanId);
     if (idx != -1) {
       final finalHealth = healthScore ?? _scans[idx].healthScore;
@@ -901,7 +949,8 @@ class AppState extends ChangeNotifier {
 
       _addNotification(
         title: 'Field Intelligence Report Ready',
-        description: 'Verification complete ($verificationStatus) for scan on ${_scans[idx].date}. Health: $finalHealth/100.',
+        description:
+            'Verification complete ($verificationStatus) for scan on ${_scans[idx].date}. Health: $finalHealth/100.',
         isCritical: true,
       );
 
@@ -939,7 +988,8 @@ class AppState extends ChangeNotifier {
       _offlineActionQueue.add(newAction);
       _addNotification(
         title: 'Action Queued Offline',
-        description: '"$title on $zoneName" recorded offline. Will sync once network returns.',
+        description:
+            '"$title on $zoneName" recorded offline. Will sync once network returns.',
         isCritical: false,
       );
     } else {
@@ -955,7 +1005,10 @@ class AppState extends ChangeNotifier {
 
   void _applyIrrigationOutcome() {
     final hasIrrigatedZone2 = _actions.any(
-      (a) => a.fieldId == 'field_a' && a.zoneName == 'Zone 2' && a.title.contains('Irrigation'),
+      (a) =>
+          a.fieldId == 'field_a' &&
+          a.zoneName == 'Zone 2' &&
+          a.title.contains('Irrigation'),
     );
 
     if (hasIrrigatedZone2) {
@@ -993,18 +1046,26 @@ class AppState extends ChangeNotifier {
           prevHealthScore: 78,
           moistureStatus: 'NORMAL',
           lastScanDate: '26 Aug (Verified Scan)',
-          activeAlerts: field.activeAlerts.where((a) => !a.contains('Zone 2') && !a.contains('Soil Moisture')).toList(),
+          activeAlerts: field.activeAlerts
+              .where(
+                (a) => !a.contains('Zone 2') && !a.contains('Soil Moisture'),
+              )
+              .toList(),
           zones: updatedZones,
           sensors: updatedSensors,
         );
 
         final actionIdx = _actions.indexWhere(
-          (a) => a.fieldId == 'field_a' && a.zoneName == 'Zone 2' && a.title.contains('Irrigation'),
+          (a) =>
+              a.fieldId == 'field_a' &&
+              a.zoneName == 'Zone 2' &&
+              a.title.contains('Irrigation'),
         );
         if (actionIdx != -1) {
           _actions[actionIdx] = _actions[actionIdx].copyWith(
             afterState: {'Moisture': '48%', 'Stress': 'NORMAL'},
-            notes: '${_actions[actionIdx].notes}\n[System Outcome]: Soil moisture increased to 48%. Growth indicators restored.',
+            notes:
+                '${_actions[actionIdx].notes}\n[System Outcome]: Soil moisture increased to 48%. Growth indicators restored.',
           );
         }
       }
@@ -1042,7 +1103,10 @@ class AppState extends ChangeNotifier {
         prevHealthScore: 84,
         lastScanDate: '26 Aug',
         moistureStatus: 'LOW',
-        activeAlerts: ['Zone 2: Low Soil Moisture Alert', 'Early Moisture Warning'],
+        activeAlerts: [
+          'Zone 2: Low Soil Moisture Alert',
+          'Early Moisture Warning',
+        ],
         zones: [
           Zone(
             id: 'z1',
@@ -1051,7 +1115,8 @@ class AppState extends ChangeNotifier {
             moisture: 52.0,
             temperature: 29.0,
             risk: 'None',
-            aiExplanation: 'Vegetation indicator index is within healthy ranges.',
+            aiExplanation:
+                'Vegetation indicator index is within healthy ranges.',
             recommendation: 'Maintain present schedule.',
           ),
           Zone(
@@ -1146,7 +1211,8 @@ class AppState extends ChangeNotifier {
             moisture: 45.0,
             temperature: 28.0,
             risk: 'Moderate',
-            aiExplanation: 'Early signs of brown spots detected in tomato leaf photos.',
+            aiExplanation:
+                'Early signs of brown spots detected in tomato leaf photos.',
             recommendation: 'Spray copper fungicide in Zone 2.',
           ),
           Zone(
@@ -1235,7 +1301,8 @@ class AppState extends ChangeNotifier {
         category: 'Pest',
         zoneName: 'Zone 2',
         date: '2026-08-25',
-        notes: 'Manually inspected tomato leaf spots. Copper fungicide scheduled.',
+        notes:
+            'Manually inspected tomato leaf spots. Copper fungicide scheduled.',
         isCompleted: true,
       ),
     ];
@@ -1271,7 +1338,8 @@ class AppState extends ChangeNotifier {
       NotificationItem(
         id: 'not_1',
         title: 'Low Moisture Alert: Field A',
-        description: 'Field A soil moisture has fallen below 28%. Action recommended.',
+        description:
+            'Field A soil moisture has fallen below 28%. Action recommended.',
         time: '2 hours ago',
         isRead: false,
         isCritical: true,
@@ -1306,7 +1374,9 @@ class AppState extends ChangeNotifier {
   }
 
   void markNotificationsAsRead() {
-    _notifications = _notifications.map((n) => n.copyWith(isRead: true)).toList();
+    _notifications = _notifications
+        .map((n) => n.copyWith(isRead: true))
+        .toList();
     notifyListeners();
   }
 
@@ -1331,7 +1401,8 @@ class AppStateProvider extends InheritedNotifier<AppState> {
   });
 
   static AppState of(BuildContext context) {
-    final provider = context.dependOnInheritedWidgetOfExactType<AppStateProvider>();
+    final provider = context
+        .dependOnInheritedWidgetOfExactType<AppStateProvider>();
     assert(provider != null, 'No AppStateProvider found in context');
     return provider!.notifier!;
   }

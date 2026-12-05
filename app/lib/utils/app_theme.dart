@@ -4,11 +4,11 @@ import 'package:flutter/material.dart';
 class AppTheme {
   AppTheme._();
 
-  // Primary green palette
-  static const Color primaryGreen = Color(0xFF078A48);
-  static const Color primaryGreenLight = Color(0xFF0FA85A);
-  static const Color primaryGreenDark = Color(0xFF056B38);
-  static const Color primaryGreenSurface = Color(0xFFE8F5EE);
+  // Primary brand palette
+  static const Color primaryBlue = Color(0xFF0A66FF);
+  static const Color primaryBlueLight = Color(0xFF3B82F6);
+  static const Color primaryBlueDark = Color(0xFF0048C4);
+  static const Color primaryBlueSurface = Color(0xFFEAF2FF);
 
   // Background & surface
   static const Color scaffoldBackground = Color(0xFFF5F7F5);
@@ -20,7 +20,7 @@ class AppTheme {
   static const Color textLight = Color(0xFF9CA3AF);
 
   // Status colors
-  static const Color success = Color(0xFF078A48);
+  static const Color success = Color(0xFF0A66FF);
   static const Color warning = Color(0xFFF59E0B);
   static const Color error = Color(0xFFEF4444);
   static const Color info = Color(0xFF3B82F6);
@@ -32,8 +32,8 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: primaryGreen,
-        primary: primaryGreen,
+        seedColor: primaryBlue,
+        primary: primaryBlue,
         surface: scaffoldBackground,
       ),
       scaffoldBackgroundColor: scaffoldBackground,
@@ -59,31 +59,25 @@ class AppTheme {
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: primaryGreen,
+          backgroundColor: primaryBlue,
           foregroundColor: Colors.white,
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
-          textStyle: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-          ),
+          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: primaryGreen,
-          side: const BorderSide(color: primaryGreen),
+          foregroundColor: primaryBlue,
+          side: const BorderSide(color: primaryBlue),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
-          textStyle: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-          ),
+          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -99,14 +93,16 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: primaryGreen, width: 1.5),
+          borderSide: const BorderSide(color: primaryBlue, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: error),
         ),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
         labelStyle: const TextStyle(color: textSecondary),
       ),
       snackBarTheme: SnackBarThemeData(
@@ -114,7 +110,7 @@ class AppTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: primaryGreen,
+        backgroundColor: primaryBlue,
         foregroundColor: Colors.white,
         elevation: 4,
       ),

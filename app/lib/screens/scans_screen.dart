@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+
 import '../models/models.dart';
 import '../services/app_state.dart';
 
@@ -57,7 +58,11 @@ class ScansScreen extends StatefulWidget {
                 children: [
                   const Text(
                     'Book New Drone Scan',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.purple),
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 18,
+                      color: Colors.purple,
+                    ),
                   ),
                   const SizedBox(height: 16),
 
@@ -66,14 +71,21 @@ class ScansScreen extends StatefulWidget {
                     isExpanded: true,
                     initialValue: selectedFieldId,
                     items: appState.fields
-                        .map((f) => DropdownMenuItem(value: f.id, child: Text('${f.name} (${f.crop})')))
+                        .map(
+                          (f) => DropdownMenuItem(
+                            value: f.id,
+                            child: Text('${f.name} (${f.crop})'),
+                          ),
+                        )
                         .toList(),
                     onChanged: (val) {
                       setModalState(() {
                         selectedFieldId = val;
                       });
                     },
-                    decoration: const InputDecoration(labelText: 'Select Field'),
+                    decoration: const InputDecoration(
+                      labelText: 'Select Field',
+                    ),
                   ),
                   const SizedBox(height: 12),
 
@@ -81,9 +93,17 @@ class ScansScreen extends StatefulWidget {
                   DropdownButtonFormField<String>(
                     isExpanded: true,
                     initialValue: selectedScanType,
-                    items: ['Crop Health Scan', 'Pest & Disease Scan', 'Soil Moisture Audit', 'Thermal Yield Mapping']
-                        .map((t) => DropdownMenuItem(value: t, child: Text(t)))
-                        .toList(),
+                    items:
+                        [
+                              'Crop Health Scan',
+                              'Pest & Disease Scan',
+                              'Soil Moisture Audit',
+                              'Thermal Yield Mapping',
+                            ]
+                            .map(
+                              (t) => DropdownMenuItem(value: t, child: Text(t)),
+                            )
+                            .toList(),
                     onChanged: (val) {
                       setModalState(() {
                         selectedScanType = val!;
@@ -105,7 +125,9 @@ class ScansScreen extends StatefulWidget {
                               context: context,
                               initialDate: selectedDate,
                               firstDate: DateTime.now(),
-                              lastDate: DateTime.now().add(const Duration(days: 30)),
+                              lastDate: DateTime.now().add(
+                                const Duration(days: 30),
+                              ),
                             );
                             if (picked != null) {
                               setModalState(() {
@@ -175,18 +197,29 @@ class ScansScreen extends StatefulWidget {
                                   if (context.mounted) {
                                     Navigator.pop(context);
                                     if (appState.scans.isNotEmpty) {
-                                      ScansScreen.showDroneTimelineDialog(context, appState.scans.first);
+                                      ScansScreen.showDroneTimelineDialog(
+                                        context,
+                                        appState.scans.first,
+                                      );
                                     }
                                   }
                                 },
-                          style: ElevatedButton.styleFrom(backgroundColor: Colors.purple),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.purple,
+                          ),
                           child: isSaving
                               ? const SizedBox(
                                   width: 20,
                                   height: 20,
-                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
                                 )
-                              : const Text('Confirm Booking', style: TextStyle(color: Colors.white)),
+                              : const Text(
+                                  'Confirm Booking',
+                                  style: TextStyle(color: Colors.white),
+                                ),
                         ),
                       ),
                     ],
@@ -207,10 +240,12 @@ class AnimatedDroneTimelineDialog extends StatefulWidget {
   const AnimatedDroneTimelineDialog({super.key, required this.scan});
 
   @override
-  State<AnimatedDroneTimelineDialog> createState() => _AnimatedDroneTimelineDialogState();
+  State<AnimatedDroneTimelineDialog> createState() =>
+      _AnimatedDroneTimelineDialogState();
 }
 
-class _AnimatedDroneTimelineDialogState extends State<AnimatedDroneTimelineDialog>
+class _AnimatedDroneTimelineDialogState
+    extends State<AnimatedDroneTimelineDialog>
     with SingleTickerProviderStateMixin {
   late AnimationController _pulseController;
 
@@ -238,74 +273,115 @@ class _AnimatedDroneTimelineDialogState extends State<AnimatedDroneTimelineDialo
     );
 
     final isRequested = scan.status == DroneScanStatus.requested;
-    final isAssignedOrScheduled = scan.status == DroneScanStatus.droneAssigned || scan.status == DroneScanStatus.scheduled;
+    final isAssignedOrScheduled =
+        scan.status == DroneScanStatus.droneAssigned ||
+        scan.status == DroneScanStatus.scheduled;
     final isInProgress = scan.status == DroneScanStatus.inProgress;
-    final isProcessingOrAnalysis = scan.status == DroneScanStatus.processing || scan.status == DroneScanStatus.aiAnalysis || scan.status == DroneScanStatus.verification;
+    final isProcessingOrAnalysis =
+        scan.status == DroneScanStatus.processing ||
+        scan.status == DroneScanStatus.aiAnalysis ||
+        scan.status == DroneScanStatus.verification;
     final isReportReady = scan.status == DroneScanStatus.reportReady;
 
     // Step 1: Request Confirmed
     const step1Status = 'COMPLETED';
     const step1Title = 'Request Confirmed';
-    final step1Desc = 'Drone scan request for "${scan.scanType}" received in Agrivyaan cloud.';
-    final step1Color = Colors.green.shade600;
-    final step1Bg = Colors.green.shade50;
+    final step1Desc =
+        'Drone scan request for "${scan.scanType}" received in Agrivyaan cloud.';
+    final step1Color = Colors.blue.shade600;
+    final step1Bg = Colors.blue.shade50;
     const step1Icon = Icons.check_circle_rounded;
 
     // Step 2: Admin Approved (ONLY COMPLETED when admin accepts request!)
     final bool adminApproved = !isRequested;
     final step2Status = adminApproved ? 'COMPLETED' : 'AWAITING';
-    final step2Title = adminApproved ? 'Admin Approved' : 'Awaiting Admin Approval';
+    final step2Title = adminApproved
+        ? 'Admin Approved'
+        : 'Awaiting Admin Approval';
     final step2Desc = adminApproved
         ? 'Drone allocation approved by Wardha Hub Center.\nAssigned Pilot: ${scan.operatorName}.'
         : 'Request queued at Wardha Hub Center. Pending Admin approval & drone allocation.';
-    final step2Color = adminApproved ? Colors.green.shade600 : Colors.orange.shade700;
-    final step2Bg = adminApproved ? Colors.green.shade50 : Colors.orange.shade50;
-    final step2Icon = adminApproved ? Icons.check_circle_rounded : Icons.hourglass_top_rounded;
+    final step2Color = adminApproved
+        ? Colors.blue.shade600
+        : Colors.orange.shade700;
+    final step2Bg = adminApproved ? Colors.blue.shade50 : Colors.orange.shade50;
+    final step2Icon = adminApproved
+        ? Icons.check_circle_rounded
+        : Icons.hourglass_top_rounded;
     final step2IsInProgress = isRequested;
 
     // Step 3: Pilot Dispatched
-    final bool step3Completed = isInProgress || isProcessingOrAnalysis || isReportReady;
+    final bool step3Completed =
+        isInProgress || isProcessingOrAnalysis || isReportReady;
     final bool step3InProgress = isAssignedOrScheduled;
-    final String step3Status = step3Completed ? 'COMPLETED' : (step3InProgress ? 'IN PROGRESS' : 'UPCOMING');
+    final String step3Status = step3Completed
+        ? 'COMPLETED'
+        : (step3InProgress ? 'IN PROGRESS' : 'UPCOMING');
     const step3Title = 'Pilot Dispatched';
     final step3Desc = step3Completed
         ? 'Pilot ${scan.operatorName} arrived at farm location.'
         : (step3InProgress
-            ? 'Pilot assignment: ${scan.operatorName}.\nETA to farm: 45 mins.'
-            : 'Pilot dispatch pending Admin approval.');
-    final step3Color = step3Completed ? Colors.green.shade600 : (step3InProgress ? Colors.purple.shade700 : Colors.grey.shade400);
-    final step3Bg = step3Completed ? Colors.green.shade50 : (step3InProgress ? Colors.purple.shade50 : Colors.grey.shade100);
-    final step3Icon = step3Completed ? Icons.check_circle_rounded : Icons.flight_rounded;
+              ? 'Pilot assignment: ${scan.operatorName}.\nETA to farm: 45 mins.'
+              : 'Pilot dispatch pending Admin approval.');
+    final step3Color = step3Completed
+        ? Colors.blue.shade600
+        : (step3InProgress ? Colors.purple.shade700 : Colors.grey.shade400);
+    final step3Bg = step3Completed
+        ? Colors.blue.shade50
+        : (step3InProgress ? Colors.purple.shade50 : Colors.grey.shade100);
+    final step3Icon = step3Completed
+        ? Icons.check_circle_rounded
+        : Icons.flight_rounded;
 
     // Step 4: Arrive at Farm Location
     final bool step4Completed = isProcessingOrAnalysis || isReportReady;
     final bool step4InProgress = isInProgress;
-    final String step4Status = step4Completed ? 'COMPLETED' : (step4InProgress ? 'IN PROGRESS' : 'UPCOMING');
+    final String step4Status = step4Completed
+        ? 'COMPLETED'
+        : (step4InProgress ? 'IN PROGRESS' : 'UPCOMING');
     const step4Title = 'Arrive & Calibration';
     final step4Desc = step4Completed
         ? 'Field boundaries mapped and sensor calibration completed.'
         : (step4InProgress
-            ? 'Drone calibration and field boundary alignment underway.'
-            : 'Awaiting pilot arrival at farm.');
-    final step4Color = step4Completed ? Colors.green.shade600 : (step4InProgress ? Colors.purple.shade700 : Colors.grey.shade400);
-    final step4Bg = step4Completed ? Colors.green.shade50 : (step4InProgress ? Colors.purple.shade50 : Colors.grey.shade100);
-    final step4Icon = step4Completed ? Icons.check_circle_rounded : Icons.location_on_outlined;
+              ? 'Drone calibration and field boundary alignment underway.'
+              : 'Awaiting pilot arrival at farm.');
+    final step4Color = step4Completed
+        ? Colors.blue.shade600
+        : (step4InProgress ? Colors.purple.shade700 : Colors.grey.shade400);
+    final step4Bg = step4Completed
+        ? Colors.blue.shade50
+        : (step4InProgress ? Colors.purple.shade50 : Colors.grey.shade100);
+    final step4Icon = step4Completed
+        ? Icons.check_circle_rounded
+        : Icons.location_on_outlined;
 
     // Step 5: Flight Execution & AI Scan Report
     final bool step5Completed = isReportReady;
     final bool step5InProgress = isInProgress || isProcessingOrAnalysis;
-    final String step5Status = step5Completed ? 'COMPLETED' : (step5InProgress ? 'IN PROGRESS' : 'UPCOMING');
-    final step5Title = step5Completed ? 'Report Ready' : (isProcessingOrAnalysis ? 'AI Processing' : 'Flight Execution & Scan');
+    final String step5Status = step5Completed
+        ? 'COMPLETED'
+        : (step5InProgress ? 'IN PROGRESS' : 'UPCOMING');
+    final step5Title = step5Completed
+        ? 'Report Ready'
+        : (isProcessingOrAnalysis
+              ? 'AI Processing'
+              : 'Flight Execution & Scan');
     final step5Desc = step5Completed
         ? 'Full aerial scan completed and AI report verified. Health Score: ${scan.healthScore}/100.'
         : (isProcessingOrAnalysis
-            ? 'Autonomous flight complete. AI parsing imagery & calculating vegetation indices.'
-            : (isInProgress
-                ? 'Autonomous multi-spectral crop scan flight in progress.'
-                : 'Autonomous multi-spectral crop scan flight.'));
-    final step5Color = step5Completed ? Colors.green.shade600 : (step5InProgress ? Colors.purple.shade700 : Colors.grey.shade400);
-    final step5Bg = step5Completed ? Colors.green.shade50 : (step5InProgress ? Colors.purple.shade50 : Colors.grey.shade100);
-    final step5Icon = step5Completed ? Icons.verified_rounded : Icons.radar_outlined;
+              ? 'Autonomous flight complete. AI parsing imagery & calculating vegetation indices.'
+              : (isInProgress
+                    ? 'Autonomous multi-spectral crop scan flight in progress.'
+                    : 'Autonomous multi-spectral crop scan flight.'));
+    final step5Color = step5Completed
+        ? Colors.blue.shade600
+        : (step5InProgress ? Colors.purple.shade700 : Colors.grey.shade400);
+    final step5Bg = step5Completed
+        ? Colors.blue.shade50
+        : (step5InProgress ? Colors.purple.shade50 : Colors.grey.shade100);
+    final step5Icon = step5Completed
+        ? Icons.verified_rounded
+        : Icons.radar_outlined;
 
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
@@ -344,10 +420,16 @@ class _AnimatedDroneTimelineDialogState extends State<AnimatedDroneTimelineDialo
                                   child: Container(
                                     padding: const EdgeInsets.all(8),
                                     decoration: BoxDecoration(
-                                      color: Colors.white.withValues(alpha: 0.2),
+                                      color: Colors.white.withValues(
+                                        alpha: 0.2,
+                                      ),
                                       shape: BoxShape.circle,
                                     ),
-                                    child: const Icon(Icons.flight_takeoff, color: Colors.white, size: 20),
+                                    child: const Icon(
+                                      Icons.flight_takeoff,
+                                      color: Colors.white,
+                                      size: 20,
+                                    ),
                                   ),
                                 );
                               },
@@ -356,7 +438,11 @@ class _AnimatedDroneTimelineDialogState extends State<AnimatedDroneTimelineDialo
                             const Expanded(
                               child: Text(
                                 'Drone Delivery Status',
-                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.white),
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 15,
+                                  color: Colors.white,
+                                ),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
@@ -365,11 +451,17 @@ class _AnimatedDroneTimelineDialogState extends State<AnimatedDroneTimelineDialo
                       ),
                       const SizedBox(width: 6),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
-                          color: Colors.green.withValues(alpha: 0.25),
+                          color: Colors.blue.withValues(alpha: 0.25),
                           borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: Colors.greenAccent.shade200, width: 1),
+                          border: Border.all(
+                            color: Colors.blueAccent.shade200,
+                            width: 1,
+                          ),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -382,7 +474,12 @@ class _AnimatedDroneTimelineDialogState extends State<AnimatedDroneTimelineDialo
                                   height: 8,
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
-                                    color: Colors.greenAccent.shade400.withValues(alpha: 0.4 + (_pulseController.value * 0.6)),
+                                    color: Colors.blueAccent.shade400
+                                        .withValues(
+                                          alpha:
+                                              0.4 +
+                                              (_pulseController.value * 0.6),
+                                        ),
                                   ),
                                 );
                               },
@@ -390,7 +487,12 @@ class _AnimatedDroneTimelineDialogState extends State<AnimatedDroneTimelineDialo
                             const SizedBox(width: 6),
                             const Text(
                               'LIVE TRACKING',
-                              style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.5),
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 0.5,
+                              ),
                             ),
                           ],
                         ),
@@ -400,7 +502,11 @@ class _AnimatedDroneTimelineDialogState extends State<AnimatedDroneTimelineDialo
                   const SizedBox(height: 12),
                   Text(
                     'Booking for "${scan.scanType}" confirmed. Track real-time fulfillment progress below:',
-                    style: TextStyle(fontSize: 12.5, color: Colors.purple.shade50, height: 1.3),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: Colors.purple.shade50,
+                      height: 1.3,
+                    ),
                   ),
                 ],
               ),
@@ -409,7 +515,10 @@ class _AnimatedDroneTimelineDialogState extends State<AnimatedDroneTimelineDialo
             // Scrollable Timeline Steps
             Flexible(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 20,
+                ),
                 child: Column(
                   children: [
                     _buildAnimatedStep(
@@ -481,11 +590,16 @@ class _AnimatedDroneTimelineDialogState extends State<AnimatedDroneTimelineDialo
                     backgroundColor: Colors.purple.shade700,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                     elevation: 0,
                   ),
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('Close Tracker', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                  child: const Text(
+                    'Close Tracker',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                  ),
                 ),
               ),
             ),
@@ -534,17 +648,18 @@ class _AnimatedDroneTimelineDialogState extends State<AnimatedDroneTimelineDialo
                             padding: const EdgeInsets.all(6),
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: color.withValues(alpha: 0.2 + (_pulseController.value * 0.3)),
-                              border: Border.all(
-                                color: color,
-                                width: 2,
+                              color: color.withValues(
+                                alpha: 0.2 + (_pulseController.value * 0.3),
                               ),
+                              border: Border.all(color: color, width: 2),
                               boxShadow: [
                                 BoxShadow(
-                                  color: color.withValues(alpha: 0.4 * _pulseController.value),
+                                  color: color.withValues(
+                                    alpha: 0.4 * _pulseController.value,
+                                  ),
                                   blurRadius: 10,
                                   spreadRadius: 2,
-                                )
+                                ),
                               ],
                             ),
                             child: Icon(icon, color: color, size: 20),
@@ -557,7 +672,9 @@ class _AnimatedDroneTimelineDialogState extends State<AnimatedDroneTimelineDialo
                           shape: BoxShape.circle,
                           color: bgColor,
                           border: Border.all(
-                            color: color == Colors.grey.shade400 ? Colors.grey.shade300 : color,
+                            color: color == Colors.grey.shade400
+                                ? Colors.grey.shade300
+                                : color,
                             width: 1.5,
                           ),
                         ),
@@ -571,7 +688,9 @@ class _AnimatedDroneTimelineDialogState extends State<AnimatedDroneTimelineDialo
                       decoration: BoxDecoration(
                         color: color == Colors.grey.shade400
                             ? Colors.grey.shade200
-                            : (isInProgress ? color.withValues(alpha: 0.5) : color.withValues(alpha: 0.5)),
+                            : (isInProgress
+                                  ? color.withValues(alpha: 0.5)
+                                  : color.withValues(alpha: 0.5)),
                         borderRadius: BorderRadius.circular(1),
                       ),
                     ),
@@ -587,10 +706,14 @@ class _AnimatedDroneTimelineDialogState extends State<AnimatedDroneTimelineDialo
                 child: Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: isInProgress ? color.withValues(alpha: 0.08) : Colors.grey.shade50,
+                    color: isInProgress
+                        ? color.withValues(alpha: 0.08)
+                        : Colors.grey.shade50,
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                      color: isInProgress ? color.withValues(alpha: 0.4) : Colors.grey.shade200,
+                      color: isInProgress
+                          ? color.withValues(alpha: 0.4)
+                          : Colors.grey.shade200,
                       width: isInProgress ? 1.5 : 1,
                     ),
                   ),
@@ -606,16 +729,23 @@ class _AnimatedDroneTimelineDialogState extends State<AnimatedDroneTimelineDialo
                               style: TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 13.5,
-                                color: status == 'UPCOMING' ? Colors.black54 : Colors.black87,
+                                color: status == 'UPCOMING'
+                                    ? Colors.black54
+                                    : Colors.black87,
                               ),
                             ),
                           ),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
                             decoration: BoxDecoration(
                               color: status == 'COMPLETED'
-                                  ? Colors.green.shade100
-                                  : (isInProgress ? color.withValues(alpha: 0.15) : Colors.grey.shade200),
+                                  ? Colors.blue.shade100
+                                  : (isInProgress
+                                        ? color.withValues(alpha: 0.15)
+                                        : Colors.grey.shade200),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
@@ -624,8 +754,10 @@ class _AnimatedDroneTimelineDialogState extends State<AnimatedDroneTimelineDialo
                                 fontSize: 9.5,
                                 fontWeight: FontWeight.bold,
                                 color: status == 'COMPLETED'
-                                    ? Colors.green.shade800
-                                    : (isInProgress ? color : Colors.grey.shade700),
+                                    ? Colors.blue.shade800
+                                    : (isInProgress
+                                          ? color
+                                          : Colors.grey.shade700),
                               ),
                             ),
                           ),
@@ -634,7 +766,11 @@ class _AnimatedDroneTimelineDialogState extends State<AnimatedDroneTimelineDialo
                       const SizedBox(height: 4),
                       Text(
                         desc,
-                        style: TextStyle(fontSize: 11.5, color: Colors.grey.shade700, height: 1.3),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: Colors.grey.shade700,
+                          height: 1.3,
+                        ),
                       ),
                       if (isInProgress) ...[
                         const SizedBox(height: 10),
@@ -659,6 +795,7 @@ class _AnimatedDroneTimelineDialogState extends State<AnimatedDroneTimelineDialo
     );
   }
 }
+
 class _ScansScreenState extends State<ScansScreen> {
   @override
   Widget build(BuildContext context) {
@@ -687,7 +824,11 @@ class _ScansScreenState extends State<ScansScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Row(
               children: [
-                Icon(Icons.flight_takeoff, color: Colors.purple.shade800, size: 22),
+                Icon(
+                  Icons.flight_takeoff,
+                  color: Colors.purple.shade800,
+                  size: 22,
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -695,19 +836,33 @@ class _ScansScreenState extends State<ScansScreen> {
                     children: [
                       Text(
                         'Drone-as-a-Service (DaaS) Platform',
-                        style: TextStyle(fontWeight: FontWeight.bold, color: Colors.purple.shade800, fontSize: 13),
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: Colors.purple.shade800,
+                          fontSize: 13,
+                        ),
                       ),
                       Text(
                         'Request localized sensor and imaging scans without owning a drone.',
-                        style: TextStyle(color: Colors.purple.shade900, fontSize: 11),
+                        style: TextStyle(
+                          color: Colors.purple.shade900,
+                          fontSize: 11,
+                        ),
                       ),
                     ],
                   ),
                 ),
                 TextButton(
                   onPressed: () => _showRequestScanModal(context, appState),
-                  child: Text('BOOK', style: TextStyle(color: Colors.purple.shade800, fontWeight: FontWeight.bold, fontSize: 12)),
-                )
+                  child: Text(
+                    'BOOK',
+                    style: TextStyle(
+                      color: Colors.purple.shade800,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -724,8 +879,20 @@ class _ScansScreenState extends State<ScansScreen> {
                       final field = appState.fields.firstWhere(
                         (f) => f.id == scan.fieldId,
                         orElse: () => CropField(
-                          id: '', name: 'Unknown Field', crop: '', area: 0, areaUnit: '', sowingDate: '', cropStage: '',
-                          healthScore: 0, prevHealthScore: 0, lastScanDate: '', moistureStatus: '', zones: [], sensors: [], activeAlerts: []
+                          id: '',
+                          name: 'Unknown Field',
+                          crop: '',
+                          area: 0,
+                          areaUnit: '',
+                          sowingDate: '',
+                          cropStage: '',
+                          healthScore: 0,
+                          prevHealthScore: 0,
+                          lastScanDate: '',
+                          moistureStatus: '',
+                          zones: [],
+                          sensors: [],
+                          activeAlerts: [],
                         ),
                       );
 
@@ -745,16 +912,23 @@ class _ScansScreenState extends State<ScansScreen> {
                                 children: [
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         Text(
                                           scan.scanType,
-                                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 16,
+                                          ),
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                         Text(
                                           'Field: ${field.name} (${field.crop})',
-                                          style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
+                                          style: TextStyle(
+                                            color: Colors.grey.shade700,
+                                            fontSize: 12,
+                                          ),
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                       ],
@@ -766,17 +940,26 @@ class _ScansScreenState extends State<ScansScreen> {
                               ),
                               const Divider(height: 24),
                               Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
                                   Flexible(
                                     child: Row(
                                       children: [
-                                        const Icon(Icons.person_outline, size: 14, color: Colors.grey),
+                                        const Icon(
+                                          Icons.person_outline,
+                                          size: 14,
+                                          color: Colors.grey,
+                                        ),
                                         const SizedBox(width: 4),
                                         Flexible(
-                                          child: Text('Pilot: ${scan.operatorName}',
-                                              style: const TextStyle(fontSize: 11),
-                                              overflow: TextOverflow.ellipsis),
+                                          child: Text(
+                                            'Pilot: ${scan.operatorName}',
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                            ),
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
                                         ),
                                       ],
                                     ),
@@ -785,12 +968,20 @@ class _ScansScreenState extends State<ScansScreen> {
                                     child: Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        const Icon(Icons.calendar_today_outlined, size: 14, color: Colors.grey),
+                                        const Icon(
+                                          Icons.calendar_today_outlined,
+                                          size: 14,
+                                          color: Colors.grey,
+                                        ),
                                         const SizedBox(width: 4),
                                         Flexible(
-                                          child: Text('${scan.date} @ ${scan.time}',
-                                              style: const TextStyle(fontSize: 11),
-                                              overflow: TextOverflow.ellipsis),
+                                          child: Text(
+                                            '${scan.date} @ ${scan.time}',
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                            ),
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
                                         ),
                                       ],
                                     ),
@@ -807,14 +998,30 @@ class _ScansScreenState extends State<ScansScreen> {
                               SizedBox(
                                 width: double.infinity,
                                 child: OutlinedButton.icon(
-                                  onPressed: () => ScansScreen.showDroneTimelineDialog(context, scan),
+                                  onPressed: () =>
+                                      ScansScreen.showDroneTimelineDialog(
+                                        context,
+                                        scan,
+                                      ),
                                   icon: const Icon(Icons.timeline, size: 16),
-                                  label: const Text('Track Live Status', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                                  label: const Text(
+                                    'Track Live Status',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 13,
+                                    ),
+                                  ),
                                   style: OutlinedButton.styleFrom(
                                     foregroundColor: Colors.purple.shade800,
-                                    side: BorderSide(color: Colors.purple.shade300),
-                                    padding: const EdgeInsets.symmetric(vertical: 10),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                    side: BorderSide(
+                                      color: Colors.purple.shade300,
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 10,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -824,49 +1031,87 @@ class _ScansScreenState extends State<ScansScreen> {
                                   width: double.infinity,
                                   child: TextButton.icon(
                                     onPressed: scan.canCancelAt(DateTime.now())
-                                        ? () => _confirmCancellation(context, appState, scan)
+                                        ? () => _confirmCancellation(
+                                            context,
+                                            appState,
+                                            scan,
+                                          )
                                         : null,
-                                    icon: const Icon(Icons.cancel_outlined, size: 16),
+                                    icon: const Icon(
+                                      Icons.cancel_outlined,
+                                      size: 16,
+                                    ),
                                     label: Text(
                                       scan.createdAt != null &&
-                                              (scan.status == DroneScanStatus.requested ||
-                                                  scan.status == DroneScanStatus.scheduled ||
-                                                  scan.status == DroneScanStatus.droneAssigned)
+                                              (scan.status ==
+                                                      DroneScanStatus
+                                                          .requested ||
+                                                  scan.status ==
+                                                      DroneScanStatus
+                                                          .scheduled ||
+                                                  scan.status ==
+                                                      DroneScanStatus
+                                                          .droneAssigned)
                                           ? 'Cancel Booking (available for 8 hours)'
                                           : 'Cancellation unavailable',
-                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 13,
+                                      ),
                                     ),
                                     style: TextButton.styleFrom(
                                       foregroundColor: Colors.red.shade700,
-                                      disabledForegroundColor: Colors.grey.shade500,
-                                      padding: const EdgeInsets.symmetric(vertical: 10),
+                                      disabledForegroundColor:
+                                          Colors.grey.shade500,
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 10,
+                                      ),
                                     ),
                                   ),
                                 ),
                               ],
 
-                              if (scan.status == DroneScanStatus.aiAnalysis && appState.currentRole == 'ADMIN') ...[
+                              if (scan.status == DroneScanStatus.aiAnalysis &&
+                                  appState.currentRole == 'ADMIN') ...[
                                 const Divider(height: 24),
                                 Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
                                     const Text(
                                       'Requires Verification',
-                                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.orange),
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 12,
+                                        color: Colors.orange,
+                                      ),
                                     ),
                                     ElevatedButton(
                                       onPressed: () {
                                         // Auto verify for testing convenience
-                                        appState.adminVerifyReport(scan.id, 'VERIFIED', healthScore: 82);
+                                        appState.adminVerifyReport(
+                                          scan.id,
+                                          'VERIFIED',
+                                          healthScore: 82,
+                                        );
                                       },
                                       style: ElevatedButton.styleFrom(
-                                        backgroundColor: Colors.green,
-                                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                                        backgroundColor: Colors.blue,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 16,
+                                          vertical: 8,
+                                        ),
                                       ),
-                                      child: const Text('Auto-Verify Report', style: TextStyle(color: Colors.white, fontSize: 11)),
+                                      child: const Text(
+                                        'Auto-Verify Report',
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 11,
+                                        ),
+                                      ),
                                     ),
                                   ],
-                                )
+                                ),
                               ],
                             ],
                           ),
@@ -908,8 +1153,8 @@ class _ScansScreenState extends State<ScansScreen> {
         fg = Colors.amber.shade800;
         break;
       case DroneScanStatus.reportReady:
-        bg = Colors.green.shade50;
-        fg = Colors.green.shade800;
+        bg = Colors.blue.shade50;
+        fg = Colors.blue.shade800;
         break;
       case DroneScanStatus.cancelled:
         bg = Colors.red.shade50;
@@ -919,7 +1164,10 @@ class _ScansScreenState extends State<ScansScreen> {
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(6),
+      ),
       child: Text(
         status.displayName,
         style: TextStyle(color: fg, fontWeight: FontWeight.bold, fontSize: 10),

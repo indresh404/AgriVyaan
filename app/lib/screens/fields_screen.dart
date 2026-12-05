@@ -15,18 +15,19 @@ class FieldsScreen extends StatefulWidget {
   final List<FarmField>? fields;
   final FieldStorageService? storageService;
 
-  const FieldsScreen({
-    super.key,
-    this.fields,
-    this.storageService,
-  });
+  const FieldsScreen({super.key, this.fields, this.storageService});
 
   @override
   State<FieldsScreen> createState() => _FieldsScreenState();
 
-  static void showAddFieldDialog(BuildContext context, AppState appState) async {
+  static void showAddFieldDialog(
+    BuildContext context,
+    AppState appState,
+  ) async {
     final storageService = FieldStorageService();
-    final currentFarmFields = appState.fields.map((f) => FarmField.fromCropField(f)).toList();
+    final currentFarmFields = appState.fields
+        .map((f) => FarmField.fromCropField(f))
+        .toList();
     await Navigator.push<FarmField>(
       context,
       MaterialPageRoute(
@@ -41,7 +42,9 @@ class FieldsScreen extends StatefulWidget {
   }
 
   static void showGlobalRecordActionModal(
-      BuildContext context, AppState appState) {
+    BuildContext context,
+    AppState appState,
+  ) {
     if (appState.fields.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please register a field first.')),
@@ -81,44 +84,54 @@ class FieldsScreen extends StatefulWidget {
                     style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 18,
-                        color: Colors.green.shade800),
+                      color: Colors.blue.shade800,
+                    ),
                   ),
                   const SizedBox(height: 16),
                   DropdownButtonFormField<String>(
                     isExpanded: true,
                     initialValue: selectedFieldId,
                     items: appState.fields
-                        .map((f) =>
-                            DropdownMenuItem(value: f.id, child: Text(f.name)))
+                        .map(
+                          (f) => DropdownMenuItem(
+                            value: f.id,
+                            child: Text(f.name),
+                          ),
+                        )
                         .toList(),
                     onChanged: (val) {
                       setModalState(() {
                         selectedFieldId = val!;
-                        selectedField = appState.fields
-                            .firstWhere((f) => f.id == selectedFieldId);
+                        selectedField = appState.fields.firstWhere(
+                          (f) => f.id == selectedFieldId,
+                        );
                         selectedZoneId = selectedField.zones.isNotEmpty
                             ? selectedField.zones.first.id
                             : 'z1';
                       });
                     },
-                    decoration:
-                        const InputDecoration(labelText: 'Select Field'),
+                    decoration: const InputDecoration(
+                      labelText: 'Select Field',
+                    ),
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
                     isExpanded: true,
                     initialValue: selectedZoneId,
                     items: selectedField.zones
-                        .map((z) =>
-                            DropdownMenuItem(value: z.id, child: Text(z.name)))
+                        .map(
+                          (z) => DropdownMenuItem(
+                            value: z.id,
+                            child: Text(z.name),
+                          ),
+                        )
                         .toList(),
                     onChanged: (val) {
                       setModalState(() {
                         selectedZoneId = val!;
                       });
                     },
-                    decoration:
-                        const InputDecoration(labelText: 'Select Zone'),
+                    decoration: const InputDecoration(labelText: 'Select Zone'),
                   ),
                   const SizedBox(height: 16),
                   TextField(
@@ -146,18 +159,19 @@ class FieldsScreen extends StatefulWidget {
                             if (notesController.text.isNotEmpty) {
                               final zone = selectedField.zones.firstWhere(
                                   (z) => z.id == selectedZoneId,
-                                  orElse: () => selectedField.zones.first);
+                                orElse: () => selectedField.zones.first,
+                              );
                               appState.recordAction(
                                 fieldId: selectedField.id,
                                 title: notesController.text,
-                                category: zone.status
-                                        .toLowerCase()
-                                        .contains('moisture')
+                                category:
+                                    zone.status.toLowerCase().contains(
+                                      'moisture',
+                                    )
                                     ? 'Water'
                                     : 'Nutrient',
                                 zoneName: zone.name,
-                                notes:
-                                    'Farmer action applied at zone. Simulation pipeline activated.',
+                                notes: 'Farmer action applied at zone. Simulation pipeline activated.',
                                 beforeState: {
                                   'Moisture':
                                       '${zone.moisture.toStringAsFixed(0)}%',
@@ -168,14 +182,19 @@ class FieldsScreen extends StatefulWidget {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
                                     content: Text(
-                                        'Action recorded successfully! Simulation activated.')),
+                                    'Action recorded successfully! Simulation activated.',
+                                  ),
+                                ),
                               );
                             }
                           },
                           style: ElevatedButton.styleFrom(
-                              backgroundColor: AppTheme.primaryGreen),
-                          child: const Text('Save Action',
-                              style: TextStyle(color: Colors.white)),
+                            backgroundColor: AppTheme.primaryBlue,
+                          ),
+                          child: const Text(
+                            'Save Action',
+                            style: TextStyle(color: Colors.white),
+                          ),
                         ),
                       ),
                     ],
@@ -229,8 +248,8 @@ class _FieldsScreenState extends State<FieldsScreen> {
 
     final currentFid = appState?.currentFid;
     if (currentFid != null && currentFid.isNotEmpty) {
-      List<FarmField> loaded =
-          await (widget.storageService ?? _storageService).loadFields(fid: currentFid);
+      List<FarmField> loaded = await (widget.storageService ?? _storageService)
+          .loadFields(fid: currentFid);
       setState(() {
         _fields = loaded;
         _isLoading = false;
@@ -239,8 +258,8 @@ class _FieldsScreenState extends State<FieldsScreen> {
     }
 
     // Unauthenticated/demo fallback
-    List<FarmField> loaded =
-        await (widget.storageService ?? _storageService).loadFields();
+    List<FarmField> loaded = await (widget.storageService ?? _storageService)
+        .loadFields();
 
     setState(() {
       _fields = loaded;
@@ -286,8 +305,10 @@ class _FieldsScreenState extends State<FieldsScreen> {
               icon: const Icon(Icons.add, size: 20),
               label: const Text('Add Field'),
               style: ElevatedButton.styleFrom(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
               ),
             ),
           ),
@@ -304,8 +325,10 @@ class _FieldsScreenState extends State<FieldsScreen> {
                 onChanged: (v) => setState(() => _searchQuery = v),
                 decoration: InputDecoration(
                   hintText: 'Search fields by name, crop, or location...',
-                  prefixIcon:
-                      const Icon(Icons.search, color: AppTheme.textLight),
+                  prefixIcon: const Icon(
+                    Icons.search,
+                    color: AppTheme.textLight,
+                  ),
                   suffixIcon: _searchQuery.isNotEmpty
                       ? IconButton(
                           icon: const Icon(Icons.clear, size: 20),
@@ -323,11 +346,13 @@ class _FieldsScreenState extends State<FieldsScreen> {
               child: _isLoading
                   ? const Center(
                       child: CircularProgressIndicator(
-                          color: AppTheme.primaryGreen))
+                        color: AppTheme.primaryBlue,
+                      ),
+                    )
                   : filtered.isEmpty
                       ? _buildEmptyState(appState)
                       : RefreshIndicator(
-                          color: AppTheme.primaryGreen,
+                      color: AppTheme.primaryBlue,
                           onRefresh: _loadFields,
                           child: ListView.builder(
                             padding: const EdgeInsets.only(top: 4, bottom: 24),
@@ -354,8 +379,7 @@ class _FieldsScreenState extends State<FieldsScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.search_off_rounded,
-                size: 64, color: AppTheme.textLight),
+            Icon(Icons.search_off_rounded, size: 64, color: AppTheme.textLight),
             const SizedBox(height: 12),
             Text(
               'No fields match "$_searchQuery"',
@@ -378,11 +402,14 @@ class _FieldsScreenState extends State<FieldsScreen> {
             width: 80,
             height: 80,
             decoration: BoxDecoration(
-              color: AppTheme.primaryGreenSurface,
+              color: AppTheme.primaryBlueSurface,
               borderRadius: BorderRadius.circular(20),
             ),
-            child: const Icon(Icons.landscape_outlined,
-                size: 44, color: AppTheme.primaryGreen),
+            child: const Icon(
+              Icons.landscape_outlined,
+              size: 44,
+              color: AppTheme.primaryBlue,
+            ),
           ),
           const SizedBox(height: 16),
           const Text(
@@ -504,10 +531,12 @@ class _FieldDetailScreenState extends State<FieldDetailScreen>
     }
 
     final field = appState.fields.firstWhere((f) => f.id == widget.fieldId);
-    final fieldActions =
-        appState.actions.where((a) => a.fieldId == field.id).toList();
-    final fieldScans =
-        appState.scans.where((s) => s.fieldId == field.id).toList();
+    final fieldActions = appState.actions
+        .where((a) => a.fieldId == field.id)
+        .toList();
+    final fieldScans = appState.scans
+        .where((s) => s.fieldId == field.id)
+        .toList();
 
     return Scaffold(
       backgroundColor: Colors.grey.shade50,
@@ -518,9 +547,9 @@ class _FieldDetailScreenState extends State<FieldDetailScreen>
         elevation: 0,
         bottom: TabBar(
           controller: _tabController,
-          labelColor: AppTheme.primaryGreen,
+          labelColor: AppTheme.primaryBlue,
           unselectedLabelColor: Colors.grey.shade600,
-          indicatorColor: AppTheme.primaryGreen,
+          indicatorColor: AppTheme.primaryBlue,
           tabs: const [
             Tab(text: 'Overview'),
             Tab(text: 'IoT Sensors'),
@@ -545,8 +574,12 @@ class _FieldDetailScreenState extends State<FieldDetailScreen>
     );
   }
 
-  Widget _buildOverviewTab(BuildContext context, AppState appState,
-      CropField field, List<ActionEntry> actions) {
+  Widget _buildOverviewTab(
+    BuildContext context,
+    AppState appState,
+    CropField field,
+    List<ActionEntry> actions,
+  ) {
     final feedbackAction = actions.firstWhere(
       (a) => a.title.contains('Irrigation') || a.beforeState != null,
       orElse: () => actions.isNotEmpty
@@ -559,7 +592,8 @@ class _FieldDetailScreenState extends State<FieldDetailScreen>
               zoneName: '',
               date: '',
               notes: '',
-              isCompleted: false),
+              isCompleted: false,
+            ),
     );
 
     return SingleChildScrollView(
@@ -581,7 +615,8 @@ class _FieldDetailScreenState extends State<FieldDetailScreen>
                   HealthScoreCircle(
                       score: field.healthScore,
                       prevScore: field.prevHealthScore,
-                      size: 100),
+                    size: 100,
+                  ),
                   const SizedBox(width: 24),
                   Expanded(
                     child: Column(
@@ -591,19 +626,24 @@ class _FieldDetailScreenState extends State<FieldDetailScreen>
                           field.crop.toUpperCase(),
                           style: const TextStyle(
                               fontWeight: FontWeight.bold,
-                              color: AppTheme.primaryGreen,
-                              fontSize: 13),
+                            color: AppTheme.primaryBlue,
+                            fontSize: 13,
+                          ),
                         ),
                         Text(
                           'Stage: ${field.cropStage}',
                           style: const TextStyle(
-                              fontWeight: FontWeight.bold, fontSize: 16),
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           'Sown on: ${field.sowingDate}',
                           style: TextStyle(
-                              color: Colors.grey.shade600, fontSize: 12),
+                            color: Colors.grey.shade600,
+                            fontSize: 12,
+                          ),
                         ),
                         Text(
                           'Moisture status: ${field.moistureStatus}',
@@ -612,7 +652,8 @@ class _FieldDetailScreenState extends State<FieldDetailScreen>
                               fontSize: 12,
                               color: field.moistureStatus == 'LOW'
                                   ? Colors.red
-                                  : AppTheme.primaryGreen),
+                                : AppTheme.primaryBlue,
+                          ),
                         ),
                       ],
                     ),
@@ -662,14 +703,18 @@ class _FieldDetailScreenState extends State<FieldDetailScreen>
                       Text(
                         _selectedZone!.name,
                         style: const TextStyle(
-                            fontWeight: FontWeight.bold, fontSize: 17),
+                          fontWeight: FontWeight.bold,
+                          fontSize: 17,
+                        ),
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 4),
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
                           color: _selectedZone!.status == 'Healthy'
-                              ? Colors.green.shade50
+                              ? Colors.blue.shade50
                               : Colors.red.shade50,
                           borderRadius: BorderRadius.circular(6),
                         ),
@@ -677,7 +722,7 @@ class _FieldDetailScreenState extends State<FieldDetailScreen>
                           _selectedZone!.status.toUpperCase(),
                           style: TextStyle(
                             color: _selectedZone!.status == 'Healthy'
-                                ? Colors.green.shade800
+                                ? Colors.blue.shade800
                                 : Colors.red.shade800,
                             fontWeight: FontWeight.bold,
                             fontSize: 11,
@@ -690,7 +735,9 @@ class _FieldDetailScreenState extends State<FieldDetailScreen>
                   Text(
                     'Moisture: ${_selectedZone!.moisture.toStringAsFixed(0)}%  |  Temperature: ${_selectedZone!.temperature.toStringAsFixed(0)}°C',
                     style: const TextStyle(
-                        fontWeight: FontWeight.w600, fontSize: 13),
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                    ),
                   ),
                   const Divider(height: 20),
                   Text(
@@ -698,7 +745,8 @@ class _FieldDetailScreenState extends State<FieldDetailScreen>
                     style: TextStyle(
                         color: Colors.grey.shade800,
                         height: 1.3,
-                        fontSize: 13),
+                      fontSize: 13,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Text(
@@ -706,7 +754,8 @@ class _FieldDetailScreenState extends State<FieldDetailScreen>
                     style: const TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 13,
-                        color: AppTheme.primaryGreen),
+                      color: AppTheme.primaryBlue,
+                    ),
                   ),
                   const SizedBox(height: 16),
                   Row(
@@ -722,14 +771,20 @@ class _FieldDetailScreenState extends State<FieldDetailScreen>
                       Expanded(
                         child: ElevatedButton(
                           onPressed: () => _showRecordActionModal(
-                              context, appState, field, _selectedZone!),
+                            context,
+                            appState,
+                            field,
+                            _selectedZone!,
+                          ),
                           style: ElevatedButton.styleFrom(
-                              backgroundColor: AppTheme.primaryGreen),
-                          child: const Text('RECORD ACTION',
-                              style: TextStyle(
-                                  color: Colors.white, fontSize: 12)),
+                            backgroundColor: AppTheme.primaryBlue,
+                          ),
+                          child: const Text(
+                            'RECORD ACTION',
+                            style: TextStyle(color: Colors.white, fontSize: 12),
+                          ),
                         ),
-                      )
+                        ),
                     ],
                   ),
                 ],
@@ -783,14 +838,18 @@ class _FieldDetailScreenState extends State<FieldDetailScreen>
                     Text(
                       sensor.sensorName,
                       style: const TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 16),
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 4),
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: sensor.status == 'NORMAL'
-                            ? Colors.green.shade50
+                            ? Colors.blue.shade50
                             : Colors.red.shade50,
                         borderRadius: BorderRadius.circular(6),
                       ),
@@ -798,7 +857,7 @@ class _FieldDetailScreenState extends State<FieldDetailScreen>
                         sensor.status,
                         style: TextStyle(
                           color: sensor.status == 'NORMAL'
-                              ? Colors.green.shade800
+                              ? Colors.blue.shade800
                               : Colors.red.shade800,
                           fontWeight: FontWeight.bold,
                           fontSize: 11,
@@ -811,7 +870,9 @@ class _FieldDetailScreenState extends State<FieldDetailScreen>
                 Text(
                   '${sensor.currentValue}${sensor.unit}',
                   style: const TextStyle(
-                      fontSize: 32, fontWeight: FontWeight.bold),
+                    fontSize: 32,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 Text(
                   'Normal range: ${sensor.minNormal} - ${sensor.maxNormal}${sensor.unit}',
@@ -820,11 +881,13 @@ class _FieldDetailScreenState extends State<FieldDetailScreen>
                 const SizedBox(height: 16),
                 CustomTrendChart(
                   values: sensor.history,
-                  labels: List.generate(sensor.history.length,
-                      (i) => 'T-${sensor.history.length - 1 - i}'),
+                  labels: List.generate(
+                    sensor.history.length,
+                    (i) => 'T-${sensor.history.length - 1 - i}',
+                  ),
                   title: '${sensor.sensorName} Trend Chart',
                   lineColor: sensor.status == 'NORMAL'
-                      ? AppTheme.primaryGreen
+                      ? AppTheme.primaryBlue
                       : Colors.red,
                 ),
               ],
@@ -835,8 +898,12 @@ class _FieldDetailScreenState extends State<FieldDetailScreen>
     );
   }
 
-  Widget _buildActionsTab(BuildContext context, AppState appState,
-      CropField field, List<ActionEntry> actions) {
+  Widget _buildActionsTab(
+    BuildContext context,
+    AppState appState,
+    CropField field,
+    List<ActionEntry> actions,
+  ) {
     return Column(
       children: [
         Padding(
@@ -844,18 +911,27 @@ class _FieldDetailScreenState extends State<FieldDetailScreen>
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Logged Actions History',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              const Text(
+                'Logged Actions History',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              ),
               ElevatedButton.icon(
                 icon: const Icon(Icons.add, size: 16, color: Colors.white),
-                label: const Text('Log Action',
-                    style: TextStyle(color: Colors.white, fontSize: 12)),
+                label: const Text(
+                  'Log Action',
+                  style: TextStyle(color: Colors.white, fontSize: 12),
+                ),
                 style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.primaryGreen),
+                  backgroundColor: AppTheme.primaryBlue,
+                ),
                 onPressed: () {
                   if (field.zones.isNotEmpty) {
                     _showRecordActionModal(
-                        context, appState, field, field.zones.first);
+                      context,
+                      appState,
+                      field,
+                      field.zones.first,
+                    );
                   }
                 },
               ),
@@ -879,24 +955,29 @@ class _FieldDetailScreenState extends State<FieldDetailScreen>
                       margin: const EdgeInsets.only(bottom: 12),
                       child: ListTile(
                         leading: CircleAvatar(
-                          backgroundColor: Colors.green.shade50,
-                          child:
-                              Icon(Icons.check, color: Colors.green.shade800),
+                          backgroundColor: Colors.blue.shade50,
+                          child: Icon(Icons.check, color: Colors.blue.shade800),
                         ),
-                        title: Text(act.title,
-                            style:
-                                const TextStyle(fontWeight: FontWeight.bold)),
+                        title: Text(
+                          act.title,
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
                         subtitle: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Zone: ${act.zoneName}  |  Date: ${act.date}',
-                                style: const TextStyle(fontSize: 11)),
+                            Text(
+                              'Zone: ${act.zoneName}  |  Date: ${act.date}',
+                              style: const TextStyle(fontSize: 11),
+                            ),
                             if (act.notes.isNotEmpty) ...[
                               const SizedBox(height: 4),
-                              Text(act.notes,
+                              Text(
+                                act.notes,
                                   style: TextStyle(
                                       fontSize: 12,
-                                      color: Colors.grey.shade800)),
+                                  color: Colors.grey.shade800,
+                                ),
+                              ),
                             ],
                           ],
                         ),
@@ -905,15 +986,14 @@ class _FieldDetailScreenState extends State<FieldDetailScreen>
                     );
                   },
                 ),
-        )
+        ),
       ],
     );
   }
 
   Widget _buildScansTab(BuildContext context, List<DroneScan> scans) {
     return scans.isEmpty
-        ? const Center(
-            child: Text('No drone scans logged yet for this field.'))
+        ? const Center(child: Text('No drone scans logged yet for this field.'))
         : ListView.builder(
             padding: const EdgeInsets.all(16),
             itemCount: scans.length,
@@ -936,8 +1016,10 @@ class _FieldDetailScreenState extends State<FieldDetailScreen>
                           color: Colors.purple.shade50,
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(Icons.flight_takeoff,
-                            color: Colors.purple.shade700),
+                        child: Icon(
+                          Icons.flight_takeoff,
+                          color: Colors.purple.shade700,
+                        ),
                       ),
                       const SizedBox(width: 16),
                       Expanded(
@@ -947,15 +1029,25 @@ class _FieldDetailScreenState extends State<FieldDetailScreen>
                             Text(
                               scan.scanType,
                               style: const TextStyle(
-                                  fontWeight: FontWeight.bold, fontSize: 15),
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15,
+                              ),
                             ),
                             const SizedBox(height: 2),
-                            Text('Pilot: ${scan.operatorName}',
+                            Text(
+                              'Pilot: ${scan.operatorName}',
                                 style: TextStyle(
-                                    fontSize: 12, color: Colors.grey.shade600)),
-                            Text('Date: ${scan.date} @ ${scan.time}',
+                                fontSize: 12,
+                                color: Colors.grey.shade600,
+                              ),
+                            ),
+                            Text(
+                              'Date: ${scan.date} @ ${scan.time}',
                                 style: TextStyle(
-                                    fontSize: 11, color: Colors.grey.shade500)),
+                                fontSize: 11,
+                                color: Colors.grey.shade500,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -964,25 +1056,32 @@ class _FieldDetailScreenState extends State<FieldDetailScreen>
                         children: [
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 2),
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
-                              color: Colors.green.shade50,
+                              color: Colors.blue.shade50,
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
                               scan.verificationStatus,
                               style: TextStyle(
-                                  color: Colors.green.shade800,
+                                color: Colors.blue.shade800,
                                   fontSize: 10,
-                                  fontWeight: FontWeight.bold),
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
                           const SizedBox(height: 6),
-                          Text('Health: ${scan.healthScore}',
+                          Text(
+                            'Health: ${scan.healthScore}',
                               style: const TextStyle(
-                                  fontWeight: FontWeight.bold, fontSize: 12)),
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                            ),
+                          ),
                         ],
-                      )
+                      ),
                     ],
                   ),
                 ),
@@ -1009,13 +1108,16 @@ class _FieldDetailScreenState extends State<FieldDetailScreen>
                 style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 18,
-                    color: Colors.green.shade800),
+                  color: Colors.blue.shade800,
+                ),
               ),
               const SizedBox(height: 16),
               Text(
                 'Finding: ${zone.status}',
-                style:
-                    const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 15,
+                ),
               ),
               const SizedBox(height: 8),
               Text(
@@ -1029,16 +1131,20 @@ class _FieldDetailScreenState extends State<FieldDetailScreen>
               ),
               const SizedBox(height: 6),
               const Text(
-                  '• Drone Multispectral NIR reflection drops\n• Local moisture IoT sensor readings\n• Historical zone trend correlation'),
+                '• Drone Multispectral NIR reflection drops\n• Local moisture IoT sensor readings\n• Historical zone trend correlation',
+              ),
               const SizedBox(height: 24),
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
                   onPressed: () => Navigator.pop(context),
-                  style:
-                      ElevatedButton.styleFrom(backgroundColor: AppTheme.primaryGreen),
-                  child:
-                      const Text('Close', style: TextStyle(color: Colors.white)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.primaryBlue,
+                  ),
+                  child: const Text(
+                    'Close',
+                    style: TextStyle(color: Colors.white),
+                  ),
                 ),
               ),
             ],
@@ -1048,8 +1154,12 @@ class _FieldDetailScreenState extends State<FieldDetailScreen>
     );
   }
 
-  void _showRecordActionModal(BuildContext context, AppState appState,
-      CropField field, Zone zone) {
+  void _showRecordActionModal(
+    BuildContext context,
+    AppState appState,
+    CropField field,
+    Zone zone,
+  ) {
     _actionNotesController.text = '';
 
     showModalBottomSheet(
@@ -1075,17 +1185,23 @@ class _FieldDetailScreenState extends State<FieldDetailScreen>
                 style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 18,
-                    color: Colors.green.shade800),
+                  color: Colors.blue.shade800,
+                ),
               ),
               const SizedBox(height: 8),
-              Text('Field: ${field.name}  |  Zone: ${zone.name}',
-                  style: const TextStyle(color: Colors.black54)),
+              Text(
+                'Field: ${field.name}  |  Zone: ${zone.name}',
+                style: const TextStyle(color: Colors.black54),
+              ),
               const SizedBox(height: 16),
-              Text('Recommended action: ${zone.recommendation}',
+              Text(
+                'Recommended action: ${zone.recommendation}',
                   style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 13,
-                      color: AppTheme.primaryGreen)),
+                  color: AppTheme.primaryBlue,
+                ),
+              ),
               const SizedBox(height: 16),
               TextField(
                 controller: _actionNotesController,
@@ -1113,14 +1229,12 @@ class _FieldDetailScreenState extends State<FieldDetailScreen>
                           appState.recordAction(
                             fieldId: field.id,
                             title: _actionNotesController.text,
-                            category: zone.status
-                                    .toLowerCase()
-                                    .contains('moisture')
+                            category:
+                                zone.status.toLowerCase().contains('moisture')
                                 ? 'Water'
                                 : 'Nutrient',
                             zoneName: zone.name,
-                            notes:
-                                'Farmer action applied at zone. Simulation pipeline activated.',
+                            notes: 'Farmer action applied at zone. Simulation pipeline activated.',
                             beforeState: {
                               'Moisture':
                                   '${zone.moisture.toStringAsFixed(0)}%',
@@ -1131,14 +1245,19 @@ class _FieldDetailScreenState extends State<FieldDetailScreen>
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
                                 content: Text(
-                                    'Action recorded successfully! Simulation activated.')),
+                                'Action recorded successfully! Simulation activated.',
+                              ),
+                            ),
                           );
                         }
                       },
                       style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.primaryGreen),
-                      child: const Text('Save Action',
-                          style: TextStyle(color: Colors.white)),
+                        backgroundColor: AppTheme.primaryBlue,
+                      ),
+                      child: const Text(
+                        'Save Action',
+                        style: TextStyle(color: Colors.white),
+                      ),
                     ),
                   ),
                 ],
