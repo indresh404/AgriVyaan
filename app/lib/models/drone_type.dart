@@ -45,18 +45,18 @@ class DroneTypeInfo {
     specs: [
       DroneSpecItem(
         icon: Icons.photo_camera_outlined,
-        value: '4K',
-        label: '4K Camera',
+        value: '720p',
+        label: '720p Camera',
       ),
       DroneSpecItem(
         icon: Icons.sensors_rounded,
-        value: '10 km',
-        label: '10 km Range',
+        value: '1 km',
+        label: 'FlySky FS-i6',
       ),
       DroneSpecItem(
         icon: Icons.schedule_rounded,
-        value: '45 min',
-        label: '45 min Flight',
+        value: '10 min',
+        label: '10 min Flight',
       ),
     ],
   );
@@ -97,17 +97,17 @@ class DroneTypeInfo {
     specs: [
       DroneSpecItem(
         icon: Icons.apps_rounded,
-        value: '4K + 16L',
+        value: '720p + 16L',
         label: 'Dual Kit',
       ),
       DroneSpecItem(
         icon: Icons.sensors_rounded,
-        value: '10 km',
-        label: 'Range',
+        value: '1 km',
+        label: 'FS-i6 Range',
       ),
       DroneSpecItem(
         icon: Icons.schedule_rounded,
-        value: '75 min',
+        value: '40 min',
         label: 'Combined',
       ),
     ],

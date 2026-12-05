@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'services/supabase_service.dart';
@@ -33,7 +34,6 @@ void main() async {
   }
   runApp(const AgrivyaanApp());
 }
-
 
 class AgrivyaanApp extends StatelessWidget {
   const AgrivyaanApp({super.key});
@@ -197,8 +197,11 @@ class _AppShellState extends State<AppShell> {
                   padding: const EdgeInsets.all(16.0),
                   child: Row(
                     children: [
-                      Icon(Icons.psychology_outlined,
-                          color: AppTheme.primaryGreen, size: 28),
+                      Icon(
+                        Icons.psychology_outlined,
+                        color: AppTheme.primaryGreen,
+                        size: 28,
+                      ),
                       if (width > 1000) ...[
                         const SizedBox(width: 10),
                         const Text(
@@ -209,7 +212,7 @@ class _AppShellState extends State<AppShell> {
                             color: AppTheme.primaryGreen,
                           ),
                         ),
-                      ]
+                      ],
                     ],
                   ),
                 ),
@@ -225,10 +228,14 @@ class _AppShellState extends State<AppShell> {
                     label: Text(appState.translate('fields')),
                   ),
                   NavigationRailDestination(
-                    icon: const Icon(Icons.add_circle_outline,
-                        color: AppTheme.primaryGreen),
-                    selectedIcon:
-                        const Icon(Icons.add_circle, color: AppTheme.primaryGreen),
+                    icon: const Icon(
+                      Icons.add_circle_outline,
+                      color: AppTheme.primaryGreen,
+                    ),
+                    selectedIcon: const Icon(
+                      Icons.add_circle,
+                      color: AppTheme.primaryGreen,
+                    ),
                     label: Text(appState.translate('add_field')),
                   ),
                   NavigationRailDestination(
@@ -254,57 +261,121 @@ class _AppShellState extends State<AppShell> {
       bottomNavigationBar: (!isDesktop && appState.currentRole == 'FARMER')
           ? SafeArea(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                child: Container(
-                  height: 65,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.08),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                    border: Border.all(color: Colors.grey.shade100),
-                  ),
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    alignment: Alignment.topCenter,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
-                        children: [
-                          _buildBottomNavItem(context, appState, 0,
-                              Icons.home_outlined, Icons.home_rounded, 'Home'),
-                          _buildBottomNavItem(context, appState, 1,
-                              Icons.eco_outlined, Icons.eco_rounded, 'My Fields'),
-                          _buildBottomNavItem(context, appState, 2,
-                              Icons.history_outlined, Icons.history_rounded, 'History'),
-                          _buildBottomNavItem(context, appState, 3,
-                              Icons.person_outline, Icons.person_rounded, 'Profile'),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  alignment: Alignment.center,
+                  children: [
+                    // Frosted White Glassmorphism Capsule
+                    Container(
+                      height: 68,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(40),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.08),
+                            blurRadius: 20,
+                            offset: const Offset(0, 8),
+                          ),
                         ],
                       ),
-                      Positioned(
-                        top: -22,
-                        child: Material(
-                          color: const Color(0xFF14532D),
-                          shape: const CircleBorder(),
-                          elevation: 7,
-                          child: InkWell(
-                            customBorder: const CircleBorder(),
-                            onTap: () => Navigator.push(context,
-                              MaterialPageRoute(builder: (_) => const ChatScreen())),
-                            child: const Padding(
-                              padding: EdgeInsets.all(15),
-                              child: Icon(Icons.mic_rounded, color: Colors.white, size: 25),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(40),
+                        child: BackdropFilter(
+                          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.82),
+                              borderRadius: BorderRadius.circular(40),
+                              border: Border.all(
+                                color: Colors.white.withOpacity(0.75),
+                                width: 1.5,
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                _buildBottomNavItem(
+                                  context,
+                                  appState,
+                                  0,
+                                  Icons.home_outlined,
+                                  Icons.home_rounded,
+                                  'Home',
+                                ),
+                                _buildBottomNavItem(
+                                  context,
+                                  appState,
+                                  1,
+                                  Icons.eco_outlined,
+                                  Icons.eco_rounded,
+                                  'My Fields',
+                                ),
+                                // Center spacer so items distribute evenly around the mic button
+                                const SizedBox(width: 66),
+                                _buildBottomNavItem(
+                                  context,
+                                  appState,
+                                  2,
+                                  Icons.history_outlined,
+                                  Icons.history_rounded,
+                                  'History',
+                                ),
+                                _buildBottomNavItem(
+                                  context,
+                                  appState,
+                                  3,
+                                  Icons.person_outline,
+                                  Icons.person_rounded,
+                                  'Profile',
+                                ),
+                              ],
                             ),
                           ),
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+
+                    // Floating Green Mic Button
+                    Positioned(
+                      top: -8,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppTheme.primaryGreen.withOpacity(0.35),
+                              blurRadius: 14,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
+                        ),
+                        child: Material(
+                          color: AppTheme.primaryGreen,
+                          shape: const CircleBorder(
+                            side: BorderSide(color: Colors.white, width: 3),
+                          ),
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const ChatScreen(),
+                              ),
+                            ),
+                            child: const Padding(
+                              padding: EdgeInsets.all(15),
+                              child: Icon(
+                                Icons.mic_rounded,
+                                color: Colors.white,
+                                size: 28,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             )
@@ -313,48 +384,51 @@ class _AppShellState extends State<AppShell> {
   }
 
   Widget _buildBottomNavItem(
-      BuildContext context,
-      AppState appState,
-      int index,
-      IconData icon,
-      IconData activeIcon,
-      String label,
-      {Color? color}) {
+    BuildContext context,
+    AppState appState,
+    int index,
+    IconData icon,
+    IconData activeIcon,
+    String label, {
+    Color? color,
+  }) {
     final isSelected = _currentTabIndex == index;
     return Expanded(
       child: InkWell(
+        borderRadius: BorderRadius.circular(30),
         onTap: () {
-          if (index == 2) {
-            _showActionSelectionModal(context, appState);
-          } else {
-            setState(() {
-              _currentTabIndex = index;
-            });
-          }
+          setState(() {
+            _currentTabIndex = index;
+          });
         },
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              isSelected ? activeIcon : icon,
-              color: isSelected
-                  ? (color ?? AppTheme.primaryGreen)
-                  : Colors.grey.shade600,
-              size: index == 2 ? 28 : 22,
-            ),
-            if (index != 2)
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                isSelected ? activeIcon : icon,
+                color: isSelected
+                    ? (color ?? AppTheme.primaryGreen)
+                    : Colors.grey.shade600,
+                size: 22,
+              ),
+              const SizedBox(height: 3),
               Text(
                 label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                  fontSize: 10.5,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                   color: isSelected
                       ? AppTheme.primaryGreen
                       : Colors.grey.shade600,
                 ),
               ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -376,27 +450,38 @@ class _AppShellState extends State<AppShell> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(2)),
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
               const SizedBox(height: 20),
               Text(
                 appState.translate('add_field'),
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 18,
+                ),
               ),
               const SizedBox(height: 20),
               ListTile(
                 leading: Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                      color: AppTheme.primaryGreenSurface,
-                      shape: BoxShape.circle),
-                  child: const Icon(Icons.landscape,
-                      color: AppTheme.primaryGreen),
+                    color: AppTheme.primaryGreenSurface,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.landscape,
+                    color: AppTheme.primaryGreen,
+                  ),
                 ),
-                title: const Text('Register New Field',
-                    style: TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: const Text('Add a new field, crop, and location details'),
+                title: const Text(
+                  'Register New Field',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                subtitle: const Text(
+                  'Add a new field, crop, and location details',
+                ),
                 onTap: () {
                   Navigator.pop(context);
                   FieldsScreen.showAddFieldDialog(context, appState);
@@ -407,14 +492,21 @@ class _AppShellState extends State<AppShell> {
                 leading: Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                      color: Colors.purple.shade50, shape: BoxShape.circle),
-                  child: Icon(Icons.flight_takeoff,
-                      color: Colors.purple.shade700),
+                    color: Colors.purple.shade50,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.flight_takeoff,
+                    color: Colors.purple.shade700,
+                  ),
                 ),
-                title: const Text('Book Drone Scan',
-                    style: TextStyle(fontWeight: FontWeight.bold)),
-                subtitle:
-                    const Text('Schedule crop health or soil moisture drone scan'),
+                title: const Text(
+                  'Book Drone Scan',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                subtitle: const Text(
+                  'Schedule crop health or soil moisture drone scan',
+                ),
                 onTap: () {
                   Navigator.pop(context);
                   ScansScreen.showRequestScanModal(context, appState);

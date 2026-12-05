@@ -29,6 +29,7 @@ canvas { display: block; width: 100%; height: 100%; }
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const MODELS = [
   { name: 'F450 Monitoring Drone', file: './f450_drone.glb', type: 'monitoring' },
@@ -60,19 +61,19 @@ const MONITOR = {
 };
 
 const SPRAY = {
-  hoverHeight: 0.46,
+  hoverHeight: 0.56,
   hoverBob: 0.03,
   hoverTilt: 0.035,
+
   delay: 0.8,
   ramp: 0.6,
-  // Smaller particle pool keeps propellers and spray fluid on mid-range phones.
-  rate: 900,
-  pool: 900,
+  rate: 3300,
+  pool: 6000,
   speed: 0.8,
   gravity: 1.0,
   drag: 0.45,
-  cone: 0.54,
-  size: 0.009,
+  cone: 0.64,
+  size: 0.03,
   opacity: 0.33,
   turbulence: 0.9,
   maxLife: 1.1,
@@ -222,6 +223,176 @@ function setupPropeller(node, number, props) {
   const axisLocal = axisWorld.clone().applyQuaternion(q.invert()).normalize();
   const clockwise = number % 2 === 0;
   props.push({ pivot, axis: axisLocal, direction: clockwise ? -1 : 1 });
+}
+
+// The monitoring GLB merges its four propellers into the body mesh.
+function setupMergedMonitoringPropellers(drone, props) {
+  let mesh = null;
+  let largestGeometry = 0;
+  drone.traverse(object => {
+    const vertexCount = object.geometry?.attributes.position?.count ?? 0;
+    if (object.isMesh && !object.isInstancedMesh && vertexCount > largestGeometry) {
+      mesh = object;
+      largestGeometry = vertexCount;
+    }
+  });
+  if (!mesh?.geometry.index) return false;
+
+  const geometry = mesh.geometry;
+  const position = geometry.attributes.position;
+  const indices = geometry.index.array;
+  const parent = new Int32Array(position.count);
+  const rank = new Uint8Array(position.count);
+  for (let i = 0; i < parent.length; i++) parent[i] = i;
+
+  const findRoot = vertex => {
+    let root = vertex;
+    while (parent[root] !== root) root = parent[root];
+    while (parent[vertex] !== vertex) {
+      const next = parent[vertex];
+      parent[vertex] = root;
+      vertex = next;
+    }
+    return root;
+  };
+  const join = (first, second) => {
+    let a = findRoot(first);
+    let b = findRoot(second);
+    if (a === b) return;
+    if (rank[a] < rank[b]) [a, b] = [b, a];
+    parent[b] = a;
+    if (rank[a] === rank[b]) rank[a]++;
+  };
+
+  for (let i = 0; i < indices.length; i += 3) {
+    join(indices[i], indices[i + 1]);
+    join(indices[i], indices[i + 2]);
+  }
+
+  const components = new Map();
+  for (let i = 0; i < position.count; i++) {
+    const root = findRoot(i);
+    let component = components.get(root);
+    if (!component) {
+      component = {
+        root,
+        count: 0,
+        min: [Infinity, Infinity, Infinity],
+        max: [-Infinity, -Infinity, -Infinity],
+      };
+      components.set(root, component);
+    }
+    component.count++;
+    const coordinates = [position.getX(i), position.getY(i), position.getZ(i)];
+    for (let axis = 0; axis < 3; axis++) {
+      component.min[axis] = Math.min(component.min[axis], coordinates[axis]);
+      component.max[axis] = Math.max(component.max[axis], coordinates[axis]);
+    }
+  }
+
+  geometry.computeBoundingBox();
+  const modelSize = geometry.boundingBox.getSize(new THREE.Vector3());
+  const scale = Math.max(modelSize.x, modelSize.y);
+  const candidates = Array.from(components.values(), component => {
+    const size = component.max.map((value, axis) => value - component.min[axis]);
+    const center = component.min.map((value, axis) => (value + component.max[axis]) / 2);
+    return { ...component, size, center };
+  }).filter(component =>
+    component.count > 50 &&
+    component.size[0] > scale * 0.15 &&
+    component.size[1] > scale * 0.15 &&
+    component.size[2] > scale * 0.01 &&
+    component.size[2] < scale * 0.04 &&
+    Math.abs(component.size[0] - component.size[1]) < scale * 0.05 &&
+    Math.abs(component.center[0]) > scale * 0.15 &&
+    Math.abs(component.center[1]) > scale * 0.15
+  );
+  if (candidates.length !== 8) return false;
+
+  const unpaired = new Set(candidates);
+  const rotors = [];
+  while (unpaired.size) {
+    const first = unpaired.values().next().value;
+    unpaired.delete(first);
+    let partner = null;
+    let nearestDistance = Infinity;
+    for (const candidate of unpaired) {
+      const distance = Math.hypot(
+        first.center[0] - candidate.center[0],
+        first.center[1] - candidate.center[1],
+      );
+      if (distance < nearestDistance &&
+          Math.abs(first.center[2] - candidate.center[2]) < scale * 0.02) {
+        partner = candidate;
+        nearestDistance = distance;
+      }
+    }
+    if (!partner || nearestDistance > scale * 0.4) return false;
+    unpaired.delete(partner);
+    rotors.push({
+      components: [first, partner],
+      center: first.center.map((value, axis) => (value + partner.center[axis]) / 2),
+    });
+  }
+  if (rotors.length !== 4) return false;
+
+  rotors.sort((a, b) => Math.atan2(a.center[1], a.center[0]) - Math.atan2(b.center[1], b.center[0]));
+  const rotorByRoot = new Map();
+  rotors.forEach((rotor, rotorIndex) => {
+    rotor.components.forEach(component => rotorByRoot.set(component.root, rotorIndex));
+    rotor.indexCount = 0;
+  });
+
+  let staticIndexCount = 0;
+  for (let i = 0; i < indices.length; i += 3) {
+    const rotorIndex = rotorByRoot.get(findRoot(indices[i]));
+    if (rotorIndex === undefined) staticIndexCount += 3;
+    else rotors[rotorIndex].indexCount += 3;
+  }
+
+  const staticIndices = new Uint32Array(staticIndexCount);
+  const rotorIndices = rotors.map(rotor => new Uint32Array(rotor.indexCount));
+  const rotorOffsets = new Uint32Array(rotors.length);
+  let staticOffset = 0;
+  for (let i = 0; i < indices.length; i += 3) {
+    const rotorIndex = rotorByRoot.get(findRoot(indices[i]));
+    const target = rotorIndex === undefined ? staticIndices : rotorIndices[rotorIndex];
+    const offset = rotorIndex === undefined ? staticOffset : rotorOffsets[rotorIndex];
+    target[offset] = indices[i];
+    target[offset + 1] = indices[i + 1];
+    target[offset + 2] = indices[i + 2];
+    if (rotorIndex === undefined) staticOffset += 3;
+    else rotorOffsets[rotorIndex] += 3;
+  }
+
+  geometry.setIndex(new THREE.BufferAttribute(staticIndices, 1));
+  rotors.forEach((rotor, rotorIndex) => {
+    const rotorGeometry = new THREE.BufferGeometry();
+    for (const [name, attribute] of Object.entries(geometry.attributes)) {
+      rotorGeometry.setAttribute(name, attribute);
+    }
+    rotorGeometry.setIndex(new THREE.BufferAttribute(rotorIndices[rotorIndex], 1));
+    rotorGeometry.computeBoundingBox();
+    rotorGeometry.computeBoundingSphere();
+
+    const center = new THREE.Vector3(...rotor.center);
+    const pivot = new THREE.Group();
+    pivot.name = `monitoring_propeller_${rotorIndex + 1}_rotation_pivot`;
+    pivot.position.copy(center);
+    mesh.add(pivot);
+
+    const rotorMesh = new THREE.Mesh(rotorGeometry, mesh.material);
+    rotorMesh.position.copy(center).negate();
+    rotorMesh.castShadow = mesh.castShadow;
+    rotorMesh.receiveShadow = mesh.receiveShadow;
+    pivot.add(rotorMesh);
+    props.push({
+      pivot,
+      axis: new THREE.Vector3(0, 0, 1),
+      direction: rotorIndex % 2 === 0 ? 1 : -1,
+    });
+  });
+  return true;
 }
 
 function createScan(state) {
@@ -485,6 +656,7 @@ function updateSpray(state, dt, ready) {
 }
 
 const loader = new GLTFLoader();
+loader.setMeshoptDecoder(MeshoptDecoder);
 
 async function loadDrone(config, index) {
   const gltf = await loader.loadAsync(config.file);
@@ -516,6 +688,10 @@ async function loadDrone(config, index) {
     return true;
   });
   topProps.sort((a, b) => a.number - b.number).forEach(c => setupPropeller(c.obj, c.number, state.props));
+  if (config.type === 'monitoring' && state.props.length === 0 &&
+      !setupMergedMonitoringPropellers(drone, state.props)) {
+    console.warn('Could not identify rotating propellers in the monitoring drone model.');
+  }
 
   if (config.type === 'monitoring' && lensCandidates.length) {
     const node = lensCandidates[0];
