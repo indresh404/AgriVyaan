@@ -27,6 +27,7 @@ dependencies:
   sms_autofill: ^2.3.0
   audioplayers: ^6.8.1
   record: ^6.0.0
+  webview_flutter: ^4.14.1
 
 dev_dependencies:
   flutter_test:
@@ -36,4 +37,10 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - .env
+    - assets/app_bg.png
+    - assets/f450_drone.glb
+    - assets/spraying_drone.glb
+    - assets/index.html
+    - assets/drone_viewer.html
+    - assets/hexcopter_icon.png
+    - assets/quadcopter_icon.png

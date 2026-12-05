@@ -1049,6 +1049,6 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
       areaUnit: 'acres',
       mainCrop: 'Cotton',
     );
-    appState.completeOnboarding(profile);
+    appState.loginDemo(profile);
   }
 }

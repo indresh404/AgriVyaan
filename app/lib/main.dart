@@ -16,6 +16,7 @@ import 'screens/operator_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/weather_screen.dart';
 import 'screens/dashboard_screen.dart';
+import 'screens/drone_dashboard_screen.dart';
 import 'utils/app_theme.dart';
 
 void main() async {
@@ -82,12 +83,7 @@ class _AppShellState extends State<AppShell> {
       // Farmer Mode
       switch (_currentTabIndex) {
         case 0:
-          activeContent = HomeScreen(
-            onTabSelected: (idx) {
-              setState(() {
-                _currentTabIndex = idx;
-              });
-            },
+          activeContent = DroneDashboardScreen(
             onPushScreen: (screen) {
               Navigator.push(
                 context,
@@ -100,12 +96,9 @@ class _AppShellState extends State<AppShell> {
           activeContent = const FieldsScreen();
           break;
         case 2:
-          activeContent = const SizedBox.shrink();
-          break;
-        case 3:
           activeContent = const ReportsScreen();
           break;
-        case 4:
+        case 3:
           activeContent = const ProfileScreen();
           break;
       }
@@ -113,7 +106,9 @@ class _AppShellState extends State<AppShell> {
 
     return Scaffold(
       appBar: null,
+      extendBody: true,
       body: SafeArea(
+        bottom: false,
         child: Row(
           children: [
             // Responsive Sidebar Navigation for Desktop
@@ -210,26 +205,13 @@ class _AppShellState extends State<AppShell> {
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [
                       _buildBottomNavItem(context, appState, 0,
-                          Icons.home_outlined, Icons.home, appState.translate('home')),
+                          Icons.home_outlined, Icons.home_rounded, 'Home'),
                       _buildBottomNavItem(context, appState, 1,
-                          Icons.landscape_outlined, Icons.landscape, appState.translate('fields')),
-                      _buildBottomNavItem(
-                          context,
-                          appState,
-                          2,
-                          Icons.add_circle_outline,
-                          Icons.add_circle,
-                          '+',
-                          color: AppTheme.primaryGreen),
-                      _buildBottomNavItem(
-                          context,
-                          appState,
-                          3,
-                          Icons.assessment_outlined,
-                          Icons.assessment,
-                          appState.translate('reports')),
-                      _buildBottomNavItem(context, appState, 4,
-                          Icons.person_outline, Icons.person, appState.translate('profile')),
+                          Icons.eco_outlined, Icons.eco_rounded, 'My Fields'),
+                      _buildBottomNavItem(context, appState, 2,
+                          Icons.history_outlined, Icons.history_rounded, 'History'),
+                      _buildBottomNavItem(context, appState, 3,
+                          Icons.person_outline, Icons.person_rounded, 'Profile'),
                     ],
                   ),
                 ),

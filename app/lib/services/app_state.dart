@@ -581,6 +581,13 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  void loginDemo(FarmerProfile profile) {
+    _currentProfile = profile;
+    _isLoggedIn = true;
+    _currentRole = 'FARMER';
+    notifyListeners();
+  }
+
   Future<void> logout() async {
     try {
       await _supabase.auth.signOut();
