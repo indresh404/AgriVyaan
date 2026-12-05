@@ -20,6 +20,13 @@ import 'screens/dashboard_screen.dart';
 import 'screens/drone_dashboard_screen.dart';
 import 'utils/app_theme.dart';
 
+class AppBlueColors {
+  static const Color primaryBlue = Color(0xFF0A66FF);
+  static const Color darkBlue = Color(0xFF0048C4);
+  static const Color softBlueSurface = Color(0xFFEAF2FF);
+  static const Color glowBlue = Color(0xFF3B82F6);
+}
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
@@ -40,12 +47,32 @@ class AgrivyaanApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final baseTheme = AppTheme.theme;
+
     return AppStateProvider(
       notifier: AppState(),
       child: MaterialApp(
         title: 'Agrivyaan',
         debugShowCheckedModeBanner: false,
-        theme: AppTheme.theme,
+        theme: baseTheme.copyWith(
+          primaryColor: AppBlueColors.primaryBlue,
+          colorScheme: baseTheme.colorScheme.copyWith(
+            primary: AppBlueColors.primaryBlue,
+            secondary: AppBlueColors.darkBlue,
+            surface: Colors.white,
+          ),
+          progressIndicatorTheme: const ProgressIndicatorThemeData(
+            color: AppBlueColors.primaryBlue,
+            linearTrackColor: AppBlueColors.softBlueSurface,
+            circularTrackColor: AppBlueColors.softBlueSurface,
+          ),
+          elevatedButtonTheme: ElevatedButtonThemeData(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppBlueColors.primaryBlue,
+              foregroundColor: Colors.white,
+            ),
+          ),
+        ),
         home: const _StartupGate(),
       ),
     );
@@ -108,13 +135,152 @@ class _SplashScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
+    return Scaffold(
       backgroundColor: Colors.white,
-      body: SizedBox.expand(
-        child: Image(
-          image: AssetImage('assets/splash_screen.gif'),
-          fit: BoxFit.cover,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          const Image(
+            image: AssetImage('assets/splash_screen.gif'),
+            fit: BoxFit.cover,
+          ),
+          // Smooth bottom blue loader indicator during splash / session initialization
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 54,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.9),
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppBlueColors.primaryBlue.withValues(alpha: 0.22),
+                        blurRadius: 16,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: const SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.8,
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        AppBlueColors.primaryBlue,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Reusable pull-to-refresh wrapper with a sticky top background and blue loader
+class StickyTopRefreshView extends StatelessWidget {
+  final Widget background;
+  final List<Widget> slivers;
+  final Future<void> Function() onRefresh;
+  final double edgeOffset;
+
+  const StickyTopRefreshView({
+    super.key,
+    required this.background,
+    required this.slivers,
+    required this.onRefresh,
+    this.edgeOffset = 0,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: background,
         ),
+        RefreshIndicator(
+          onRefresh: onRefresh,
+          edgeOffset: edgeOffset + MediaQuery.of(context).padding.top,
+          color: AppBlueColors.primaryBlue,
+          backgroundColor: Colors.white,
+          displacement: 36,
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: ClampingScrollPhysics(),
+            ),
+            slivers: slivers,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Reusable centered/overlay blue loader widget for screens & async actions
+class AppBlueLoader extends StatelessWidget {
+  final String? message;
+  final double size;
+
+  const AppBlueLoader({
+    super.key,
+    this.message,
+    this.size = 34,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: AppBlueColors.primaryBlue.withValues(alpha: 0.18),
+                  blurRadius: 18,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: SizedBox(
+              width: size,
+              height: size,
+              child: const CircularProgressIndicator(
+                strokeWidth: 3.2,
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  AppBlueColors.primaryBlue,
+                ),
+              ),
+            ),
+          ),
+          if (message != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              message!,
+              style: const TextStyle(
+                color: AppBlueColors.darkBlue,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -129,6 +295,22 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int _currentTabIndex = 0;
+  bool _isSwitchingTab = false;
+
+  void _onSelectTab(int index) {
+    if (_currentTabIndex == index) return;
+    setState(() {
+      _currentTabIndex = index;
+      _isSwitchingTab = true;
+    });
+    Future.delayed(const Duration(milliseconds: 220), () {
+      if (mounted) {
+        setState(() {
+          _isSwitchingTab = false;
+        });
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -179,17 +361,23 @@ class _AppShellState extends State<AppShell> {
         bottom: false,
         child: Row(
           children: [
-            // Responsive Sidebar Navigation for Desktop
+            // Responsive Sidebar Navigation for Desktop (Blue Theme)
             if (isDesktop && appState.currentRole == 'FARMER')
               NavigationRail(
                 selectedIndex: _currentTabIndex,
+                indicatorColor: AppBlueColors.softBlueSurface,
+                selectedIconTheme: const IconThemeData(
+                  color: AppBlueColors.primaryBlue,
+                ),
+                selectedLabelTextStyle: const TextStyle(
+                  color: AppBlueColors.primaryBlue,
+                  fontWeight: FontWeight.bold,
+                ),
                 onDestinationSelected: (idx) {
                   if (idx == 2) {
                     _showActionSelectionModal(context, appState);
                   } else {
-                    setState(() {
-                      _currentTabIndex = idx;
-                    });
+                    _onSelectTab(idx);
                   }
                 },
                 extended: width > 1000,
@@ -197,9 +385,9 @@ class _AppShellState extends State<AppShell> {
                   padding: const EdgeInsets.all(16.0),
                   child: Row(
                     children: [
-                      Icon(
+                      const Icon(
                         Icons.psychology_outlined,
-                        color: AppTheme.primaryGreen,
+                        color: AppBlueColors.primaryBlue,
                         size: 28,
                       ),
                       if (width > 1000) ...[
@@ -209,7 +397,7 @@ class _AppShellState extends State<AppShell> {
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 18,
-                            color: AppTheme.primaryGreen,
+                            color: AppBlueColors.primaryBlue,
                           ),
                         ),
                       ],
@@ -230,11 +418,11 @@ class _AppShellState extends State<AppShell> {
                   NavigationRailDestination(
                     icon: const Icon(
                       Icons.add_circle_outline,
-                      color: AppTheme.primaryGreen,
+                      color: AppBlueColors.primaryBlue,
                     ),
                     selectedIcon: const Icon(
                       Icons.add_circle,
-                      color: AppTheme.primaryGreen,
+                      color: AppBlueColors.primaryBlue,
                     ),
                     label: Text(appState.translate('add_field')),
                   ),
@@ -251,9 +439,26 @@ class _AppShellState extends State<AppShell> {
                 ],
               ),
 
-            // Primary content area
+            // Primary content area with top thin blue progress loader during transitions
             Expanded(
-              child: activeContent,
+              child: Stack(
+                children: [
+                  Positioned.fill(child: activeContent),
+                  if (_isSwitchingTab)
+                    const Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      child: LinearProgressIndicator(
+                        minHeight: 3,
+                        backgroundColor: AppBlueColors.softBlueSurface,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          AppBlueColors.primaryBlue,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ],
         ),
@@ -273,7 +478,7 @@ class _AppShellState extends State<AppShell> {
                         borderRadius: BorderRadius.circular(40),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.08),
+                            color: AppBlueColors.darkBlue.withValues(alpha: 0.10),
                             blurRadius: 20,
                             offset: const Offset(0, 8),
                           ),
@@ -286,10 +491,10 @@ class _AppShellState extends State<AppShell> {
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10),
                             decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.82),
+                              color: Colors.white.withValues(alpha: 0.85),
                               borderRadius: BorderRadius.circular(40),
                               border: Border.all(
-                                color: Colors.white.withOpacity(0.75),
+                                color: Colors.white.withValues(alpha: 0.85),
                                 width: 1.5,
                               ),
                             ),
@@ -336,31 +541,42 @@ class _AppShellState extends State<AppShell> {
                       ),
                     ),
 
-                    // Floating Green Mic Button
+                    // Floating Royal Blue Mic Button
                     Positioned(
-                      top: -8,
+                      top: -10,
                       child: Container(
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              AppBlueColors.primaryBlue,
+                              AppBlueColors.darkBlue,
+                            ],
+                          ),
+                          border: Border.all(color: Colors.white, width: 3),
                           boxShadow: [
                             BoxShadow(
-                              color: AppTheme.primaryGreen.withOpacity(0.35),
-                              blurRadius: 14,
+                              color: AppBlueColors.primaryBlue
+                                  .withValues(alpha: 0.40),
+                              blurRadius: 16,
                               offset: const Offset(0, 6),
                             ),
                           ],
                         ),
                         child: Material(
-                          color: AppTheme.primaryGreen,
-                          shape: const CircleBorder(
-                            side: BorderSide(color: Colors.white, width: 3),
-                          ),
+                          color: Colors.transparent,
+                          shape: const CircleBorder(),
                           child: InkWell(
                             customBorder: const CircleBorder(),
                             onTap: () => Navigator.push(
                               context,
-                              MaterialPageRoute(
-                                builder: (_) => const ChatScreen(),
+                              PageRouteBuilder(
+                                opaque: false,
+                                transitionDuration: Duration.zero,
+                                reverseTransitionDuration: Duration.zero,
+                                pageBuilder: (_, __, ___) => const ChatScreen(),
                               ),
                             ),
                             child: const Padding(
@@ -393,14 +609,12 @@ class _AppShellState extends State<AppShell> {
     Color? color,
   }) {
     final isSelected = _currentTabIndex == index;
+    final activeColor = color ?? AppBlueColors.primaryBlue;
+
     return Expanded(
       child: InkWell(
         borderRadius: BorderRadius.circular(30),
-        onTap: () {
-          setState(() {
-            _currentTabIndex = index;
-          });
-        },
+        onTap: () => _onSelectTab(index),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Column(
@@ -409,9 +623,7 @@ class _AppShellState extends State<AppShell> {
             children: [
               Icon(
                 isSelected ? activeIcon : icon,
-                color: isSelected
-                    ? (color ?? AppTheme.primaryGreen)
-                    : Colors.grey.shade600,
+                color: isSelected ? activeColor : Colors.grey.shade600,
                 size: 22,
               ),
               const SizedBox(height: 3),
@@ -422,9 +634,7 @@ class _AppShellState extends State<AppShell> {
                 style: TextStyle(
                   fontSize: 10.5,
                   fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  color: isSelected
-                      ? AppTheme.primaryGreen
-                      : Colors.grey.shade600,
+                  color: isSelected ? activeColor : Colors.grey.shade600,
                 ),
               ),
             ],
@@ -460,19 +670,20 @@ class _AppShellState extends State<AppShell> {
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 18,
+                  color: AppBlueColors.darkBlue,
                 ),
               ),
               const SizedBox(height: 20),
               ListTile(
                 leading: Container(
                   padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: AppTheme.primaryGreenSurface,
+                  decoration: const BoxDecoration(
+                    color: AppBlueColors.softBlueSurface,
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(
                     Icons.landscape,
-                    color: AppTheme.primaryGreen,
+                    color: AppBlueColors.primaryBlue,
                   ),
                 ),
                 title: const Text(
@@ -491,13 +702,13 @@ class _AppShellState extends State<AppShell> {
               ListTile(
                 leading: Container(
                   padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: Colors.purple.shade50,
+                  decoration: const BoxDecoration(
+                    color: AppBlueColors.softBlueSurface,
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(
+                  child: const Icon(
                     Icons.flight_takeoff,
-                    color: Colors.purple.shade700,
+                    color: AppBlueColors.darkBlue,
                   ),
                 ),
                 title: const Text(
