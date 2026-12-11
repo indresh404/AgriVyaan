@@ -9,6 +9,7 @@ import 'screens/home_screen.dart';
 import 'screens/fields_screen.dart';
 import 'screens/scans_screen.dart';
 import 'screens/reports_screen.dart';
+import 'screens/stores_screen.dart';
 import 'screens/tools_screen.dart';
 import 'screens/library_screen.dart';
 import 'screens/chat_screen.dart';
@@ -340,7 +341,7 @@ class _AppShellState extends State<AppShell> {
           activeContent = const FieldsScreen();
           break;
         case 2:
-          activeContent = const ReportsScreen();
+          activeContent = const StoresScreen();
           break;
         case 3:
           activeContent = const ProfileScreen();

@@ -24,27 +24,32 @@ class ProfileScreen extends StatelessWidget {
     final recentCard = recentCards.isEmpty ? null : recentCards.first;
 
     return Scaffold(
-      backgroundColor: Colors.grey.shade50,
+      backgroundColor: const Color(0xFFF5F8FC),
       appBar: AppBar(
         backgroundColor: Colors.white,
+        foregroundColor: const Color(0xFF12325B),
         elevation: 0,
         centerTitle: false,
         title: const Text(
           'Your Account',
           style: TextStyle(
-            fontWeight: FontWeight.bold,
+            fontWeight: FontWeight.w800,
             fontSize: 20,
-            color: Colors.black87,
+            color: Color(0xFF12325B),
           ),
         ),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Profile Card
             _buildProfileCard(profile),
+            const SizedBox(height: 14),
+
+            // Farm Summary Stats
+            _buildFarmStatsRow(appState, recentCards.length),
             const SizedBox(height: 16),
 
             _buildRecentSoilCard(context, appState, recentCard),
@@ -62,9 +67,9 @@ class ProfileScreen extends StatelessWidget {
             const Text(
               'Farmer Tools & Resources',
               style: TextStyle(
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w800,
                 fontSize: 16,
-                color: Colors.black87,
+                color: Color(0xFF12325B),
               ),
             ),
             const SizedBox(height: 10),
@@ -76,9 +81,9 @@ class ProfileScreen extends StatelessWidget {
             const Text(
               'My Settings',
               style: TextStyle(
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w800,
                 fontSize: 16,
-                color: Colors.black87,
+                color: Color(0xFF12325B),
               ),
             ),
             const SizedBox(height: 10),
@@ -89,20 +94,94 @@ class ProfileScreen extends StatelessWidget {
             const Text(
               'Support',
               style: TextStyle(
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w800,
                 fontSize: 16,
-                color: Colors.black87,
+                color: Color(0xFF12325B),
               ),
             ),
             const SizedBox(height: 10),
             _buildSupportCard(context),
 
-            const SizedBox(height: 24),
+            const SizedBox(height: 12),
 
             // Logout Button
             _buildLogoutButton(appState),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildFarmStatsRow(AppState appState, int reportCount) {
+    final totalAcres = appState.fields.fold<double>(
+      0,
+      (sum, field) => sum + field.area,
+    );
+    return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: Colors.blueGrey.shade100),
+      ),
+      color: Colors.white,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+        child: Row(
+          children: [
+            _buildStatItem(
+              Icons.landscape_rounded,
+              '${appState.fields.length}',
+              'Fields',
+            ),
+            _buildStatDivider(),
+            _buildStatItem(
+              Icons.description_outlined,
+              '$reportCount',
+              'Soil Reports',
+            ),
+            _buildStatDivider(),
+            _buildStatItem(
+              Icons.straighten_rounded,
+              totalAcres.toStringAsFixed(1),
+              'Total Acres',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStatDivider() {
+    return Container(
+      width: 1,
+      height: 32,
+      color: Colors.blueGrey.shade100,
+    );
+  }
+
+  Widget _buildStatItem(IconData icon, String value, String label) {
+    return Expanded(
+      child: Column(
+        children: [
+          Icon(icon, size: 20, color: const Color(0xFF0A66FF)),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF12325B),
+            ),
+          ),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.5,
+              color: Colors.blueGrey.shade600,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
       ),
     );
   }

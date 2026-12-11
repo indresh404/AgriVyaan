@@ -16,7 +16,9 @@ import '../services/field_storage_service.dart';
 import '../models/farm_field.dart';
 
 class ReportsScreen extends StatefulWidget {
-  const ReportsScreen({super.key});
+  final String? initialFieldId;
+
+  const ReportsScreen({super.key, this.initialFieldId});
 
   @override
   State<ReportsScreen> createState() => _ReportsScreenState();
@@ -43,12 +45,25 @@ class _ReportsScreenState extends State<ReportsScreen> {
       final loaded = await _storageService.loadFields();
       setState(() {
         _localFields = loaded;
+        _selectInitialField();
         _isLoading = false;
       });
     } catch (_) {
       setState(() {
         _isLoading = false;
       });
+    }
+  }
+
+  void _selectInitialField() {
+    final requestedId = widget.initialFieldId;
+    if (requestedId == null) return;
+    final appState = AppStateProvider.of(context);
+    for (final field in _getCombinedFields(appState)) {
+      if (field.id == requestedId) {
+        _selectedField = field;
+        break;
+      }
     }
   }
 
@@ -284,19 +299,21 @@ class _ReportsScreenState extends State<ReportsScreen> {
           ),
 
           // Bottom CTA Buttons
-          Container(
-            padding: const EdgeInsets.all(16.0),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.05),
-                  offset: const Offset(0, -2),
-                  blurRadius: 10,
-                ),
-              ],
-            ),
-            child: Row(
+          SafeArea(
+            top: false,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.05),
+                    offset: const Offset(0, -2),
+                    blurRadius: 10,
+                  ),
+                ],
+              ),
+              child: Row(
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
@@ -338,6 +355,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   ),
                 ),
               ],
+            ),
             ),
           ),
         ],
@@ -696,12 +714,16 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       ),
                     ),
                     const SizedBox(width: 4),
-                    Text(
-                      status,
-                      style: TextStyle(
-                        color: statusColor,
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
+                    Expanded(
+                      child: Text(
+                        status,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: statusColor,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                   ],

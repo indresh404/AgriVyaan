@@ -3,6 +3,8 @@ import 'dart:ui';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:speech_to_text/speech_to_text.dart' as stt;
+import '../models/models.dart';
 import '../services/app_state.dart';
 import '../services/sarvam_service.dart';
 
@@ -37,6 +39,21 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
   late final Animation<double> _revealAnimation;
   late final AnimationController _glowController;
   late final AnimationController _voiceWaveController;
+  final stt.SpeechToText _speech = stt.SpeechToText();
+  bool _isListening = false;
+  bool _speechInitialized = false;
+  String _lastRecognizedWords = '';
+  String _bookingStep = 'idle';
+  String _bookingFieldId = '';
+  String _bookingFieldName = '';
+  String _bookingDate = '';
+  String _bookingTime = '';
+
+  String _addFieldStep = 'idle';
+  String _newFieldName = '';
+  String _newFieldCrop = '';
+  double _newFieldArea = 2.0;
+  String _newFieldLocation = '';
 
   late final FixedExtentScrollController _wheelController;
   final AudioPlayer _audioPlayer = AudioPlayer();
@@ -166,10 +183,12 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
 
     try {
       await _audioPlayer.stop();
-      final audio = await _sarvamService.textToSpeech(
-        text: trimmedText,
-        languageCode: languageCode,
-      );
+      final audio = await _sarvamService
+          .textToSpeech(
+            text: trimmedText,
+            languageCode: languageCode,
+          )
+          .timeout(const Duration(seconds: 12));
       if (!mounted || requestId != _speechRequestId) return;
       if (audio == null || audio.isEmpty) {
         throw const SarvamApiException('Sarvam returned no speech audio.');
@@ -261,6 +280,11 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       return;
     }
 
+    if (_isListening) {
+      await _stopListeningAndProcess();
+      return;
+    }
+
     if (_isAiSpeaking || _isLoadingSpeech) {
       _speechRequestId++;
       await _audioPlayer.stop();
@@ -271,11 +295,357 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       return;
     }
 
+    await _startListening();
+  }
+
+  Future<void> _startListening() async {
     final language = _languages.firstWhere(
       (option) => option.name == _selectedLanguage,
       orElse: () => _languages.first,
     );
-    await _playSpeech(_currentSpeechText, language.code);
+
+    if (!_speechInitialized) {
+      _speechInitialized = await _speech.initialize(
+        onStatus: (status) {
+          if (status == 'done' &&
+              _isListening &&
+              _lastRecognizedWords.trim().isNotEmpty &&
+              mounted) {
+            _stopListeningAndProcess();
+          }
+        },
+        onError: (error) {
+          if (mounted) {
+            setState(() {
+              _isListening = false;
+              _currentSpeechText =
+                  'Voice input error (${error.errorMsg}). Tap Start Speaking to retry.';
+            });
+          }
+        },
+      );
+    }
+
+    if (!_speechInitialized) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Microphone permission is required for voice input.'),
+          ),
+        );
+      }
+      return;
+    }
+
+    String? matchedLocale;
+    try {
+      final locales = await _speech.locales();
+      final wanted = language.code.replaceAll('-', '_').toLowerCase();
+      for (final loc in locales) {
+        if (loc.localeId.toLowerCase() == wanted ||
+            loc.localeId.toLowerCase().startsWith(wanted.split('_').first)) {
+          matchedLocale = loc.localeId;
+          break;
+        }
+      }
+    } catch (_) {}
+
+    _lastRecognizedWords = '';
+    setState(() {
+      _isListening = true;
+      _currentSpeechText = 'Listening...';
+    });
+
+    await _speech.listen(
+      localeId: matchedLocale,
+      listenFor: const Duration(seconds: 25),
+      pauseFor: const Duration(seconds: 4),
+      onResult: (result) {
+        if (!mounted) return;
+        setState(() {
+          _lastRecognizedWords = result.recognizedWords;
+          if (_lastRecognizedWords.isNotEmpty) {
+            _currentSpeechText = _lastRecognizedWords;
+          }
+        });
+        if (result.finalResult && _isListening) {
+          _stopListeningAndProcess();
+        }
+      },
+    );
+  }
+
+  Future<void> _stopListeningAndProcess() async {
+    if (!_isListening) return;
+    await _speech.stop();
+    if (!mounted) return;
+    setState(() => _isListening = false);
+
+    final spoken = _lastRecognizedWords.trim();
+    if (spoken.isEmpty) {
+      setState(() {
+        _currentSpeechText =
+            "I didn't catch that. Tap Start Speaking and try again.";
+      });
+      return;
+    }
+
+    await _handleUserVoiceInput(spoken);
+  }
+
+  Future<void> _handleUserVoiceInput(String spokenText) async {
+    final appState = AppStateProvider.of(context);
+    final language = _languages.firstWhere(
+      (option) => option.name == _selectedLanguage,
+      orElse: () => _languages.first,
+    );
+    final lower = spokenText.toLowerCase();
+    String replyEnglish = '';
+
+    if (_addFieldStep == 'idle' &&
+        _bookingStep == 'idle' &&
+        (lower.contains('add field') ||
+            lower.contains('add a field') ||
+            lower.contains('new field') ||
+            lower.contains('field add') ||
+            lower.contains('create field') ||
+            lower.contains('register field') ||
+            lower.contains('खेत जोड़') ||
+            lower.contains('नया खेत') ||
+            lower.contains('खेत बना'))) {
+      _addFieldStep = 'ask_name';
+      replyEnglish = 'Sure! What name would you like to give your new field?';
+    } else if (_addFieldStep == 'ask_name') {
+      _newFieldName = spokenText;
+      _addFieldStep = 'ask_crop';
+      replyEnglish = 'Which crop is planted in $_newFieldName?';
+    } else if (_addFieldStep == 'ask_crop') {
+      _newFieldCrop = spokenText;
+      _addFieldStep = 'ask_area';
+      replyEnglish = 'What is the area of $_newFieldName in acres?';
+    } else if (_addFieldStep == 'ask_area') {
+      final numMatch = RegExp(r'(\d+(?:\.\d+)?)').firstMatch(spokenText);
+      _newFieldArea =
+          numMatch != null ? (double.tryParse(numMatch.group(1)!) ?? 2.0) : 2.0;
+      _addFieldStep = 'ask_location';
+      replyEnglish = 'What is the location or village name for $_newFieldName?';
+    } else if (_addFieldStep == 'ask_location') {
+      _newFieldLocation = spokenText;
+      _addFieldStep = 'confirm';
+      replyEnglish =
+          'Please confirm adding this field: Name $_newFieldName, Crop $_newFieldCrop, Area $_newFieldArea acres, Location $_newFieldLocation. Say yes or confirm to save.';
+    } else if (_addFieldStep == 'confirm') {
+      if (lower.contains('yes') ||
+          lower.contains('confirm') ||
+          lower.contains('ok') ||
+          lower.contains('haan') ||
+          lower.contains('हां') ||
+          lower.contains('होय') ||
+          lower.contains('ठीक')) {
+        final newField = CropField(
+          id: 'field_${DateTime.now().millisecondsSinceEpoch}',
+          name: _newFieldName,
+          fieldNumber: appState.fields.length + 1,
+          userName: appState.currentProfile?.name,
+          crop: _newFieldCrop,
+          area: _newFieldArea,
+          areaUnit: 'acres',
+          sowingDate: DateTime.now().toIso8601String().split('T').first,
+          cropStage: 'Vegetative',
+          healthScore: 85,
+          prevHealthScore: 82,
+          lastScanDate: DateTime.now().toIso8601String().split('T').first,
+          moistureStatus: 'Optimal',
+          zones: const [],
+          sensors: const [],
+          activeAlerts: const [],
+          location: _newFieldLocation,
+        );
+        await appState.addField(newField);
+        replyEnglish =
+            'Field $_newFieldName has been added to My Fields successfully!';
+      } else {
+        replyEnglish = 'Adding field cancelled.';
+      }
+      _addFieldStep = 'idle';
+    } else if (_bookingStep == 'idle' &&
+        (lower.contains('drone') ||
+            lower.contains('ड्रोन') ||
+            lower.contains('book') ||
+            lower.contains('बुक'))) {
+      _bookingStep = 'ask_field';
+      final fieldNames = appState.fields.map((f) => f.name).join(', ');
+      replyEnglish = fieldNames.isNotEmpty
+          ? 'Which field would you like to book the drone for? Your fields are: $fieldNames.'
+          : 'Which field would you like to book the drone for?';
+    } else if (_bookingStep == 'ask_field') {
+      final matchedField = _matchField(spokenText, appState.fields);
+      if (matchedField != null) {
+        _bookingFieldId = matchedField.id;
+        _bookingFieldName = matchedField.name;
+        _bookingStep = 'ask_date';
+        replyEnglish =
+            'Got it, $_bookingFieldName. What date would you like to schedule the drone for?';
+      } else if (appState.fields.isEmpty) {
+        _bookingFieldId = 'voice_field';
+        _bookingFieldName = spokenText;
+        _bookingStep = 'ask_date';
+        replyEnglish =
+            'Got it, $_bookingFieldName. What date would you like to schedule the drone for?';
+      } else {
+        final fieldNames = appState.fields.map((f) => f.name).join(', ');
+        replyEnglish =
+            'I could not match that field. Please say the exact field name from: $fieldNames.';
+      }
+    } else if (_bookingStep == 'ask_date') {
+      _bookingDate = spokenText;
+      _bookingStep = 'ask_time';
+      replyEnglish =
+          'What time would you like for $_bookingDate? For example, morning or afternoon.';
+    } else if (_bookingStep == 'ask_time') {
+      _bookingTime = spokenText;
+      _bookingStep = 'confirm';
+      replyEnglish =
+          'Please confirm your drone booking: Field ${_bookingFieldName.isNotEmpty ? _bookingFieldName : 'selected field'}, Date $_bookingDate, Time $_bookingTime. Say yes or confirm to complete.';
+    } else if (_bookingStep == 'confirm') {
+      if (lower.contains('yes') ||
+          lower.contains('confirm') ||
+          lower.contains('ok') ||
+          lower.contains('haan') ||
+          lower.contains('हां') ||
+          lower.contains('होय') ||
+          lower.contains('ठीक')) {
+        final fieldName =
+            _bookingFieldName.isNotEmpty ? _bookingFieldName : 'your field';
+        final now = DateTime.now();
+        final bookingDt = lower.contains('tomorrow') ||
+                _bookingDate.toLowerCase().contains('tomorrow') ||
+                _bookingDate.contains('कल')
+            ? now.add(const Duration(days: 1))
+            : now;
+        await appState.requestDroneScan(
+          fieldId: _bookingFieldId.isNotEmpty
+              ? _bookingFieldId
+              : (appState.fields.isNotEmpty ? appState.fields.first.id : '1'),
+          scanType: 'Multispectral Crop Health',
+          date: _bookingDate,
+          time: _bookingTime,
+          bookingDatetime: bookingDt,
+        );
+        replyEnglish =
+            'Your drone booking is confirmed for $fieldName on $_bookingDate at $_bookingTime and added to your Booking History.';
+      } else {
+        replyEnglish =
+            'Drone booking cancelled. Let me know if you want to book again.';
+      }
+      _bookingStep = 'idle';
+    } else if (lower.contains('soil health') ||
+        lower.contains('soil card') ||
+        lower.contains('soil report') ||
+        lower.contains('मिट्टी') ||
+        lower.contains('मृदा')) {
+      final targetField = _matchField(spokenText, appState.fields) ??
+          (appState.fields.isNotEmpty ? appState.fields.first : null);
+      final cards = targetField != null
+          ? appState.getCardsForField(targetField.id)
+          : appState.soilHealthCards.values.expand((c) => c).toList();
+      if (cards.isEmpty) {
+        replyEnglish =
+            'No Soil Health Card is uploaded yet${targetField != null ? ' for ${targetField.name}' : ''}. Open Soil Health Card in the app to scan or upload one.';
+      } else {
+        final c = cards.first;
+        final nutrientSummary = c.nutrients
+            .take(4)
+            .map((n) => '${n.name}: ${n.value} ${n.unit}')
+            .join(', ');
+        final rec = c.fertilizerRecommendations.isNotEmpty
+            ? 'Recommendation: ${c.fertilizerRecommendations.first}'
+            : '';
+        replyEnglish =
+            'Latest Soil Health Card for ${targetField?.name ?? 'your field'}: ${nutrientSummary.isNotEmpty ? nutrientSummary : 'Soil type ${c.soilType ?? 'recorded'}'}. $rec';
+      }
+    } else if (lower.contains('store') ||
+        lower.contains('shop') ||
+        lower.contains('fertilizer') ||
+        lower.contains('seed') ||
+        lower.contains('दुकान') ||
+        lower.contains('स्टोर') ||
+        lower.contains('खाद') ||
+        lower.contains('बीज')) {
+      replyEnglish =
+          'Nearby agricultural stores on the Stores map: 1. Agri Input Store for Seeds and Fertilizer. 2. Farm Supply Center for Tools and Irrigation. 3. Village Krushi Seva Kendra for Crop protection and Seeds.';
+    } else if (lower.contains('report') ||
+        lower.contains('wrong') ||
+        lower.contains('problem') ||
+        lower.contains('issue') ||
+        lower.contains('suggestion') ||
+        lower.contains('advice') ||
+        lower.contains('समस्या') ||
+        lower.contains('रिपोर्ट') ||
+        lower.contains('सुझाव')) {
+      final targetField = _matchField(spokenText, appState.fields) ??
+          (appState.fields.isNotEmpty ? appState.fields.first : null);
+      if (targetField == null) {
+        replyEnglish =
+            'You do not have any fields added yet. Say "add field" to register your first field.';
+      } else {
+        final problemZones = targetField.zones
+            .where((z) => z.risk.toLowerCase() != 'none')
+            .map((z) => '${z.name}: ${z.status}')
+            .join('; ');
+        final alerts = targetField.activeAlerts.join(', ');
+        replyEnglish =
+            'Report for ${targetField.name} (${targetField.crop}): Health score is ${targetField.healthScore.toStringAsFixed(0)} percent, moisture is ${targetField.moistureStatus}. ${problemZones.isNotEmpty ? 'Issues found in $problemZones. ' : 'No major zone issues detected. '}${alerts.isNotEmpty ? 'Alerts: $alerts. ' : ''}Suggestion: Monitor irrigation and book a multispectral drone scan if stress increases.';
+      }
+    } else {
+      final response = await _sarvamService.generateFarmerResponse(
+        query: spokenText,
+        languageCode: language.code,
+        profile: appState.currentProfile,
+        fields: appState.fields,
+      );
+      await _playSpeech(response, language.code);
+      return;
+    }
+
+    final translatedReply = language.code == 'en-IN'
+        ? replyEnglish
+        : await _sarvamService.translateText(
+            text: replyEnglish,
+            sourceLang: 'en-IN',
+            targetLang: language.code,
+          );
+    await _playSpeech(translatedReply, language.code);
+  }
+
+  CropField? _matchField(String spokenText, List<CropField> fields) {
+    if (fields.isEmpty) return null;
+    final lower = spokenText.toLowerCase().trim();
+
+    // 1. Exact full field-name match (longest name first)
+    final sorted = [...fields]
+      ..sort((a, b) => b.name.length.compareTo(a.name.length));
+    for (final f in sorted) {
+      if (lower.contains(f.name.toLowerCase())) {
+        return f;
+      }
+    }
+
+    // 2. Word-boundary match for field suffix/identifier (e.g. "a", "b", "1", "2")
+    for (final f in sorted) {
+      final tokens = f.name
+          .toLowerCase()
+          .split(RegExp(r'\s+'))
+          .where((t) => t.isNotEmpty && t != 'field' && t != 'feild')
+          .toList();
+      for (final token in tokens) {
+        final pattern = RegExp(r'(?:^|\s)' + RegExp.escape(token) + r'(?:$|\s)');
+        if (pattern.hasMatch(lower)) {
+          return f;
+        }
+      }
+    }
+    return null;
   }
 
   @override
@@ -822,9 +1192,12 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
 
         return GestureDetector(
           onTap: _onCenterVoiceAction,
-          child: Stack(
-            alignment: Alignment.center,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
+              Stack(
+                alignment: Alignment.center,
+                children: [
               Transform.scale(
                 scale: ringScale,
                 child: Container(
@@ -910,7 +1283,34 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
               ),
             ],
           ),
-        );
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.28),
+              ),
+            ),
+            child: Text(
+              _isListening
+                  ? 'Stop Listening'
+                  : _isLoadingSpeech
+                      ? 'Loading...'
+                      : _isAiSpeaking
+                          ? 'Stop Speaking'
+                          : 'Start Speaking',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
       },
     );
   }

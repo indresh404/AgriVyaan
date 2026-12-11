@@ -61,7 +61,7 @@ class ScansScreen extends StatefulWidget {
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 18,
-                      color: Colors.purple,
+                      color: Colors.blue,
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -205,7 +205,7 @@ class ScansScreen extends StatefulWidget {
                                   }
                                 },
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.purple,
+                            backgroundColor: Colors.blue,
                           ),
                           child: isSaving
                               ? const SizedBox(
@@ -325,10 +325,10 @@ class _AnimatedDroneTimelineDialogState
               : 'Pilot dispatch pending Admin approval.');
     final step3Color = step3Completed
         ? Colors.blue.shade600
-        : (step3InProgress ? Colors.purple.shade700 : Colors.grey.shade400);
+        : (step3InProgress ? Colors.blue.shade700 : Colors.grey.shade400);
     final step3Bg = step3Completed
         ? Colors.blue.shade50
-        : (step3InProgress ? Colors.purple.shade50 : Colors.grey.shade100);
+        : (step3InProgress ? Colors.blue.shade50 : Colors.grey.shade100);
     final step3Icon = step3Completed
         ? Icons.check_circle_rounded
         : Icons.flight_rounded;
@@ -347,10 +347,10 @@ class _AnimatedDroneTimelineDialogState
               : 'Awaiting pilot arrival at farm.');
     final step4Color = step4Completed
         ? Colors.blue.shade600
-        : (step4InProgress ? Colors.purple.shade700 : Colors.grey.shade400);
+        : (step4InProgress ? Colors.blue.shade700 : Colors.grey.shade400);
     final step4Bg = step4Completed
         ? Colors.blue.shade50
-        : (step4InProgress ? Colors.purple.shade50 : Colors.grey.shade100);
+        : (step4InProgress ? Colors.blue.shade50 : Colors.grey.shade100);
     final step4Icon = step4Completed
         ? Icons.check_circle_rounded
         : Icons.location_on_outlined;
@@ -375,10 +375,10 @@ class _AnimatedDroneTimelineDialogState
                     : 'Autonomous multi-spectral crop scan flight.'));
     final step5Color = step5Completed
         ? Colors.blue.shade600
-        : (step5InProgress ? Colors.purple.shade700 : Colors.grey.shade400);
+        : (step5InProgress ? Colors.blue.shade700 : Colors.grey.shade400);
     final step5Bg = step5Completed
         ? Colors.blue.shade50
-        : (step5InProgress ? Colors.purple.shade50 : Colors.grey.shade100);
+        : (step5InProgress ? Colors.blue.shade50 : Colors.grey.shade100);
     final step5Icon = step5Completed
         ? Icons.verified_rounded
         : Icons.radar_outlined;
@@ -398,7 +398,7 @@ class _AnimatedDroneTimelineDialogState
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [Colors.purple.shade900, Colors.purple.shade700],
+                  colors: [Colors.blue.shade900, Colors.blue.shade700],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
@@ -504,7 +504,7 @@ class _AnimatedDroneTimelineDialogState
                     'Booking for "${scan.scanType}" confirmed. Track real-time fulfillment progress below:',
                     style: TextStyle(
                       fontSize: 12.5,
-                      color: Colors.purple.shade50,
+                      color: Colors.blue.shade50,
                       height: 1.3,
                     ),
                   ),
@@ -587,7 +587,7 @@ class _AnimatedDroneTimelineDialogState
                 width: double.infinity,
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.purple.shade700,
+                    backgroundColor: Colors.blue.shade700,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(
@@ -810,7 +810,7 @@ class _ScansScreenState extends State<ScansScreen> {
         elevation: 0,
         actions: [
           IconButton(
-            icon: const Icon(Icons.add_chart_outlined, color: Colors.purple),
+            icon: const Icon(Icons.add_chart_outlined, color: Colors.blue),
             onPressed: () => _showRequestScanModal(context, appState),
           ),
         ],
@@ -820,13 +820,13 @@ class _ScansScreenState extends State<ScansScreen> {
           // Info header banner
           Container(
             width: double.infinity,
-            color: Colors.purple.shade50,
+            color: Colors.blue.shade50,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Row(
               children: [
                 Icon(
                   Icons.flight_takeoff,
-                  color: Colors.purple.shade800,
+                  color: Colors.blue.shade800,
                   size: 22,
                 ),
                 const SizedBox(width: 12),
@@ -838,14 +838,14 @@ class _ScansScreenState extends State<ScansScreen> {
                         'Drone-as-a-Service (DaaS) Platform',
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
-                          color: Colors.purple.shade800,
+                          color: Colors.blue.shade800,
                           fontSize: 13,
                         ),
                       ),
                       Text(
                         'Request localized sensor and imaging scans without owning a drone.',
                         style: TextStyle(
-                          color: Colors.purple.shade900,
+                          color: Colors.blue.shade900,
                           fontSize: 11,
                         ),
                       ),
@@ -857,7 +857,7 @@ class _ScansScreenState extends State<ScansScreen> {
                   child: Text(
                     'BOOK',
                     style: TextStyle(
-                      color: Colors.purple.shade800,
+                      color: Colors.blue.shade800,
                       fontWeight: FontWeight.bold,
                       fontSize: 12,
                     ),
@@ -1012,9 +1012,9 @@ class _ScansScreenState extends State<ScansScreen> {
                                     ),
                                   ),
                                   style: OutlinedButton.styleFrom(
-                                    foregroundColor: Colors.purple.shade800,
+                                    foregroundColor: Colors.blue.shade800,
                                     side: BorderSide(
-                                      color: Colors.purple.shade300,
+                                      color: Colors.blue.shade300,
                                     ),
                                     padding: const EdgeInsets.symmetric(
                                       vertical: 10,
@@ -1139,8 +1139,8 @@ class _ScansScreenState extends State<ScansScreen> {
         fg = Colors.orange.shade800;
         break;
       case DroneScanStatus.droneAssigned:
-        bg = Colors.purple.shade50;
-        fg = Colors.purple.shade800;
+        bg = Colors.blue.shade50;
+        fg = Colors.blue.shade800;
         break;
       case DroneScanStatus.inProgress:
         bg = Colors.teal.shade50;
@@ -1197,7 +1197,7 @@ class _ScansScreenState extends State<ScansScreen> {
             width: 14,
             height: 14,
             decoration: BoxDecoration(
-              color: isCompleted ? Colors.purple : Colors.grey.shade300,
+              color: isCompleted ? Colors.blue : Colors.grey.shade300,
               shape: BoxShape.circle,
             ),
           );
@@ -1207,7 +1207,7 @@ class _ScansScreenState extends State<ScansScreen> {
           return Expanded(
             child: Container(
               height: 2,
-              color: isCompleted ? Colors.purple : Colors.grey.shade300,
+              color: isCompleted ? Colors.blue : Colors.grey.shade300,
             ),
           );
         }

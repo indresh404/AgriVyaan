@@ -9,6 +9,8 @@ import '../widgets/custom_widgets.dart';
 import '../widgets/field_card.dart';
 import 'add_field_screen.dart';
 import 'field_overview_screen.dart';
+import 'reports_screen.dart';
+import 'scans_screen.dart';
 
 /// Displays all farm fields with search, add, navigation, and integration with AppState.
 class FieldsScreen extends StatefulWidget {
@@ -299,6 +301,29 @@ class _FieldsScreenState extends State<FieldsScreen> {
         title: const Text('My Fields'),
         actions: [
           Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: OutlinedButton.icon(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const ScansScreen(),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.flight_takeoff_rounded, size: 18),
+              label: const Text('Book Drone'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppTheme.primaryBlue,
+                side: const BorderSide(color: AppTheme.primaryBlue),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+              ),
+            ),
+          ),
+          Padding(
             padding: const EdgeInsets.only(right: 8),
             child: ElevatedButton.icon(
               onPressed: () => _addField(appState),
@@ -306,7 +331,7 @@ class _FieldsScreenState extends State<FieldsScreen> {
               label: const Text('Add Field'),
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
+                  horizontal: 14,
                   vertical: 10,
                 ),
               ),
@@ -354,21 +379,109 @@ class _FieldsScreenState extends State<FieldsScreen> {
                       : RefreshIndicator(
                       color: AppTheme.primaryBlue,
                           onRefresh: _loadFields,
-                          child: ListView.builder(
+                          child: ListView(
                             padding: const EdgeInsets.only(top: 4, bottom: 24),
-                            itemCount: filtered.length,
-                            itemBuilder: (context, index) {
-                              final field = filtered[index];
-                              return FieldCard(
-                                field: field,
-                                onTap: () => _openField(field),
-                              );
-                            },
+                            children: [
+                              ...filtered.map(
+                                (field) => FieldCard(
+                                  field: field,
+                                  onTap: () => _openField(field),
+                                ),
+                              ),
+                              _buildFieldReportsSection(filtered, appState),
+                            ],
                           ),
                         ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildFieldReportsSection(List<FarmField> fields, AppState? appState) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Field Reports',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF12325B),
+                  ),
+                ),
+              ),
+              Text(
+                '${fields.length} ${fields.length == 1 ? 'field' : 'fields'}',
+                style: const TextStyle(
+                  color: AppTheme.textLight,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Tap a field to view its saved analysis and soil reports.',
+            style: TextStyle(color: AppTheme.textLight, fontSize: 13),
+          ),
+          const SizedBox(height: 12),
+          ...fields.map((field) {
+            final cards = appState?.getCardsForField(field.id) ?? const [];
+            final reportSubtitle = cards.isEmpty
+                ? '${field.crop} · ${field.area.toStringAsFixed(1)} acres'
+                : '${cards.length} soil ${cards.length == 1 ? 'report' : 'reports'} · ${field.crop}';
+            return Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: ListTile(
+                leading: Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: AppTheme.primaryBlue.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.assessment_outlined,
+                    color: AppTheme.primaryBlue,
+                  ),
+                ),
+                title: Text(
+                  '${field.name} report',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF12325B),
+                  ),
+                ),
+                subtitle: Text(
+                  reportSubtitle,
+                  style: const TextStyle(color: AppTheme.textLight),
+                ),
+                trailing: const Icon(
+                  Icons.chevron_right_rounded,
+                  color: AppTheme.textLight,
+                ),
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => ReportsScreen(initialFieldId: field.id),
+                    ),
+                  );
+                },
+              ),
+            );
+          }),
+        ],
       ),
     );
   }

@@ -40,6 +40,7 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
   String _selectedUnit = 'acres';
 
   bool _isGettingLocation = false;
+  bool _isVerifyingOtp = false;
   double? _detectedLat;
   double? _detectedLng;
 
@@ -158,12 +159,8 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
   void codeUpdated() {
     if (code != null && code!.isNotEmpty) {
       _pinController.text = code!;
-      // Auto-submit after OTP is filled
-      Future.delayed(const Duration(milliseconds: 500), () {
-        if (mounted && _currentStep == 2) {
-          _handleVerifyOtp();
-        }
-      });
+      // Keep verification on the explicit button path. Autofill and TextField
+      // callbacks can otherwise race and submit the same one-time token twice.
     }
   }
 
@@ -596,6 +593,7 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
 
     var sent = false;
     try {
+      _pinController.clear();
       await SmsAutoFill().listenForCode();
       await appState.sendOtpToPhone(rawPhone);
       sent = true;
@@ -668,8 +666,8 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
                       setState(() {});
                       if (val.length == 6) {
                         Future.delayed(const Duration(milliseconds: 200), () {
-                          if (mounted && _currentStep == 2 && !_isLoading) {
-                            _handleVerifyOtp();
+                          if (mounted && _currentStep == 2) {
+                            _pinFocusNode.unfocus();
                           }
                         });
                       }
@@ -787,16 +785,19 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
   }
 
   Future<void> _handleVerifyOtp() async {
+    if (_isLoading || _isVerifyingOtp) return;
+
     final appState = AppStateProvider.of(context);
     final otp = _pinController.text.trim();
     final rawPhone = _phoneController.text.trim();
 
-    if (otp.length < 6) {
+    if (otp.length != 6) {
       return;
     }
 
     setState(() {
       _isLoading = true;
+      _isVerifyingOtp = true;
     });
 
     try {
@@ -807,11 +808,14 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
     } catch (e) {
       debugPrint('Verify OTP error: $e');
       _showAuthError(
-        'The verification code was not accepted. Check it and try again.',
+        e.toString().contains('otp_expired')
+            ? 'This code has expired or is no longer valid. Tap Resend OTP to get a new code.'
+            : 'The verification code was not accepted. Check it and try again.',
       );
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
+        _isVerifyingOtp = false;
       }
     }
   }
@@ -820,6 +824,7 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
     final appState = AppStateProvider.of(context);
     final rawPhone = _phoneController.text.trim();
     setState(() => _isLoading = true);
+    _pinController.clear();
     try {
       await SmsAutoFill().listenForCode();
       await appState.sendOtpToPhone(rawPhone);

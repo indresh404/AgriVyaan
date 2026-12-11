@@ -48,9 +48,17 @@ class SarvamService {
     );
   }
 
+  String? get _apiKey {
+    if (!dotenv.isInitialized) return null;
+    final key = dotenv.env['SARVAM_API_KEY']?.trim();
+    return (key != null && key.isNotEmpty) ? key : null;
+  }
+
   // Sarvam Language Code Mapping
   String getSarvamLangCode(String appLangCode) {
-    switch (appLangCode.toLowerCase()) {
+    final trimmed = appLangCode.trim();
+    if (trimmed.contains('-')) return trimmed;
+    switch (trimmed.toLowerCase()) {
       case 'hi':
         return 'hi-IN';
       case 'mr':
@@ -65,13 +73,17 @@ class SarvamService {
         return 'kn-IN';
       case 'te':
         return 'te-IN';
+      case 'ml':
+        return 'ml-IN';
+      case 'bn':
+        return 'bn-IN';
       case 'en':
       default:
         return 'en-IN';
     }
   }
 
-  /// Text-to-Speech (TTS) through the configured backend.
+  /// Text-to-Speech (TTS) directly via Sarvam AI or configured backend.
   Future<Uint8List?> textToSpeech({
     required String text,
     required String languageCode,
@@ -83,6 +95,38 @@ class SarvamService {
         ? '${cleanText.substring(0, 497)}...'
         : cleanText;
     if (truncated.isEmpty) return null;
+
+    final apiKey = _apiKey;
+    if (apiKey != null) {
+      final response = await http
+          .post(
+            Uri.parse('https://api.sarvam.ai/text-to-speech'),
+            headers: {
+              'api-subscription-key': apiKey,
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode({
+              'inputs': [truncated],
+              'target_language_code': sarvamLang,
+              'speaker': speaker,
+              'pitch': 0,
+              'pace': 1.0,
+              'loudness': 1.5,
+              'speech_sample_rate': 8000,
+              'enable_preprocessing': true,
+              'model': 'bulbul:v3',
+            }),
+          )
+          .timeout(const Duration(seconds: 25));
+
+      if (response.statusCode != 200) throw _apiError(response);
+      final data = jsonDecode(response.body);
+      final audios = data is Map ? data['audios'] : null;
+      if (audios is! List || audios.isEmpty || audios.first is! String) {
+        throw const SarvamApiException('Sarvam returned no speech audio.');
+      }
+      return base64Decode(audios.first as String);
+    }
 
     final response = await http
         .post(
@@ -105,21 +149,51 @@ class SarvamService {
     return base64Decode(audio);
   }
 
-  /// Text translation through the configured backend.
+  /// Text translation directly via Sarvam AI or configured backend.
   Future<String> translateText({
     required String text,
     required String sourceLang,
     required String targetLang,
   }) async {
-    if (sourceLang == targetLang) return text;
+    final src = getSarvamLangCode(sourceLang);
+    final tgt = getSarvamLangCode(targetLang);
+    if (src == tgt) return text;
+
+    final apiKey = _apiKey;
+    if (apiKey != null) {
+      final response = await http
+          .post(
+            Uri.parse('https://api.sarvam.ai/translate'),
+            headers: {
+              'api-subscription-key': apiKey,
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode({
+              'input': text,
+              'source_language_code': src,
+              'target_language_code': tgt,
+              'model': 'mayura:v1',
+            }),
+          )
+          .timeout(const Duration(seconds: 25));
+
+      if (response.statusCode != 200) throw _apiError(response);
+      final data = jsonDecode(response.body);
+      final translatedText = data is Map ? data['translated_text'] : null;
+      if (translatedText is! String || translatedText.isEmpty) {
+        throw const SarvamApiException('Sarvam returned an empty translation.');
+      }
+      return translatedText;
+    }
+
     final response = await http
         .post(
           _endpoint('/api/translate'),
           headers: {'Content-Type': 'application/json'},
           body: jsonEncode({
             'text': text,
-            'source_language_code': getSarvamLangCode(sourceLang),
-            'target_language_code': getSarvamLangCode(targetLang),
+            'source_language_code': src,
+            'target_language_code': tgt,
           }),
         )
         .timeout(const Duration(seconds: 25));
@@ -156,6 +230,9 @@ class SarvamService {
 
     // --- APP USAGE GUIDANCE ---
     if (lower.contains('how to use') ||
+        lower.contains('explain') ||
+        lower.contains('about app') ||
+        lower.contains('whole app') ||
         lower.contains('help') ||
         lower.contains('guide') ||
         lower.contains('what can') ||
@@ -165,6 +242,8 @@ class SarvamService {
         lower.contains('मदद') ||
         lower.contains('कैसे') ||
         lower.contains('सहायता') ||
+        lower.contains('ऐप') ||
+        lower.contains('बताओ') ||
         lower.contains('usage') ||
         lower.contains('tutorial')) {
       baseEnglishResponse =
