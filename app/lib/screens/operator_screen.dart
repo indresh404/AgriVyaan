@@ -15,11 +15,14 @@ class _OperatorScreenState extends State<OperatorScreen> {
     final appState = AppStateProvider.of(context);
 
     // Get jobs assigned to operators or scheduled
-    final assignedJobs = appState.scans.where((s) => 
+    final assignedJobs = appState.scans
+        .where(
+          (s) =>
       s.status == DroneScanStatus.droneAssigned || 
       s.status == DroneScanStatus.scheduled ||
-      s.status == DroneScanStatus.inProgress
-    ).toList();
+              s.status == DroneScanStatus.inProgress,
+        )
+        .toList();
 
     return Scaffold(
       backgroundColor: Colors.grey.shade50,
@@ -55,11 +58,18 @@ class _OperatorScreenState extends State<OperatorScreen> {
                       children: [
                         const Text(
                           'Pilot Terminal Active',
-                          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 15),
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                            fontSize: 15,
+                          ),
                         ),
                         Text(
                           'Mock Operator Name: Rajesh Kumar',
-                          style: TextStyle(color: Colors.purple.shade100, fontSize: 12),
+                          style: TextStyle(
+                            color: Colors.purple.shade100,
+                            fontSize: 12,
+                          ),
                         ),
                       ],
                     ),
@@ -85,13 +95,19 @@ class _OperatorScreenState extends State<OperatorScreen> {
                 child: const Padding(
                   padding: EdgeInsets.all(16.0),
                   child: Center(
-                    child: Text('No active flight jobs assigned.', style: TextStyle(fontSize: 13)),
+                    child: Text(
+                      'No active flight jobs assigned.',
+                      style: TextStyle(fontSize: 13),
+                    ),
                   ),
                 ),
               )
             else
               ...assignedJobs.map((scan) {
-                final field = appState.fields.firstWhere((f) => f.id == scan.fieldId, orElse: () => appState.fields.first);
+                final field = appState.fields.firstWhere(
+                  (f) => f.id == scan.fieldId,
+                  orElse: () => appState.fields.first,
+                );
                 return _buildJobCard(context, appState, scan, field);
               }),
           ],
@@ -100,7 +116,12 @@ class _OperatorScreenState extends State<OperatorScreen> {
     );
   }
 
-  Widget _buildJobCard(BuildContext context, AppState appState, DroneScan scan, CropField field) {
+  Widget _buildJobCard(
+    BuildContext context,
+    AppState appState,
+    DroneScan scan,
+    CropField field,
+  ) {
     final isInProgress = scan.status == DroneScanStatus.inProgress;
 
     return Card(
@@ -118,13 +139,25 @@ class _OperatorScreenState extends State<OperatorScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(scan.scanType, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                Text(
+                  scan.scanType,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15,
+                  ),
+                ),
                 _buildMiniStatusBadge(scan.status),
               ],
             ),
             const SizedBox(height: 4),
-            Text('Field Target: ${field.name} (${field.crop})', style: const TextStyle(fontSize: 13)),
-            Text('Scheduled: ${scan.date} @ ${scan.time}', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+            Text(
+              'Field Target: ${field.name} (${field.crop})',
+              style: const TextStyle(fontSize: 13),
+            ),
+            Text(
+              'Scheduled: ${scan.date} @ ${scan.time}',
+              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+            ),
             const Divider(height: 24),
 
             if (isInProgress) ...[
@@ -132,8 +165,16 @@ class _OperatorScreenState extends State<OperatorScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
-                  _buildTelemetryIndicator(Icons.battery_charging_full, '84%', 'Battery'),
-                  _buildTelemetryIndicator(Icons.satellite_alt, '18 satellites', 'GPS Lock'),
+                  _buildTelemetryIndicator(
+                    Icons.battery_charging_full,
+                    '84%',
+                    'Battery',
+                  ),
+                  _buildTelemetryIndicator(
+                    Icons.satellite_alt,
+                    '18 satellites',
+                    'GPS Lock',
+                  ),
                   _buildTelemetryIndicator(Icons.height, '12 m', 'Altitude'),
                 ],
               ),
@@ -142,13 +183,23 @@ class _OperatorScreenState extends State<OperatorScreen> {
                 width: double.infinity,
                 height: 44,
                 child: ElevatedButton.icon(
-                  icon: const Icon(Icons.cloud_upload_outlined, color: Colors.white),
-                  label: const Text('UPLOAD TELEMETRY & MULTISPECTRAL IMAGES', style: TextStyle(color: Colors.white, fontSize: 12)),
-                  style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
+                  icon: const Icon(
+                    Icons.cloud_upload_outlined,
+                    color: Colors.white,
+                  ),
+                  label: const Text(
+                    'UPLOAD TELEMETRY & MULTISPECTRAL IMAGES',
+                    style: TextStyle(color: Colors.white, fontSize: 12),
+                  ),
+                  style: ElevatedButton.styleFrom(backgroundColor: Colors.blue),
                   onPressed: () {
                     appState.operatorCompleteScan(scan.id);
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Telemetry uploaded. Scan status is now: PROCESSING.')),
+                      const SnackBar(
+                        content: Text(
+                          'Telemetry uploaded. Scan status is now: PROCESSING.',
+                        ),
+                      ),
                     );
                   },
                 ),
@@ -158,15 +209,23 @@ class _OperatorScreenState extends State<OperatorScreen> {
                 width: double.infinity,
                 height: 40,
                 child: ElevatedButton.icon(
-                  icon: const Icon(Icons.play_arrow_outlined, color: Colors.white),
-                  label: const Text('START FLIGHT SCAN', style: TextStyle(color: Colors.white)),
-                  style: ElevatedButton.styleFrom(backgroundColor: Colors.purple.shade700),
+                  icon: const Icon(
+                    Icons.play_arrow_outlined,
+                    color: Colors.white,
+                  ),
+                  label: const Text(
+                    'START FLIGHT SCAN',
+                    style: TextStyle(color: Colors.white),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.purple.shade700,
+                  ),
                   onPressed: () {
                     appState.operatorStartScan(scan.id);
                   },
                 ),
-              )
-            ]
+              ),
+            ],
           ],
         ),
       ),
@@ -177,13 +236,17 @@ class _OperatorScreenState extends State<OperatorScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: status == DroneScanStatus.inProgress ? Colors.teal.shade50 : Colors.purple.shade50,
+        color: status == DroneScanStatus.inProgress
+            ? Colors.teal.shade50
+            : Colors.purple.shade50,
         borderRadius: BorderRadius.circular(4),
       ),
       child: Text(
         status.displayName,
         style: TextStyle(
-          color: status == DroneScanStatus.inProgress ? Colors.teal.shade800 : Colors.purple.shade800,
+          color: status == DroneScanStatus.inProgress
+              ? Colors.teal.shade800
+              : Colors.purple.shade800,
           fontSize: 9,
           fontWeight: FontWeight.bold,
         ),
@@ -196,8 +259,14 @@ class _OperatorScreenState extends State<OperatorScreen> {
       children: [
         Icon(icon, color: Colors.purple.shade700, size: 20),
         const SizedBox(height: 4),
-        Text(val, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-        Text(label, style: TextStyle(fontSize: 10, color: Colors.grey.shade600)),
+        Text(
+          val,
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+        ),
+        Text(
+          label,
+          style: TextStyle(fontSize: 10, color: Colors.grey.shade600),
+        ),
       ],
     );
   }

@@ -27,12 +27,12 @@ class ImprovementCard extends StatelessWidget {
                 width: 32,
                 height: 32,
                 decoration: BoxDecoration(
-                  color: AppTheme.primaryGreenSurface,
+                  color: AppTheme.primaryBlueSurface,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: const Icon(
                   Icons.lightbulb_outline,
-                  color: AppTheme.primaryGreen,
+                  color: AppTheme.primaryBlue,
                   size: 18,
                 ),
               ),
@@ -61,7 +61,7 @@ class ImprovementCard extends StatelessWidget {
                     height: 6,
                     margin: const EdgeInsets.only(top: 6, left: 4, right: 10),
                     decoration: const BoxDecoration(
-                      color: AppTheme.primaryGreen,
+                      color: AppTheme.primaryBlue,
                       shape: BoxShape.circle,
                     ),
                   ),

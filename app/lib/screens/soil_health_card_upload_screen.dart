@@ -25,8 +25,7 @@ class SoilHealthCardUploadScreen extends StatefulWidget {
 
 enum _UploadState { initial, picking, processing, done, error }
 
-class _SoilHealthCardUploadScreenState
-    extends State<SoilHealthCardUploadScreen>
+class _SoilHealthCardUploadScreenState extends State<SoilHealthCardUploadScreen>
     with SingleTickerProviderStateMixin {
   _UploadState _state = _UploadState.initial;
   String? _selectedFileName;
@@ -96,13 +95,16 @@ class _SoilHealthCardUploadScreenState
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: AppTheme.primaryGreenSurface,
+            color: AppTheme.primaryBlueSurface,
             borderRadius: BorderRadius.circular(16),
           ),
           child: Column(
             children: [
-              const Icon(Icons.eco_outlined,
-                  size: 40, color: AppTheme.primaryGreen),
+              const Icon(
+                Icons.eco_outlined,
+                size: 40,
+                color: AppTheme.primaryBlue,
+              ),
               const SizedBox(height: 12),
               const Text(
                 'Add Soil Health Card',
@@ -164,13 +166,11 @@ class _SoilHealthCardUploadScreenState
           decoration: BoxDecoration(
             color: AppTheme.info.withValues(alpha: 0.06),
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-                color: AppTheme.info.withValues(alpha: 0.15)),
+            border: Border.all(color: AppTheme.info.withValues(alpha: 0.15)),
           ),
           child: const Row(
             children: [
-              Icon(Icons.info_outline_rounded,
-                  size: 16, color: AppTheme.info),
+              Icon(Icons.info_outline_rounded, size: 16, color: AppTheme.info),
               SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -224,8 +224,11 @@ class _SoilHealthCardUploadScreenState
                       : color.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(icon,
-                    color: isDisabled ? Colors.grey : color, size: 24),
+                child: Icon(
+                  icon,
+                  color: isDisabled ? Colors.grey : color,
+                  size: 24,
+                ),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -285,13 +288,13 @@ class _SoilHealthCardUploadScreenState
               width: 80,
               height: 80,
               decoration: BoxDecoration(
-                color: AppTheme.primaryGreenSurface,
+                color: AppTheme.primaryBlueSurface,
                 shape: BoxShape.circle,
               ),
               child: const Icon(
                 Icons.eco_outlined,
                 size: 40,
-                color: AppTheme.primaryGreen,
+                color: AppTheme.primaryBlue,
               ),
             ),
           ),
@@ -319,7 +322,7 @@ class _SoilHealthCardUploadScreenState
             height: 24,
             child: CircularProgressIndicator(
               strokeWidth: 2.5,
-              color: AppTheme.primaryGreen,
+              color: AppTheme.primaryBlue,
             ),
           ),
         ],
@@ -337,13 +340,13 @@ class _SoilHealthCardUploadScreenState
             width: 80,
             height: 80,
             decoration: BoxDecoration(
-              color: AppTheme.primaryGreenSurface,
+              color: AppTheme.primaryBlueSurface,
               shape: BoxShape.circle,
             ),
             child: const Icon(
               Icons.check_circle_rounded,
               size: 48,
-              color: AppTheme.primaryGreen,
+              color: AppTheme.primaryBlue,
             ),
           ),
           const SizedBox(height: 20),
@@ -363,10 +366,7 @@ class _SoilHealthCardUploadScreenState
                 ? 'Please review and verify the extracted data.'
                 : 'No soil values were recognized. You can enter them manually in the review form.',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 13,
-              color: AppTheme.textSecondary,
-            ),
+            style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
           ),
           const SizedBox(height: 24),
           ElevatedButton.icon(
@@ -374,10 +374,9 @@ class _SoilHealthCardUploadScreenState
             icon: const Icon(Icons.rate_review_outlined),
             label: const Text('Review Information'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.primaryGreen,
+              backgroundColor: AppTheme.primaryBlue,
               foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 24, vertical: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -394,8 +393,11 @@ class _SoilHealthCardUploadScreenState
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.error_outline_rounded,
-              size: 48, color: AppTheme.error),
+          const Icon(
+            Icons.error_outline_rounded,
+            size: 48,
+            color: AppTheme.error,
+          ),
           const SizedBox(height: 16),
           const Text(
             'Failed to process document',
@@ -474,9 +476,7 @@ class _SoilHealthCardUploadScreenState
         ),
         backgroundColor: AppTheme.info,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }

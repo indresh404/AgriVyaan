@@ -1,18 +1,28 @@
 import os
 import base64
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException
+from pathlib import Path
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 import httpx
 from dotenv import load_dotenv
 
-load_dotenv()
+load_dotenv(Path(__file__).with_name(".env"))
 
-SARVAM_API_KEY = os.getenv("SARVAM_API_KEY", "sk_6c3q4w2g_w8zUzcbIoNPO2x6KL2r8snYO")
+SARVAM_API_KEY = os.getenv("SARVAM_API_KEY")
+
+
+def _sarvam_headers() -> dict[str, str]:
+    if not SARVAM_API_KEY:
+        raise HTTPException(
+            status_code=503,
+            detail="Sarvam API is not configured. Set SARVAM_API_KEY in app/backend/.env.",
+        )
+    return {"api-subscription-key": SARVAM_API_KEY}
 
 app = FastAPI(
     title="Agrivyaan Sarvam AI Agronomist Backend Service",
-    description="Multilingual Speech-to-Text, Text-to-Speech & AI Farm Assistant API",
+    description="Multilingual Text-to-Speech & AI Farm Assistant API",
     version="1.0.0"
 )
 
@@ -45,6 +55,7 @@ SARVAM_LANG_MAP = {
     "mr": "mr-IN",
     "gu": "gu-IN",
     "pa": "pa-IN",
+    "ta": "ta-IN",
     "kn": "kn-IN",
     "te": "te-IN",
     "en": "en-IN"
@@ -63,10 +74,7 @@ async def text_to_speech(req: TTSRequest):
     """Generate audio speech from text using Sarvam bulbul:v3 API"""
     target_lang = SARVAM_LANG_MAP.get(req.language_code, req.language_code)
     url = "https://api.sarvam.ai/text-to-speech"
-    headers = {
-        "api-subscription-key": SARVAM_API_KEY,
-        "Content-Type": "application/json"
-    }
+    headers = {**_sarvam_headers(), "Content-Type": "application/json"}
     payload = {
         "inputs": [req.text.strip()],
         "target_language_code": target_lang,
@@ -88,37 +96,11 @@ async def text_to_speech(req: TTSRequest):
                 return {"success": True, "audio_base64": audios[0], "language": target_lang}
         raise HTTPException(status_code=res.status_code, detail=res.text)
 
-@app.post("/api/stt")
-async def speech_to_text(
-    file: UploadFile = File(...),
-    language_code: str = Form("hi-IN")
-):
-    """Transcribe spoken voice audio using Sarvam saaras:v1 API"""
-    target_lang = SARVAM_LANG_MAP.get(language_code, language_code)
-    url = "https://api.sarvam.ai/speech-to-text"
-    headers = {"api-subscription-key": SARVAM_API_KEY}
-    
-    content = await file.read()
-    files = {"file": (file.filename, content, file.content_type or "audio/wav")}
-    data = {
-        "language_code": target_lang,
-        "model": "saaras:v1"
-    }
-    
-    async with httpx.AsyncClient() as client:
-        res = await client.post(url, headers=headers, data=data, files=files, timeout=20.0)
-        if res.status_code == 200:
-            return res.json()
-        raise HTTPException(status_code=res.status_code, detail=res.text)
-
 @app.post("/api/translate")
 async def translate_text(req: TranslateRequest):
     """Translate text between Indian languages using Sarvam mayura:v1 API"""
     url = "https://api.sarvam.ai/translate"
-    headers = {
-        "api-subscription-key": SARVAM_API_KEY,
-        "Content-Type": "application/json"
-    }
+    headers = {**_sarvam_headers(), "Content-Type": "application/json"}
     payload = {
         "input": req.text,
         "source_language_code": req.source_language_code,
