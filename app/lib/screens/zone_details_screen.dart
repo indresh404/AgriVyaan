@@ -26,9 +26,7 @@ class ZoneDetailsScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AppTheme.scaffoldBackground,
-      appBar: AppBar(
-        title: Text('$fieldName — ${zone.name}'),
-      ),
+      appBar: AppBar(title: Text('$fieldName — ${zone.name}')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(20),
@@ -87,7 +85,7 @@ class ZoneDetailsScreen extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                   color: hasProblem
                       ? severityColor(zone.severity ?? 'Low')
-                      : AppTheme.primaryGreen,
+                      : AppTheme.primaryBlue,
                 ),
               ),
             ),
@@ -98,12 +96,10 @@ class ZoneDetailsScreen extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: severityColor(zone.severity!)
-                      .withValues(alpha: 0.08),
+                  color: severityColor(zone.severity!).withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                    color: severityColor(zone.severity!)
-                        .withValues(alpha: 0.2),
+                    color: severityColor(zone.severity!).withValues(alpha: 0.2),
                   ),
                 ),
                 child: Row(
@@ -211,12 +207,12 @@ class ZoneDetailsScreen extends StatelessWidget {
                           width: 32,
                           height: 32,
                           decoration: BoxDecoration(
-                            color: AppTheme.primaryGreenSurface,
+                            color: AppTheme.primaryBlueSurface,
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: const Icon(
                             Icons.lightbulb_outline,
-                            color: AppTheme.primaryGreen,
+                            color: AppTheme.primaryBlue,
                             size: 18,
                           ),
                         ),

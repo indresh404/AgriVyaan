@@ -17,10 +17,8 @@ class WeatherService {
         queryParameters: {
           'latitude': latitude.toString(),
           'longitude': longitude.toString(),
-          'current':
-              'temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,cloud_cover',
-          'daily':
-              'temperature_2m_max,precipitation_probability_max,relative_humidity_2m_max,wind_speed_10m_max,weather_code',
+          'current': 'temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,cloud_cover',
+          'daily': 'temperature_2m_max,precipitation_probability_max,relative_humidity_2m_max,wind_speed_10m_max,weather_code',
           'forecast_days': '7',
           'timezone': 'auto',
         },
@@ -237,8 +235,7 @@ class WeatherService {
         windSpeed: 8,
         weatherCondition: 'Very Cloudy',
         sprayingCondition: 'MODERATE',
-        aiSummary:
-            'This morning is warm and very cloudy with light rain at times (about 27–29°C), then this afternoon stays cloudy with occasional light drizzle around 28–29°C.',
+        aiSummary: 'This morning is warm and very cloudy with light rain at times (about 27–29°C), then this afternoon stays cloudy with occasional light drizzle around 28–29°C.',
         bestWindow: '07:00 AM - 09:00 AM',
       ),
       WeatherForecast(
@@ -319,7 +316,7 @@ extension SprayingConditionExtension on SprayingCondition {
   Color get color {
     switch (this) {
       case SprayingCondition.optimal:
-        return Colors.green;
+        return Colors.blue;
       case SprayingCondition.moderate:
         return Colors.amber;
       case SprayingCondition.unfavourable:

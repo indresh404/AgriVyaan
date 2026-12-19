@@ -38,12 +38,37 @@ class _ToolsScreenState extends State<ToolsScreen> {
         mainAxisSpacing: 12,
         childAspectRatio: 1.1,
         children: [
-          _buildToolCard('Fertilizer Calculator', Icons.opacity_outlined, Colors.green, 'fertilizer'),
-          _buildToolCard('Pesticide Calculator', Icons.pest_control_outlined, Colors.orange, 'pesticide'),
-          _buildToolCard('Irrigation Calculator', Icons.water_drop_outlined, Colors.blue, 'irrigation'),
+          _buildToolCard(
+            'Fertilizer Calculator',
+            Icons.opacity_outlined,
+            Colors.blue,
+            'fertilizer',
+          ),
+          _buildToolCard(
+            'Pesticide Calculator',
+            Icons.pest_control_outlined,
+            Colors.orange,
+            'pesticide',
+          ),
+          _buildToolCard(
+            'Irrigation Calculator',
+            Icons.water_drop_outlined,
+            Colors.blue,
+            'irrigation',
+          ),
           _buildToolCard('Seed Calculator', Icons.grain, Colors.teal, 'seed'),
-          _buildToolCard('Farming Cost Calculator', Icons.payments_outlined, Colors.red, 'cost'),
-          _buildToolCard('Farm Area Calculator', Icons.square_foot, Colors.indigo, 'area'),
+          _buildToolCard(
+            'Farming Cost Calculator',
+            Icons.payments_outlined,
+            Colors.red,
+            'cost',
+          ),
+          _buildToolCard(
+            'Farm Area Calculator',
+            Icons.square_foot,
+            Colors.indigo,
+            'area',
+          ),
         ],
       ),
     );
@@ -79,7 +104,11 @@ class _ToolsScreenState extends State<ToolsScreen> {
               const SizedBox(height: 12),
               Text(
                 title,
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.black87),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13,
+                  color: Colors.black87,
+                ),
                 textAlign: TextAlign.center,
               ),
             ],
@@ -138,12 +167,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
-        child: Column(
-          children: [
-            calcForm,
-            const SizedBox(height: 24),
-          ],
-        ),
+        child: Column(children: [calcForm, const SizedBox(height: 24)]),
       ),
     );
   }
@@ -154,7 +178,8 @@ class FertilizerCalculatorForm extends StatefulWidget {
   const FertilizerCalculatorForm({super.key});
 
   @override
-  State<FertilizerCalculatorForm> createState() => _FertilizerCalculatorFormState();
+  State<FertilizerCalculatorForm> createState() =>
+      _FertilizerCalculatorFormState();
 }
 
 class _FertilizerCalculatorFormState extends State<FertilizerCalculatorForm> {
@@ -185,9 +210,12 @@ class _FertilizerCalculatorFormState extends State<FertilizerCalculatorForm> {
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
               value: _crop,
-              items: ['Cotton', 'Tomato', 'Wheat', 'Rice']
-                  .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                  .toList(),
+              items: [
+                'Cotton',
+                'Tomato',
+                'Wheat',
+                'Rice',
+              ].map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
               onChanged: (val) {
                 setState(() {
                   _crop = val!;
@@ -196,20 +224,28 @@ class _FertilizerCalculatorFormState extends State<FertilizerCalculatorForm> {
                   if (_crop == 'Wheat') _rate = 60.0;
                 });
               },
-              decoration: const InputDecoration(labelText: 'Select Crop', border: OutlineInputBorder()),
+              decoration: const InputDecoration(
+                labelText: 'Select Crop',
+                border: OutlineInputBorder(),
+              ),
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
               value: _product,
-              items: ['Urea', 'DAP', 'Potash']
-                  .map((p) => DropdownMenuItem(value: p, child: Text(p)))
-                  .toList(),
+              items: [
+                'Urea',
+                'DAP',
+                'Potash',
+              ].map((p) => DropdownMenuItem(value: p, child: Text(p))).toList(),
               onChanged: (val) {
                 setState(() {
                   _product = val!;
                 });
               },
-              decoration: const InputDecoration(labelText: 'Select Fertilizer Product', border: OutlineInputBorder()),
+              decoration: const InputDecoration(
+                labelText: 'Select Fertilizer Product',
+                border: OutlineInputBorder(),
+              ),
             ),
             const SizedBox(height: 16),
             Text('Farm Area: ${_area.toStringAsFixed(1)} acres'),
@@ -218,7 +254,7 @@ class _FertilizerCalculatorFormState extends State<FertilizerCalculatorForm> {
               min: 0.5,
               max: 20.0,
               divisions: 39,
-              activeColor: Colors.green,
+              activeColor: Colors.blue,
               label: '${_area.toStringAsFixed(1)} acres',
               onChanged: (val) {
                 setState(() {
@@ -229,7 +265,10 @@ class _FertilizerCalculatorFormState extends State<FertilizerCalculatorForm> {
             const SizedBox(height: 12),
             TextFormField(
               initialValue: _rate.toString(),
-              decoration: const InputDecoration(labelText: 'Application Rate (kg / acre)', border: OutlineInputBorder()),
+              decoration: const InputDecoration(
+                labelText: 'Application Rate (kg / acre)',
+                border: OutlineInputBorder(),
+              ),
               keyboardType: TextInputType.number,
               onChanged: (val) {
                 setState(() {
@@ -242,19 +281,37 @@ class _FertilizerCalculatorFormState extends State<FertilizerCalculatorForm> {
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(color: Colors.green.shade50, borderRadius: BorderRadius.circular(12)),
+              decoration: BoxDecoration(
+                color: Colors.blue.shade50,
+                borderRadius: BorderRadius.circular(12),
+              ),
               child: Column(
                 children: [
-                  const Text('ESTIMATED QUANTITY REQUIRED', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black54)),
+                  const Text(
+                    'ESTIMATED QUANTITY REQUIRED',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black54,
+                    ),
+                  ),
                   Text(
                     '${result.toStringAsFixed(1)} kg',
-                    style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.green.shade800),
+                    style: TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.blue.shade800,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Text(
                     'Formula: ${_area.toStringAsFixed(1)} acres x ${_rate.toStringAsFixed(0)} kg/acre = ${result.toStringAsFixed(1)} kg',
-                    style: const TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: Colors.black87),
-                  )
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontStyle: FontStyle.italic,
+                      color: Colors.black87,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -270,7 +327,8 @@ class PesticideCalculatorForm extends StatefulWidget {
   const PesticideCalculatorForm({super.key});
 
   @override
-  State<PesticideCalculatorForm> createState() => _PesticideCalculatorFormState();
+  State<PesticideCalculatorForm> createState() =>
+      _PesticideCalculatorFormState();
 }
 
 class _PesticideCalculatorFormState extends State<PesticideCalculatorForm> {
@@ -280,8 +338,10 @@ class _PesticideCalculatorFormState extends State<PesticideCalculatorForm> {
 
   @override
   Widget build(BuildContext context) {
-    final double totalLitres = _area * 200; // Assume 200 Litres of water carrier per acre
-    final double resultQuantity = totalLitres * _dosage / 1000; // in kg or Litres
+    final double totalLitres =
+        _area * 200; // Assume 200 Litres of water carrier per acre
+    final double resultQuantity =
+        totalLitres * _dosage / 1000; // in kg or Litres
 
     return Card(
       elevation: 0,
@@ -304,7 +364,11 @@ class _PesticideCalculatorFormState extends State<PesticideCalculatorForm> {
                   const Expanded(
                     child: Text(
                       'Do not exceed label rates. Always wear protective gear during application.',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black87),
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.black87,
+                      ),
                     ),
                   ),
                 ],
@@ -313,9 +377,11 @@ class _PesticideCalculatorFormState extends State<PesticideCalculatorForm> {
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
               value: _product,
-              items: ['Copper Fungicide', 'Neem Oil Spray', 'Spinosad Larvicide']
-                  .map((p) => DropdownMenuItem(value: p, child: Text(p)))
-                  .toList(),
+              items: [
+                'Copper Fungicide',
+                'Neem Oil Spray',
+                'Spinosad Larvicide',
+              ].map((p) => DropdownMenuItem(value: p, child: Text(p))).toList(),
               onChanged: (val) {
                 setState(() {
                   _product = val!;
@@ -324,7 +390,10 @@ class _PesticideCalculatorFormState extends State<PesticideCalculatorForm> {
                   if (_product == 'Spinosad Larvicide') _dosage = 1.2;
                 });
               },
-              decoration: const InputDecoration(labelText: 'Pesticide Product', border: OutlineInputBorder()),
+              decoration: const InputDecoration(
+                labelText: 'Pesticide Product',
+                border: OutlineInputBorder(),
+              ),
             ),
             const SizedBox(height: 16),
             Text('Farm Area: ${_area.toStringAsFixed(1)} acres'),
@@ -344,7 +413,10 @@ class _PesticideCalculatorFormState extends State<PesticideCalculatorForm> {
             const SizedBox(height: 12),
             TextFormField(
               initialValue: _dosage.toString(),
-              decoration: const InputDecoration(labelText: 'Label Rate dosage (ml or g / Liter of water)', border: OutlineInputBorder()),
+              decoration: const InputDecoration(
+                labelText: 'Label Rate dosage (ml or g / Liter of water)',
+                border: OutlineInputBorder(),
+              ),
               keyboardType: TextInputType.number,
               onChanged: (val) {
                 setState(() {
@@ -356,27 +428,49 @@ class _PesticideCalculatorFormState extends State<PesticideCalculatorForm> {
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(color: Colors.orange.shade50, borderRadius: BorderRadius.circular(12)),
+              decoration: BoxDecoration(
+                color: Colors.orange.shade50,
+                borderRadius: BorderRadius.circular(12),
+              ),
               child: Column(
                 children: [
-                  const Text('REQUIRED ESTIMATED AMOUNT', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black54)),
+                  const Text(
+                    'REQUIRED ESTIMATED AMOUNT',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black54,
+                    ),
+                  ),
                   Text(
                     '${resultQuantity.toStringAsFixed(2)} Liters / kg',
-                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.orange.shade900),
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.orange.shade900,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   Text(
                     'Water Carrier: ${totalLitres.toStringAsFixed(0)} Litres required.\nFormula: ${totalLitres.toStringAsFixed(0)}L x $_dosage g/L = ${resultQuantity.toStringAsFixed(2)} kg/L product.',
-                    style: const TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: Colors.black87),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontStyle: FontStyle.italic,
+                      color: Colors.black87,
+                    ),
                     textAlign: TextAlign.center,
-                  )
+                  ),
                 ],
               ),
             ),
             const SizedBox(height: 12),
             const Text(
               'Important: Follow the product label and local agricultural guidance.',
-              style: TextStyle(fontSize: 10, fontStyle: FontStyle.italic, color: Colors.red),
+              style: TextStyle(
+                fontSize: 10,
+                fontStyle: FontStyle.italic,
+                color: Colors.red,
+              ),
               textAlign: TextAlign.center,
             ),
           ],
@@ -391,7 +485,8 @@ class IrrigationCalculatorForm extends StatefulWidget {
   const IrrigationCalculatorForm({super.key});
 
   @override
-  State<IrrigationCalculatorForm> createState() => _IrrigationCalculatorFormState();
+  State<IrrigationCalculatorForm> createState() =>
+      _IrrigationCalculatorFormState();
 }
 
 class _IrrigationCalculatorFormState extends State<IrrigationCalculatorForm> {
@@ -405,7 +500,9 @@ class _IrrigationCalculatorFormState extends State<IrrigationCalculatorForm> {
     final double deficit = 50.0 - _moisture;
     final double depthRequired = deficit <= 0 ? 0.0 : deficit * 0.5; // mm depth
     final double rainCredit = _weather == 'Rainy' ? 10.0 : 0.0;
-    final double finalDepth = (depthRequired - rainCredit) <= 0 ? 0.0 : (depthRequired - rainCredit);
+    final double finalDepth = (depthRequired - rainCredit) <= 0
+        ? 0.0
+        : (depthRequired - rainCredit);
 
     // 1 mm water on 1 acre = 4047 Litres of water
     final double totalLitres = _area * finalDepth * 4047;
@@ -458,34 +555,57 @@ class _IrrigationCalculatorFormState extends State<IrrigationCalculatorForm> {
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               value: _weather,
-              items: ['Sunny', 'Cloudy', 'Rainy']
-                  .map((w) => DropdownMenuItem(value: w, child: Text(w)))
-                  .toList(),
+              items: [
+                'Sunny',
+                'Cloudy',
+                'Rainy',
+              ].map((w) => DropdownMenuItem(value: w, child: Text(w))).toList(),
               onChanged: (val) {
                 setState(() {
                   _weather = val!;
                 });
               },
-              decoration: const InputDecoration(labelText: 'Current Weather Status', border: OutlineInputBorder()),
+              decoration: const InputDecoration(
+                labelText: 'Current Weather Status',
+                border: OutlineInputBorder(),
+              ),
             ),
             const Divider(height: 32),
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(color: Colors.blue.shade50, borderRadius: BorderRadius.circular(12)),
+              decoration: BoxDecoration(
+                color: Colors.blue.shade50,
+                borderRadius: BorderRadius.circular(12),
+              ),
               child: Column(
                 children: [
-                  const Text('ESTIMATED IRRIGATION REQUIREMENT', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black54)),
+                  const Text(
+                    'ESTIMATED IRRIGATION REQUIREMENT',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black54,
+                    ),
+                  ),
                   Text(
                     '${totalLitres.toStringAsFixed(0)} Litres',
-                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.blue.shade900),
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.blue.shade900,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   Text(
                     'Equivalent to ${finalDepth.toStringAsFixed(1)} mm depth of watering.\nThis is an estimation/support tool, not a guarantee.',
-                    style: const TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: Colors.black87),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontStyle: FontStyle.italic,
+                      color: Colors.black87,
+                    ),
                     textAlign: TextAlign.center,
-                  )
+                  ),
                 ],
               ),
             ),
@@ -532,9 +652,11 @@ class _SeedCalculatorFormState extends State<SeedCalculatorForm> {
           children: [
             DropdownButtonFormField<String>(
               value: _crop,
-              items: ['Cotton', 'Tomato', 'Wheat']
-                  .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                  .toList(),
+              items: [
+                'Cotton',
+                'Tomato',
+                'Wheat',
+              ].map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
               onChanged: (val) {
                 setState(() {
                   _crop = val!;
@@ -543,7 +665,10 @@ class _SeedCalculatorFormState extends State<SeedCalculatorForm> {
                   if (_crop == 'Wheat') _spacing = 20.0;
                 });
               },
-              decoration: const InputDecoration(labelText: 'Crop', border: OutlineInputBorder()),
+              decoration: const InputDecoration(
+                labelText: 'Crop',
+                border: OutlineInputBorder(),
+              ),
             ),
             const SizedBox(height: 16),
             Text('Farm Area: ${_area.toStringAsFixed(1)} acres'),
@@ -579,19 +704,33 @@ class _SeedCalculatorFormState extends State<SeedCalculatorForm> {
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(color: Colors.teal.shade50, borderRadius: BorderRadius.circular(12)),
+              decoration: BoxDecoration(
+                color: Colors.teal.shade50,
+                borderRadius: BorderRadius.circular(12),
+              ),
               child: Column(
                 children: [
-                  const Text('ESTIMATED SEEDS REQUIRED', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black54)),
+                  const Text(
+                    'ESTIMATED SEEDS REQUIRED',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black54,
+                    ),
+                  ),
                   Text(
                     '${result.toStringAsFixed(0)} seeds',
-                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.teal.shade900),
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.teal.shade900,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   Text(
                     'Approx. weight: ${(result / 10000).toStringAsFixed(2)} kg',
                     style: const TextStyle(fontSize: 12, color: Colors.black87),
-                  )
+                  ),
                 ],
               ),
             ),
@@ -620,7 +759,8 @@ class _CostCalculatorFormState extends State<CostCalculatorForm> {
 
   @override
   Widget build(BuildContext context) {
-    final double totalCost = (_seeds + _fertilizers + _pesticides + _labour + _irrigation) * _area;
+    final double totalCost =
+        (_seeds + _fertilizers + _pesticides + _labour + _irrigation) * _area;
 
     return Card(
       elevation: 0,
@@ -647,27 +787,61 @@ class _CostCalculatorFormState extends State<CostCalculatorForm> {
               },
             ),
             const SizedBox(height: 12),
-            _buildCostInput('Seeds Cost / acre (₹)', _seeds, (val) => setState(() => _seeds = val)),
-            _buildCostInput('Fertilizers / acre (₹)', _fertilizers, (val) => setState(() => _fertilizers = val)),
-            _buildCostInput('Pesticides / acre (₹)', _pesticides, (val) => setState(() => _pesticides = val)),
-            _buildCostInput('Labour / acre (₹)', _labour, (val) => setState(() => _labour = val)),
-            _buildCostInput('Irrigation / acre (₹)', _irrigation, (val) => setState(() => _irrigation = val)),
+            _buildCostInput(
+              'Seeds Cost / acre (₹)',
+              _seeds,
+              (val) => setState(() => _seeds = val),
+            ),
+            _buildCostInput(
+              'Fertilizers / acre (₹)',
+              _fertilizers,
+              (val) => setState(() => _fertilizers = val),
+            ),
+            _buildCostInput(
+              'Pesticides / acre (₹)',
+              _pesticides,
+              (val) => setState(() => _pesticides = val),
+            ),
+            _buildCostInput(
+              'Labour / acre (₹)',
+              _labour,
+              (val) => setState(() => _labour = val),
+            ),
+            _buildCostInput(
+              'Irrigation / acre (₹)',
+              _irrigation,
+              (val) => setState(() => _irrigation = val),
+            ),
             const Divider(height: 32),
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(color: Colors.red.shade50, borderRadius: BorderRadius.circular(12)),
+              decoration: BoxDecoration(
+                color: Colors.red.shade50,
+                borderRadius: BorderRadius.circular(12),
+              ),
               child: Column(
                 children: [
-                  const Text('TOTAL ESTIMATED FARMING COST', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black54)),
+                  const Text(
+                    'TOTAL ESTIMATED FARMING COST',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black54,
+                    ),
+                  ),
                   Text(
                     '₹ ${totalCost.toStringAsFixed(0)}',
-                    style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Colors.red.shade900),
+                    style: TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.red.shade900,
+                    ),
                   ),
                   Text(
                     'Cost per acre: ₹ ${(totalCost / _area).toStringAsFixed(0)}',
                     style: const TextStyle(fontSize: 12, color: Colors.black87),
-                  )
+                  ),
                 ],
               ),
             ),
@@ -682,7 +856,10 @@ class _CostCalculatorFormState extends State<CostCalculatorForm> {
       padding: const EdgeInsets.only(bottom: 12.0),
       child: TextFormField(
         initialValue: val.toStringAsFixed(0),
-        decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+        decoration: InputDecoration(
+          labelText: label,
+          border: const OutlineInputBorder(),
+        ),
         keyboardType: TextInputType.number,
         onChanged: (v) {
           onChanged(double.tryParse(v) ?? 0.0);
@@ -738,7 +915,10 @@ class _AreaCalculatorFormState extends State<AreaCalculatorForm> {
                     decoration: const InputDecoration(
                       labelText: 'Enter Area Value',
                       border: OutlineInputBorder(),
-                      contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 14,
+                      ),
                     ),
                     keyboardType: TextInputType.number,
                     onChanged: (val) {
@@ -755,14 +935,16 @@ class _AreaCalculatorFormState extends State<AreaCalculatorForm> {
                     isExpanded: true,
                     value: _selectedUnit,
                     items: ['Acres', 'Hectares', 'Gunthas', 'Bighas']
-                        .map((u) => DropdownMenuItem(
+                        .map(
+                          (u) => DropdownMenuItem(
                               value: u,
                               child: Text(
                                 u,
                                 style: const TextStyle(fontSize: 13),
                                 overflow: TextOverflow.ellipsis,
                               ),
-                            ))
+                          ),
+                        )
                         .toList(),
                     onChanged: (val) {
                       if (val != null) {
@@ -773,14 +955,20 @@ class _AreaCalculatorFormState extends State<AreaCalculatorForm> {
                     },
                     decoration: const InputDecoration(
                       border: OutlineInputBorder(),
-                      contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 14,
+                      ),
                     ),
                   ),
                 ),
               ],
             ),
             const Divider(height: 32),
-            const Text('UNIT CONVERSION RESULTS', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+            const Text(
+              'UNIT CONVERSION RESULTS',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+            ),
             const SizedBox(height: 12),
             _buildResultRow('Acres', acres.toStringAsFixed(2)),
             _buildResultRow('Hectares', resultHectares.toStringAsFixed(2)),
@@ -809,7 +997,11 @@ class _AreaCalculatorFormState extends State<AreaCalculatorForm> {
           const SizedBox(width: 8),
           Text(
             value,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.indigo),
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: Colors.indigo,
+            ),
           ),
         ],
       ),

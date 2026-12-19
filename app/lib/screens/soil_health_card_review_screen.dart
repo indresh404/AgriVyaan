@@ -47,14 +47,16 @@ class _SoilHealthCardReviewScreenState
       'cardNumber': TextEditingController(text: card.cardNumber ?? ''),
       'sampleId': TextEditingController(text: card.sampleId ?? ''),
       'farmerName': TextEditingController(text: card.farmerName ?? ''),
-      'fatherHusbandName':
-          TextEditingController(text: card.fatherHusbandName ?? ''),
+      'fatherHusbandName': TextEditingController(
+        text: card.fatherHusbandName ?? '',
+      ),
       'village': TextEditingController(text: card.village ?? ''),
       'tehsil': TextEditingController(text: card.tehsil ?? ''),
       'district': TextEditingController(text: card.district ?? ''),
       'state': TextEditingController(text: card.state ?? ''),
-      'totalLandHolding':
-          TextEditingController(text: card.totalLandHolding ?? ''),
+      'totalLandHolding': TextEditingController(
+        text: card.totalLandHolding ?? '',
+      ),
       'soilType': TextEditingController(text: card.soilType ?? ''),
       'soilColour': TextEditingController(text: card.soilColour ?? ''),
       'soilTexture': TextEditingController(text: card.soilTexture ?? ''),
@@ -125,14 +127,15 @@ class _SoilHealthCardReviewScreenState
           // Verification banner
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(
-                horizontal: 16, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             color: AppTheme.warning.withValues(alpha: 0.08),
             child: Row(
               children: [
-                Icon(Icons.rate_review_outlined,
+                Icon(
+                  Icons.rate_review_outlined,
                     size: 18,
-                    color: AppTheme.warning),
+                  color: AppTheme.warning,
+                ),
                 const SizedBox(width: 8),
                 const Expanded(
                   child: Text(
@@ -157,8 +160,7 @@ class _SoilHealthCardReviewScreenState
                 _buildTextField('Card Number', 'cardNumber'),
                 _buildTextField('Sample ID', 'sampleId'),
                 _buildTextField('Farmer Name', 'farmerName'),
-                _buildTextField(
-                    'Father / Husband Name', 'fatherHusbandName'),
+                _buildTextField('Father / Husband Name', 'fatherHusbandName'),
                 _buildTextField('Village', 'village'),
                 _buildTextField('Tehsil', 'tehsil'),
                 _buildTextField('District', 'district'),
@@ -183,15 +185,18 @@ class _SoilHealthCardReviewScreenState
                 _buildMultilineField(
                     'Fertilizer Recommendations',
                     'fertilizerRecommendations',
-                    'One recommendation per line'),
+                  'One recommendation per line',
+                ),
                 _buildMultilineField(
                     'Nutrient Recommendations',
                     'nutrientRecommendations',
-                    'One recommendation per line'),
+                  'One recommendation per line',
+                ),
                 _buildMultilineField(
                     'Crop Suggestions',
                     'cropRecommendations',
-                    'One crop per line'),
+                  'One crop per line',
+                ),
                 const SizedBox(height: 24),
 
                 // Save button
@@ -209,10 +214,9 @@ class _SoilHealthCardReviewScreenState
                             ),
                           )
                         : const Icon(Icons.verified_outlined),
-                    label: Text(
-                        _isSaving ? 'Saving...' : 'Confirm & Save'),
+                    label: Text(_isSaving ? 'Saving...' : 'Confirm & Save'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.primaryGreen,
+                      backgroundColor: AppTheme.primaryBlue,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(
@@ -238,20 +242,19 @@ class _SoilHealthCardReviewScreenState
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: AppTheme.primaryGreenSurface,
+        color: AppTheme.primaryBlueSurface,
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
         children: [
-          Icon(Icons.eco_rounded,
-              size: 16, color: AppTheme.primaryGreenDark),
+          Icon(Icons.eco_rounded, size: 16, color: AppTheme.primaryBlueDark),
           const SizedBox(width: 8),
           Text(
             title,
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,
-              color: AppTheme.primaryGreenDark,
+              color: AppTheme.primaryBlueDark,
             ),
           ),
         ],
@@ -278,18 +281,21 @@ class _SoilHealthCardReviewScreenState
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide:
-                const BorderSide(color: AppTheme.primaryGreen, width: 1.5),
+            borderSide: const BorderSide(
+              color: AppTheme.primaryBlue,
+              width: 1.5,
+            ),
           ),
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 14,
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildMultilineField(
-      String label, String key, String hint) {
+  Widget _buildMultilineField(String label, String key, String hint) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: TextFormField(
@@ -311,11 +317,15 @@ class _SoilHealthCardReviewScreenState
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide:
-                const BorderSide(color: AppTheme.primaryGreen, width: 1.5),
+            borderSide: const BorderSide(
+              color: AppTheme.primaryBlue,
+              width: 1.5,
+            ),
           ),
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 14,
+          ),
         ),
       ),
     );
@@ -338,11 +348,11 @@ class _SoilHealthCardReviewScreenState
             padding: const EdgeInsets.only(bottom: 12),
             child: TextFormField(
               controller: controller,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               inputFormatters: [
-                FilteringTextInputFormatter.allow(
-                    RegExp(r'[0-9.]')),
+                FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
               ],
               decoration: InputDecoration(
                 labelText: reading.name,
@@ -360,10 +370,14 @@ class _SoilHealthCardReviewScreenState
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: const BorderSide(
-                      color: AppTheme.primaryGreen, width: 1.5),
+                    color: AppTheme.primaryBlue,
+                    width: 1.5,
+                  ),
                 ),
                 contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16, vertical: 14),
+                  horizontal: 16,
+                  vertical: 14,
+                ),
               ),
             ),
           ),
@@ -414,23 +428,29 @@ class _SoilHealthCardReviewScreenState
       }
 
       // Build updated nutrients with edited values
-      final updatedNutrients = widget.card.nutrients.where((original) {
-        return _nutrientControllers[original.name]?.text.trim().isNotEmpty ??
+      final updatedNutrients = widget.card.nutrients
+          .where((original) {
+            return _nutrientControllers[original.name]?.text
+                    .trim()
+                    .isNotEmpty ??
             false;
-      }).map((original) {
+          })
+          .map((original) {
         final controller = _nutrientControllers[original.name];
         if (controller == null) return original;
         final newValue = double.tryParse(controller.text.trim());
         if (newValue == null) {
-          throw FormatException('Enter a valid number for ${original.name}.');
+              throw FormatException(
+                'Enter a valid number for ${original.name}.',
+              );
         }
         return original.copyWith(value: newValue);
-      }).toList();
+          })
+          .toList();
 
       // Parse multiline recommendations
       List<String> parseLines(String key) {
-        return _controllers[key]!
-            .text
+        return _controllers[key]!.text
             .split('\n')
             .map((s) => s.trim())
             .where((s) => s.isNotEmpty)
@@ -482,10 +502,8 @@ class _SoilHealthCardReviewScreenState
             ? _controllers['location']!.text.trim()
             : null,
         nutrients: updatedNutrients,
-        fertilizerRecommendations:
-            parseLines('fertilizerRecommendations'),
-        nutrientRecommendations:
-            parseLines('nutrientRecommendations'),
+        fertilizerRecommendations: parseLines('fertilizerRecommendations'),
+        nutrientRecommendations: parseLines('nutrientRecommendations'),
         cropRecommendations: parseLines('cropRecommendations'),
         isVerified: true,
         isCurrent: true,
@@ -500,8 +518,7 @@ class _SoilHealthCardReviewScreenState
           localFilePath: widget.sourceFilePath,
         );
       } else {
-        await appState.updateSoilHealthCard(
-            verifiedCard.fieldId, verifiedCard);
+        await appState.updateSoilHealthCard(verifiedCard.fieldId, verifiedCard);
       }
 
       if (mounted) {
@@ -509,13 +526,12 @@ class _SoilHealthCardReviewScreenState
           SnackBar(
             content: const Row(
               children: [
-                Icon(Icons.verified_rounded,
-                    color: Colors.white, size: 18),
+                Icon(Icons.verified_rounded, color: Colors.white, size: 18),
                 SizedBox(width: 8),
                 Text('Soil Health Card saved & verified ✓'),
               ],
             ),
-            backgroundColor: AppTheme.primaryGreen,
+            backgroundColor: AppTheme.primaryBlue,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),

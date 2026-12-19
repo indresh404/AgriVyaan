@@ -7,6 +7,7 @@
 CREATE TABLE IF NOT EXISTS users (
     fid UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     auth_id UUID UNIQUE REFERENCES auth.users(id) ON DELETE CASCADE,
+    phone_no VARCHAR(20),
     phone VARCHAR(20),
     name VARCHAR(255) NOT NULL DEFAULT 'Farmer',
     location TEXT DEFAULT 'Wardha, Maharashtra',
@@ -18,6 +19,21 @@ CREATE TABLE IF NOT EXISTS users (
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_no VARCHAR(20);
+
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'users'
+          AND column_name = 'phone'
+    ) THEN
+        EXECUTE 'UPDATE public.users SET phone_no = COALESCE(phone_no, phone) WHERE phone IS NOT NULL';
+    END IF;
+END $$;
 
 ALTER TABLE users ENABLE ROW LEVEL SECURITY;
 
@@ -107,6 +123,25 @@ CREATE TABLE IF NOT EXISTS soil_health (
 ALTER TABLE soil_health ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Allow all access on soil_health" ON soil_health FOR ALL USING (true) WITH CHECK (true);
 GRANT SELECT, INSERT, UPDATE, DELETE ON soil_health TO anon, authenticated;
+
+-- Private storage for uploaded soil reports; file access is limited to the field owner.
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('soil-reports', 'soil-reports', false)
+ON CONFLICT (id) DO UPDATE SET public = false;
+
+DROP POLICY IF EXISTS "Farmers can upload own soil reports" ON storage.objects;
+CREATE POLICY "Farmers can upload own soil reports"
+ON storage.objects FOR INSERT TO authenticated
+WITH CHECK (
+    bucket_id = 'soil-reports'
+    AND EXISTS (
+        SELECT 1
+        FROM public.fields f
+        JOIN public.users u ON u.fid = f.fid
+        WHERE f.fieldid::text = (storage.foldername(name))[1]
+          AND u.auth_id = auth.uid()
+    )
+);
 
 -- 5. TRIGGER: auto-update updated_at on users
 CREATE OR REPLACE FUNCTION update_updated_at_column()

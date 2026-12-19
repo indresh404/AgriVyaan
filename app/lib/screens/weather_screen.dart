@@ -687,7 +687,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
     if (optimalSlots.length >= moderateSlots.length &&
         optimalSlots.length >= unfavourableSlots.length) {
       dominantLabel = 'Optimal';
-      dominantColor = Colors.green;
+      dominantColor = Colors.blue;
     } else if (unfavourableSlots.length >= optimalSlots.length &&
         unfavourableSlots.length >= moderateSlots.length) {
       dominantLabel = 'Unfavourable';
@@ -800,8 +800,8 @@ class _WeatherScreenState extends State<WeatherScreen> {
 
     switch (slot.condition) {
       case SprayingCondition.optimal:
-        chipColor = Colors.green.shade100;
-        textColor = Colors.green.shade800;
+        chipColor = Colors.blue.shade100;
+        textColor = Colors.blue.shade800;
         break;
       case SprayingCondition.moderate:
         chipColor = Colors.amber.shade100;

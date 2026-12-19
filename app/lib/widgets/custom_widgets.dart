@@ -19,7 +19,7 @@ class HealthScoreCircle extends StatelessWidget {
   Widget build(BuildContext context) {
     final diff = score - prevScore;
     final isImprovement = diff >= 0;
-    Color scoreColor = Colors.green.shade700;
+    Color scoreColor = Colors.blue.shade700;
     if (score < 60) {
       scoreColor = Colors.red.shade700;
     } else if (score < 80) {
@@ -74,14 +74,18 @@ class HealthScoreCircle extends StatelessWidget {
             children: [
               Icon(
                 isImprovement ? Icons.arrow_upward : Icons.arrow_downward,
-                color: isImprovement ? Colors.green.shade700 : Colors.red.shade700,
+                color: isImprovement
+                    ? Colors.blue.shade700
+                    : Colors.red.shade700,
                 size: 16,
               ),
               const SizedBox(width: 2),
               Text(
                 '${isImprovement ? "+" : ""}$diff since last scan',
                 style: TextStyle(
-                  color: isImprovement ? Colors.green.shade700 : Colors.red.shade700,
+                  color: isImprovement
+                      ? Colors.blue.shade700
+                      : Colors.red.shade700,
                   fontWeight: FontWeight.w600,
                   fontSize: 13,
                 ),
@@ -91,10 +95,7 @@ class HealthScoreCircle extends StatelessWidget {
         else
           Text(
             'Stable health score',
-            style: TextStyle(
-              color: Colors.grey.shade600,
-              fontSize: 13,
-            ),
+            style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
           ),
       ],
     );
@@ -207,17 +208,20 @@ class _InteractiveZoneMapState extends State<InteractiveZoneMap> {
             final zone = widget.zones[idx];
             final isSelected = _selectedIndex == idx;
             
-            Color cardColor = Colors.green.shade50;
-            Color borderColor = Colors.green.shade200;
-            Color textColor = Colors.green.shade800;
+            Color cardColor = Colors.blue.shade50;
+            Color borderColor = Colors.blue.shade200;
+            Color textColor = Colors.blue.shade800;
             IconData icon = Icons.check_circle_outline;
 
-            if (zone.status.toLowerCase().contains('moisture') || zone.status.toLowerCase().contains('water')) {
+            if (zone.status.toLowerCase().contains('moisture') ||
+                zone.status.toLowerCase().contains('water')) {
               cardColor = Colors.blue.shade50;
               borderColor = Colors.blue.shade200;
               textColor = Colors.blue.shade800;
               icon = Icons.opacity;
-            } else if (zone.status.toLowerCase().contains('disease') || zone.status.toLowerCase().contains('pest') || zone.status.toLowerCase().contains('stress')) {
+            } else if (zone.status.toLowerCase().contains('disease') ||
+                zone.status.toLowerCase().contains('pest') ||
+                zone.status.toLowerCase().contains('stress')) {
               cardColor = Colors.orange.shade50;
               borderColor = Colors.orange.shade300;
               textColor = Colors.orange.shade800;
@@ -251,7 +255,7 @@ class _InteractiveZoneMapState extends State<InteractiveZoneMap> {
                             color: textColor.withOpacity(0.2),
                             blurRadius: 8,
                             offset: const Offset(0, 4),
-                          )
+                          ),
                         ]
                       : null,
                 ),
@@ -285,7 +289,10 @@ class _InteractiveZoneMapState extends State<InteractiveZoneMap> {
                         ),
                         const SizedBox(height: 2),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.white.withOpacity(0.8),
                             borderRadius: BorderRadius.circular(4),
@@ -302,7 +309,7 @@ class _InteractiveZoneMapState extends State<InteractiveZoneMap> {
                           ),
                         ),
                       ],
-                    )
+                    ),
                   ],
                 ),
               ),
@@ -328,7 +335,7 @@ class CustomTrendChart extends StatelessWidget {
     required this.labels,
     this.title = 'Trend Indicator',
     this.height = 140,
-    this.lineColor = Colors.green,
+    this.lineColor = Colors.blue,
   });
 
   @override
@@ -370,11 +377,17 @@ class CustomTrendChart extends StatelessWidget {
                     children: [
                       Text(
                         '${values.reduce(math.max).toStringAsFixed(0)}',
-                        style: TextStyle(fontSize: 10, color: Colors.grey.shade600),
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: Colors.grey.shade600,
+                        ),
                       ),
                       Text(
                         '${values.reduce(math.min).toStringAsFixed(0)}',
-                        style: TextStyle(fontSize: 10, color: Colors.grey.shade600),
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: Colors.grey.shade600,
+                        ),
                       ),
                     ],
                   ),
@@ -403,7 +416,7 @@ class CustomTrendChart extends StatelessWidget {
                   ),
                 ),
               ],
-            )
+            ),
           ],
         ),
       ),
@@ -503,7 +516,7 @@ class BeforeAfterCard extends StatelessWidget {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: Colors.green.shade100, width: 1.5),
+        side: BorderSide(color: Colors.blue.shade100, width: 1.5),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -512,7 +525,7 @@ class BeforeAfterCard extends StatelessWidget {
           // Header Banner
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            color: Colors.green.shade700,
+            color: Colors.blue.shade700,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -566,22 +579,36 @@ class BeforeAfterCard extends StatelessWidget {
                                 (e) => Padding(
                                   padding: const EdgeInsets.only(bottom: 4.0),
                                   child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
                                     children: [
                                       Text(
                                         e.key,
-                                        style: const TextStyle(fontSize: 12, color: Colors.black54),
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: Colors.black54,
+                                        ),
                                       ),
                                       Text(
                                         e.value,
-                                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.red),
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          color: Colors.red,
+                                        ),
                                       ),
                                     ],
                                   ),
                                 ),
                               )
                             else
-                              const Text('Low Soil Moisture (27%)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                              const Text(
+                                'Low Soil Moisture (27%)',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                           ],
                         ),
                       ),
@@ -589,8 +616,14 @@ class BeforeAfterCard extends StatelessWidget {
                     
                     // Arrow symbol
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 24.0),
-                      child: Icon(Icons.arrow_forward_rounded, color: Colors.grey.shade400),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8.0,
+                        vertical: 24.0,
+                      ),
+                      child: Icon(
+                        Icons.arrow_forward_rounded,
+                        color: Colors.grey.shade400,
+                      ),
                     ),
 
                     // After Column
@@ -598,9 +631,15 @@ class BeforeAfterCard extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: hasOutcome ? Colors.green.shade50 : Colors.grey.shade100,
+                          color: hasOutcome
+                              ? Colors.blue.shade50
+                              : Colors.grey.shade100,
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: hasOutcome ? Colors.green.shade200 : Colors.grey.shade300),
+                          border: Border.all(
+                            color: hasOutcome
+                                ? Colors.blue.shade200
+                                : Colors.grey.shade300,
+                          ),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -610,7 +649,9 @@ class BeforeAfterCard extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
-                                color: hasOutcome ? Colors.green.shade800 : Colors.grey.shade600,
+                                color: hasOutcome
+                                    ? Colors.blue.shade800
+                                    : Colors.grey.shade600,
                               ),
                             ),
                             const SizedBox(height: 6),
@@ -619,15 +660,23 @@ class BeforeAfterCard extends StatelessWidget {
                                 (e) => Padding(
                                   padding: const EdgeInsets.only(bottom: 4.0),
                                   child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
                                     children: [
                                       Text(
                                         e.key,
-                                        style: const TextStyle(fontSize: 12, color: Colors.black54),
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: Colors.black54,
+                                        ),
                                       ),
                                       Text(
                                         e.value,
-                                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.green.shade700),
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          color: Colors.blue.shade700,
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -668,7 +717,11 @@ class BeforeAfterCard extends StatelessWidget {
                           color: Colors.orange.shade100,
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(Icons.build_circle, color: Colors.orange.shade800, size: 18),
+                        child: Icon(
+                          Icons.build_circle,
+                          color: Colors.orange.shade800,
+                          size: 18,
+                        ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -677,15 +730,23 @@ class BeforeAfterCard extends StatelessWidget {
                           children: [
                             Text(
                               'FARMER ACTION RECORDED',
-                              style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.grey.shade600),
+                              style: TextStyle(
+                                fontSize: 9,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.grey.shade600,
+                              ),
                             ),
                             Text(
                               actionTaken,
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.black87),
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.black87,
+                              ),
                             ),
                           ],
                         ),
-                      )
+                      ),
                     ],
                   ),
                 ),
@@ -694,12 +755,12 @@ class BeforeAfterCard extends StatelessWidget {
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      const Icon(Icons.verified, color: Colors.green, size: 18),
+                      const Icon(Icons.verified, color: Colors.blue, size: 18),
                       const SizedBox(width: 6),
                       Text(
                         'Verified Improvement Outcome Detected!',
                         style: TextStyle(
-                          color: Colors.green.shade800,
+                          color: Colors.blue.shade800,
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
                         ),
@@ -737,9 +798,9 @@ class SprayingConditionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Color cardColor = Colors.green.shade50;
-    Color borderColor = Colors.green.shade200;
-    Color mainColor = Colors.green.shade700;
+    Color cardColor = Colors.blue.shade50;
+    Color borderColor = Colors.blue.shade200;
+    Color mainColor = Colors.blue.shade700;
     IconData icon = Icons.check_circle;
     String statusText = 'RECOMMENDED';
 
@@ -787,7 +848,10 @@ class SprayingConditionCard extends StatelessWidget {
                         ),
                         Text(
                           'Weather Spraying Window',
-                          style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey.shade700,
+                          ),
                         ),
                       ],
                     ),
@@ -806,15 +870,27 @@ class SprayingConditionCard extends StatelessWidget {
                 if (bestWindow.isNotEmpty && bestWindow.toLowerCase() != 'none')
                   Row(
                     children: [
-                      Icon(Icons.access_time_filled, color: Colors.grey.shade700, size: 16),
+                      Icon(
+                        Icons.access_time_filled,
+                        color: Colors.grey.shade700,
+                        size: 16,
+                      ),
                       const SizedBox(width: 6),
                       Text(
                         'Best Window: ',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey.shade700),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.grey.shade700,
+                        ),
                       ),
                       Text(
                         bestWindow,
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.green.shade800),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.blue.shade800,
+                        ),
                       ),
                     ],
                   ),
@@ -826,13 +902,28 @@ class SprayingConditionCard extends StatelessWidget {
           
           // Weather metrics grid
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12.0, horizontal: 16.0),
+            padding: const EdgeInsets.symmetric(
+              vertical: 12.0,
+              horizontal: 16.0,
+            ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
-                _buildMetricColumn(Icons.umbrella, '${rainProb.toStringAsFixed(0)}%', 'Rain'),
-                _buildMetricColumn(Icons.air, '${windSpeed.toStringAsFixed(0)} km/h', 'Wind'),
-                _buildMetricColumn(Icons.water_drop, '${humidity.toStringAsFixed(0)}%', 'Humidity'),
+                _buildMetricColumn(
+                  Icons.umbrella,
+                  '${rainProb.toStringAsFixed(0)}%',
+                  'Rain',
+                ),
+                _buildMetricColumn(
+                  Icons.air,
+                  '${windSpeed.toStringAsFixed(0)} km/h',
+                  'Wind',
+                ),
+                _buildMetricColumn(
+                  Icons.water_drop,
+                  '${humidity.toStringAsFixed(0)}%',
+                  'Humidity',
+                ),
               ],
             ),
           ),
@@ -843,14 +934,20 @@ class SprayingConditionCard extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
               color: Colors.white.withOpacity(0.5),
-              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(16)),
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(16),
+              ),
             ),
             child: Text(
               'Notice: Spray timings are weather-based guidelines. Consult product label.',
-              style: TextStyle(fontSize: 10, fontStyle: FontStyle.italic, color: Colors.grey.shade800),
+              style: TextStyle(
+                fontSize: 10,
+                fontStyle: FontStyle.italic,
+                color: Colors.grey.shade800,
+              ),
               textAlign: TextAlign.center,
             ),
-          )
+          ),
         ],
       ),
     );
@@ -861,8 +958,14 @@ class SprayingConditionCard extends StatelessWidget {
       children: [
         Icon(icon, color: Colors.grey.shade700, size: 20),
         const SizedBox(height: 4),
-        Text(value, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-        Text(label, style: TextStyle(fontSize: 10, color: Colors.grey.shade600)),
+        Text(
+          value,
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+        ),
+        Text(
+          label,
+          style: TextStyle(fontSize: 10, color: Colors.grey.shade600),
+        ),
       ],
     );
   }

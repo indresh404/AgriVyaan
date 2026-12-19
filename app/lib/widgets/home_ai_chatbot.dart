@@ -1,12 +1,8 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:audioplayers/audioplayers.dart';
-import 'package:record/record.dart';
-import 'package:path_provider/path_provider.dart';
-import 'dart:io';
+
 import '../services/app_state.dart';
 import '../services/sarvam_service.dart';
-import '../utils/app_theme.dart';
 
 class HomeAiChatbot extends StatefulWidget {
   const HomeAiChatbot({super.key});
@@ -16,13 +12,12 @@ class HomeAiChatbot extends StatefulWidget {
 }
 
 class _HomeAiChatbotState extends State<HomeAiChatbot> {
+  static const _voiceGreen = Color(0xFF078A48);
+
   final TextEditingController _inputController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   final AudioPlayer _audioPlayer = AudioPlayer();
-  final AudioRecorder _audioRecorder = AudioRecorder();
 
-  final List<Map<String, dynamic>> _messages = [];
-  bool _isRecording = false;
   bool _isPlayingAudio = false;
   bool _isLoadingAi = false;
   String? _currentlyPlayingMsgId;
@@ -57,7 +52,7 @@ class _HomeAiChatbotState extends State<HomeAiChatbot> {
         appState.addChatMessage({
           'id': 'welcome_msg',
           'isUser': false,
-          'text': 'Welcome to Agrivyaan! I am your AI Farming Assistant. Ask me anything about farming, or say "how to use" to learn about app features. You can speak in Hindi, Marathi, Gujarati, Punjabi, Kannada, or Telugu!',
+          'text': 'Welcome to Agrivyaan! I am your AI Farming Assistant. Ask me anything about farming, or say "how to use" to learn about app features. I can reply in Hindi, Marathi, Gujarati, Punjabi, Kannada, or Telugu with Sarvam voice.',
           'timestamp': DateTime.now().toIso8601String(),
         });
       }
@@ -67,7 +62,6 @@ class _HomeAiChatbotState extends State<HomeAiChatbot> {
   @override
   void dispose() {
     _audioPlayer.dispose();
-    _audioRecorder.dispose();
     _inputController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -110,11 +104,13 @@ class _HomeAiChatbotState extends State<HomeAiChatbot> {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                colors: [AppTheme.primaryGreen, Colors.green.shade700],
+                colors: [_voiceGreen, Colors.green.shade700],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(18),
+              ),
             ),
             child: Row(
               children: [
@@ -124,7 +120,11 @@ class _HomeAiChatbotState extends State<HomeAiChatbot> {
                     color: Colors.white.withOpacity(0.2),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.psychology, color: Colors.white, size: 22),
+                  child: const Icon(
+                    Icons.psychology,
+                    color: Colors.white,
+                    size: 22,
+                  ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -133,16 +133,18 @@ class _HomeAiChatbotState extends State<HomeAiChatbot> {
                     children: [
                       Row(
                         children: [
-                          Expanded(child: Text(
-                            appState.translate('ai_assistant'),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
+                          Expanded(
+                            child: Text(
+                              appState.translate('ai_assistant'),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          )),
+                          ),
                         ],
                       ),
                       Text(
@@ -160,7 +162,10 @@ class _HomeAiChatbotState extends State<HomeAiChatbot> {
                 // Language Dropdown selector right inside chatbot
                 PopupMenuButton<String>(
                   icon: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.white.withOpacity(0.2),
                       borderRadius: BorderRadius.circular(12),
@@ -168,7 +173,11 @@ class _HomeAiChatbotState extends State<HomeAiChatbot> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.translate, color: Colors.white, size: 14),
+                        const Icon(
+                          Icons.translate,
+                          color: Colors.white,
+                          size: 14,
+                        ),
                         const SizedBox(width: 4),
                         Text(
                           lang.toUpperCase(),
@@ -178,7 +187,11 @@ class _HomeAiChatbotState extends State<HomeAiChatbot> {
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-                        const Icon(Icons.arrow_drop_down, color: Colors.white, size: 16),
+                        const Icon(
+                          Icons.arrow_drop_down,
+                          color: Colors.white,
+                          size: 16,
+                        ),
                       ],
                     ),
                   ),
@@ -196,12 +209,18 @@ class _HomeAiChatbotState extends State<HomeAiChatbot> {
                             Text(
                               l['label']!,
                               style: TextStyle(
-                                fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
-                                color: isSel ? AppTheme.primaryGreen : Colors.black87,
+                                fontWeight: isSel
+                                    ? FontWeight.bold
+                                    : FontWeight.normal,
+                                color: isSel ? _voiceGreen : Colors.black87,
                               ),
                             ),
                             if (isSel)
-                              const Icon(Icons.check, color: AppTheme.primaryGreen, size: 16),
+                              const Icon(
+                                Icons.check,
+                                color: _voiceGreen,
+                                size: 16,
+                              ),
                           ],
                         ),
                       );
@@ -210,7 +229,11 @@ class _HomeAiChatbotState extends State<HomeAiChatbot> {
                 ),
                 const SizedBox(width: 4),
                 IconButton(
-                  icon: const Icon(Icons.delete_outline, color: Colors.white, size: 18),
+                  icon: const Icon(
+                    Icons.delete_outline,
+                    color: Colors.white,
+                    size: 18,
+                  ),
                   tooltip: 'Clear History',
                   onPressed: () {
                     appState.clearChatHistory();
@@ -232,23 +255,33 @@ class _HomeAiChatbotState extends State<HomeAiChatbot> {
                 final msg = messagesList[index];
                 final isUser = msg['isUser'] as bool;
                 final msgId = msg['id'] as String;
-                final isThisPlaying = _currentlyPlayingMsgId == msgId && _isPlayingAudio;
+                final isThisPlaying =
+                    _currentlyPlayingMsgId == msgId && _isPlayingAudio;
 
                 return Align(
-                  alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+                  alignment: isUser
+                      ? Alignment.centerRight
+                      : Alignment.centerLeft,
                   child: Container(
                     margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    constraints: BoxConstraints(
+                      maxWidth: MediaQuery.of(context).size.width * 0.78,
+                    ),
                     decoration: BoxDecoration(
-                      color: isUser ? AppTheme.primaryGreen : Colors.grey.shade100,
+                      color: isUser ? _voiceGreen : Colors.grey.shade100,
                       borderRadius: BorderRadius.only(
                         topLeft: const Radius.circular(16),
                         topRight: const Radius.circular(16),
                         bottomLeft: Radius.circular(isUser ? 16 : 2),
                         bottomRight: Radius.circular(isUser ? 2 : 16),
                       ),
-                      border: isUser ? null : Border.all(color: Colors.grey.shade300),
+                      border: isUser
+                          ? null
+                          : Border.all(color: Colors.grey.shade300),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -264,23 +297,38 @@ class _HomeAiChatbotState extends State<HomeAiChatbot> {
                         if (!isUser) ...[
                           const SizedBox(height: 6),
                           InkWell(
-                            onTap: () => _toggleTtsAudio(msg['text'] as String, msgId, lang),
+                            onTap: () => _toggleTtsAudio(
+                              msg['text'] as String,
+                              msgId,
+                              lang,
+                            ),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
                               decoration: BoxDecoration(
-                                color: isThisPlaying ? Colors.amber.shade100 : Colors.green.shade50,
+                                color: isThisPlaying
+                                    ? Colors.amber.shade100
+                                    : Colors.green.shade50,
                                 borderRadius: BorderRadius.circular(10),
                                 border: Border.all(
-                                  color: isThisPlaying ? Colors.amber.shade600 : Colors.green.shade300,
+                                  color: isThisPlaying
+                                      ? Colors.amber.shade600
+                                      : Colors.green.shade300,
                                 ),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Icon(
-                                    isThisPlaying ? Icons.stop_circle : Icons.volume_up,
+                                    isThisPlaying
+                                        ? Icons.stop_circle
+                                        : Icons.volume_up,
                                     size: 14,
-                                    color: isThisPlaying ? Colors.amber.shade900 : Colors.green.shade800,
+                                    color: isThisPlaying
+                                        ? Colors.amber.shade900
+                                        : Colors.green.shade800,
                                   ),
                                   const SizedBox(width: 4),
                                   Text(
@@ -290,7 +338,9 @@ class _HomeAiChatbotState extends State<HomeAiChatbot> {
                                     style: TextStyle(
                                       fontSize: 10.5,
                                       fontWeight: FontWeight.bold,
-                                      color: isThisPlaying ? Colors.amber.shade900 : Colors.green.shade800,
+                                      color: isThisPlaying
+                                          ? Colors.amber.shade900
+                                          : Colors.green.shade800,
                                     ),
                                   ),
                                 ],
@@ -315,47 +365,19 @@ class _HomeAiChatbotState extends State<HomeAiChatbot> {
                   const SizedBox(
                     width: 14,
                     height: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.primaryGreen),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: _voiceGreen,
+                    ),
                   ),
                   const SizedBox(width: 8),
                   Text(
                     'Preparing your answer...',
-                    style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: Colors.grey.shade600),
-                  ),
-                ],
-              ),
-            ),
-
-          // Voice Recording Status Banner
-          if (_isRecording)
-            Container(
-              margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: Colors.red.shade50,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.red.shade200),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 10,
-                    height: 10,
-                    decoration: const BoxDecoration(
-                      color: Colors.red,
-                      shape: BoxShape.circle,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontStyle: FontStyle.italic,
+                      color: Colors.grey.shade600,
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      appState.translate('listening'),
-                      style: const TextStyle(color: Colors.red, fontSize: 12, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                  InkWell(
-                    onTap: () => _stopVoiceRecording(appState),
-                    child: const Icon(Icons.check_circle, color: Colors.red, size: 22),
                   ),
                 ],
               ),
@@ -374,7 +396,10 @@ class _HomeAiChatbotState extends State<HomeAiChatbot> {
                   child: ActionChip(
                     label: Text(
                       quickPrompts[idx],
-                      style: const TextStyle(fontSize: 11, color: Colors.black87),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Colors.black87,
+                      ),
                     ),
                     backgroundColor: Colors.grey.shade50,
                     side: BorderSide(color: Colors.green.shade200),
@@ -394,46 +419,23 @@ class _HomeAiChatbotState extends State<HomeAiChatbot> {
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             decoration: BoxDecoration(
               color: Colors.grey.shade50,
-              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(18)),
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(18),
+              ),
               border: Border(top: BorderSide(color: Colors.grey.shade200)),
             ),
             child: Row(
               children: [
-                // Speech-to-Text Microphone Button
-                GestureDetector(
-                  onTap: () {
-                    if (_isRecording) {
-                      _stopVoiceRecording(appState);
-                    } else {
-                      _startVoiceRecording(appState);
-                    }
-                  },
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: _isRecording ? Colors.red : AppTheme.primaryGreenSurface,
-                      shape: BoxShape.circle,
-                      boxShadow: _isRecording
-                          ? [BoxShadow(color: Colors.red.withOpacity(0.4), blurRadius: 8, spreadRadius: 2)]
-                          : null,
-                    ),
-                    child: Icon(
-                      _isRecording ? Icons.mic : Icons.mic_none,
-                      color: _isRecording ? Colors.white : AppTheme.primaryGreen,
-                      size: 20,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-
                 // Text Input
                 Expanded(
                   child: TextField(
                     controller: _inputController,
                     decoration: InputDecoration(
-                      hintText: appState.translate('type_or_speak'),
-                      hintStyle: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+                      hintText: appState.translate('type_question'),
+                      hintStyle: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey.shade500,
+                      ),
                       border: InputBorder.none,
                       contentPadding: const EdgeInsets.symmetric(horizontal: 8),
                     ),
@@ -447,7 +449,11 @@ class _HomeAiChatbotState extends State<HomeAiChatbot> {
 
                 // Send Button
                 IconButton(
-                  icon: const Icon(Icons.send_rounded, color: AppTheme.primaryGreen, size: 22),
+                  icon: const Icon(
+                    Icons.send_rounded,
+                    color: _voiceGreen,
+                    size: 22,
+                  ),
                   onPressed: () {
                     final text = _inputController.text.trim();
                     if (text.isNotEmpty) {
@@ -466,7 +472,7 @@ class _HomeAiChatbotState extends State<HomeAiChatbot> {
   void _sendMessage(String query, AppState appState) async {
     if (_isLoadingAi || query.trim().isEmpty) return;
     final msgId = DateTime.now().millisecondsSinceEpoch.toString();
-    
+
     appState.addChatMessage({
       'id': 'user_$msgId',
       'isUser': true,
@@ -493,7 +499,8 @@ class _HomeAiChatbotState extends State<HomeAiChatbot> {
       shouldPlayAudio = true;
     } catch (error, stackTrace) {
       debugPrint('Chatbot response error: $error\n$stackTrace');
-      response = 'Sorry, I couldn’t prepare a response right now. Please try again.';
+      response =
+          'Sorry, I couldn’t prepare a response right now. Please try again.';
     } finally {
       if (mounted) {
         setState(() => _isLoadingAi = false);
@@ -517,83 +524,6 @@ class _HomeAiChatbotState extends State<HomeAiChatbot> {
     }
   }
 
-  void _startVoiceRecording(AppState appState) async {
-    try {
-      if (await _audioRecorder.hasPermission()) {
-        final dir = await getTemporaryDirectory();
-        final path = '${dir.path}/sarvam_speech.wav';
-
-        await _audioRecorder.start(
-          const RecordConfig(encoder: AudioEncoder.wav, sampleRate: 16000),
-          path: path,
-        );
-
-        setState(() {
-          _isRecording = true;
-        });
-
-        // Auto stop after 5 seconds
-        Timer(const Duration(seconds: 5), () {
-          if (_isRecording && mounted) {
-            _stopVoiceRecording(appState);
-          }
-        });
-      } else {
-        _simulateVoiceInput(appState);
-      }
-    } catch (e) {
-      debugPrint('Audio recording error: $e. Falling back to voice simulation...');
-      _simulateVoiceInput(appState);
-    }
-  }
-
-  void _stopVoiceRecording(AppState appState) async {
-    if (!_isRecording) return;
-    setState(() {
-      _isRecording = false;
-    });
-
-    try {
-      final path = await _audioRecorder.stop();
-      if (path != null) {
-        final file = File(path);
-        if (await file.exists()) {
-          final bytes = await file.readAsBytes();
-          // Call Sarvam STT API
-          final transcript = await _sarvamService.speechToText(
-            audioBytes: bytes,
-            languageCode: appState.currentLanguage,
-          );
-
-          if (transcript != null && transcript.trim().isNotEmpty) {
-            _sendMessage(transcript, appState);
-            return;
-          }
-        }
-      }
-    } catch (e) {
-      debugPrint('Error stopping recording/STT: $e');
-    }
-
-    _simulateVoiceInput(appState);
-  }
-
-  void _simulateVoiceInput(AppState appState) {
-    setState(() {
-      _isRecording = false;
-    });
-    final lang = appState.currentLanguage;
-    String sampleVoiceQuery = appState.translate('prompt_health');
-    if (lang == 'hi') {
-      sampleVoiceQuery = 'मेरे खेत में क्या समस्या है?';
-    } else if (lang == 'mr') {
-      sampleVoiceQuery = 'माझ्या शेतात काय अडचण आहे?';
-    } else if (lang == 'gu') {
-      sampleVoiceQuery = 'મારા ખેતરમાં શું તકલીફ છે?';
-    }
-    _sendMessage(sampleVoiceQuery, appState);
-  }
-
   void _toggleTtsAudio(String text, String msgId, String langCode) async {
     if (_currentlyPlayingMsgId == msgId && _isPlayingAudio) {
       await _audioPlayer.stop();
@@ -610,30 +540,38 @@ class _HomeAiChatbotState extends State<HomeAiChatbot> {
       _currentlyPlayingMsgId = msgId;
     });
 
-    // Request Sarvam TTS Audio
-    final audioBytes = await _sarvamService.textToSpeech(
-      text: text,
-      languageCode: langCode,
-    );
-
-    if (audioBytes != null && mounted) {
-      try {
-        await _audioPlayer.play(BytesSource(audioBytes));
-      } catch (e) {
-        debugPrint('Error playing Sarvam audio: $e');
-        setState(() {
-          _isPlayingAudio = false;
-          _currentlyPlayingMsgId = null;
-        });
+    try {
+      final audioBytes = await _sarvamService.textToSpeech(
+        text: text,
+        languageCode: langCode,
+      );
+      if (audioBytes == null) {
+        throw const SarvamApiException('Sarvam returned no speech audio.');
       }
-    } else {
       if (mounted) {
+        await _audioPlayer.play(
+          BytesSource(audioBytes, mimeType: 'audio/wav'),
+        );
+      }
+    } catch (e) {
+      debugPrint('Sarvam voice reply failed: $e');
+      if (mounted) {
+        _showVoiceError('Voice reply failed: $e');
         setState(() {
           _isPlayingAudio = false;
           _currentlyPlayingMsgId = null;
         });
       }
     }
+  }
+
+  void _showVoiceError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+      );
   }
 
   void _scrollToBottom() {
