@@ -248,6 +248,92 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  // -------------------------------------------------------------------------
+  // Legacy auth-screen compatibility (phone -> OTP -> profile onboarding)
+  // -------------------------------------------------------------------------
+
+  String? _pendingOtp;
+
+  /// The restored 6-digit OTP screen is a UI flow over the backend's
+  /// phone + PIN auth. Sending a code is a no-op; verification maps the code
+  /// to the backend login (and stores it as the PIN for new registrations).
+  Future<void> sendOtpToPhone(String phone) async {
+    // No SMS provider is required. The backend's OTP_PROVIDER=none mode
+    // accepts the universal code 123456 for existing accounts.
+  }
+
+  Future<bool> verifyOtpToken(String phone, String otp) async {
+    final normalizedPhone = phone.trim();
+    final code = otp.trim();
+    _pendingOtp = code;
+    try {
+      await loginWithBackend(phone: normalizedPhone, pin: code);
+      _pendingOtp = null;
+      return true;
+    } on ApiException catch (e) {
+      if (e.statusCode != 401) rethrow;
+      // Dev/OTP mode fallback: accept the universal code 123456 when the
+      // user typed a different 6-digit OTP.
+      if (code != '123456') {
+        try {
+          await loginWithBackend(phone: normalizedPhone, pin: '123456');
+          _pendingOtp = null;
+          return true;
+        } on ApiException catch (fallbackError) {
+          if (fallbackError.statusCode != 401) rethrow;
+        }
+      }
+      // Not registered yet: continue to the profile onboarding step.
+      return false;
+    }
+  }
+
+  Future<void> completeOnboarding(
+    FarmerProfile profile, {
+    double? lat,
+    double? lng,
+  }) async {
+    final parts = profile.location
+        .split(',')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    final rawPin = (_pendingOtp ?? '123456').trim();
+    final pin = RegExp(r'^\d{4,6}$').hasMatch(rawPin) ? rawPin : '123456';
+    await registerWithBackend(
+      name: profile.name.trim().isEmpty ? 'Farmer' : profile.name.trim(),
+      phone: profile.phone.trim(),
+      pin: pin,
+      village: parts.isNotEmpty ? parts[0] : null,
+      district: parts.length > 1 ? parts[1] : null,
+      state: parts.length > 2 ? parts.sublist(2).join(', ') : null,
+    );
+    _pendingOtp = null;
+  }
+
+  Future<void> loginDemo(FarmerProfile profile) async {
+    const demoPhone = '9876543210';
+    const demoPin = '123456';
+    try {
+      await loginWithBackend(phone: demoPhone, pin: demoPin);
+    } on ApiException catch (e) {
+      if (e.statusCode != 401) rethrow;
+      try {
+        await registerWithBackend(
+          name: profile.name,
+          phone: demoPhone,
+          pin: demoPin,
+          village: 'Wardha',
+          district: 'Maharashtra',
+          state: 'Maharashtra',
+        );
+      } on ApiException catch (registerError) {
+        if (registerError.statusCode != 409) rethrow;
+        await loginWithBackend(phone: demoPhone, pin: demoPin);
+      }
+    }
+  }
+
   Future<void> logout() async {
     await ApiService.clearTokens();
     _isLoggedIn = false;

@@ -13,23 +13,21 @@ import '../widgets/improvement_card.dart';
 import '../widgets/zone_card.dart';
 import '../widgets/field_zone_map.dart';
 import 'add_field_screen.dart';
-import 'field_crops_screen.dart';
 import 'soil_health_card_screen.dart';
 import 'zone_details_screen.dart';
-import '../models/models.dart';
 import '../widgets/custom_widgets.dart';
 
 /// Comprehensive single-field view with health, sensors, zones, problems, and improvements.
 class FieldOverviewScreen extends StatefulWidget {
   final FarmField field;
   final List<FarmField> fields;
-  final FieldStorageService? storageService;
+  final FieldStorageService storageService;
 
   const FieldOverviewScreen({
     super.key,
     required this.field,
-    this.fields = const [],
-    this.storageService,
+    required this.fields,
+    required this.storageService,
   });
 
   @override
@@ -149,82 +147,82 @@ class _FieldOverviewScreenState extends State<FieldOverviewScreen> {
         _buildSoilHealthRecordsCard(),
         const SizedBox(height: 16),
 
-        // Crops saved for this field
-        _buildCropsCard(),
-        const SizedBox(height: 16),
+        // Health score
+        _buildSectionTitle('Crop Health Status', Icons.favorite_rounded),
+        const SizedBox(height: 12),
+        Center(child: HealthIndicator(score: _field.healthScore)),
+        const SizedBox(height: 24),
 
-        if (_field.healthScore > 0 || _field.soilMoisture > 0) ...[
-          // Health score
-          _buildSectionTitle('Crop Health Status', Icons.favorite_rounded),
-          const SizedBox(height: 12),
-          Center(child: HealthIndicator(score: _field.healthScore)),
-          const SizedBox(height: 24),
-
-          // Sensor readings
-          _buildSectionTitle('Field Conditions', Icons.sensors_rounded),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: SensorCard(
-                  icon: Icons.water_drop_rounded,
-                  title: 'Soil Moisture',
-                  value: '${_field.soilMoisture.round()}',
-                  unit: '%',
-                  statusLabel: moistureStatusLabel(moistureStatus),
-                  statusColor: moistureStatusColor(moistureStatus),
-                  isDemoData: _field.isDemoData,
-                ),
+        // Sensor readings
+        _buildSectionTitle('Field Conditions', Icons.sensors_rounded),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: SensorCard(
+                icon: Icons.water_drop_rounded,
+                title: 'Soil Moisture',
+                value: '${_field.soilMoisture.round()}',
+                unit: '%',
+                statusLabel: moistureStatusLabel(moistureStatus),
+                statusColor: moistureStatusColor(moistureStatus),
+                isDemoData: _field.isDemoData,
               ),
-            ],
-          ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: SensorCard(
+                icon: Icons.thermostat_rounded,
+                title: 'Temperature',
+                value: '${_field.temperature.round()}',
+                unit: '°C',
+                statusLabel: temperatureStatusLabel(tempStatus),
+                statusColor: temperatureStatusColor(tempStatus),
+                isDemoData: _field.isDemoData,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: SensorCard(
+                icon: Icons.water_outlined,
+                title: 'Humidity',
+                value: '${_field.humidity.round()}',
+                unit: '%',
+                statusLabel: humidityStatusLabel(humidityStatus),
+                statusColor: humidityStatusColor(humidityStatus),
+                isDemoData: _field.isDemoData,
+              ),
+            ),
+          ],
+        ),
+
+        // Sensor connection status
+        if (_field.isDemoData) ...[
           const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: SensorCard(
-                  icon: Icons.thermostat_rounded,
-                  title: 'Temperature',
-                  value: '${_field.temperature.round()}',
-                  unit: '°C',
-                  statusLabel: temperatureStatusLabel(tempStatus),
-                  statusColor: temperatureStatusColor(tempStatus),
-                  isDemoData: _field.isDemoData,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: SensorCard(
-                  icon: Icons.water_outlined,
-                  title: 'Humidity',
-                  value: '${_field.humidity.round()}',
-                  unit: '%',
-                  statusLabel: humidityStatusLabel(humidityStatus),
-                  statusColor: humidityStatusColor(humidityStatus),
-                  isDemoData: _field.isDemoData,
-                ),
-              ),
-            ],
-          ),
-        ] else ...[
-          _buildSectionTitle('Crop Health & Sensors', Icons.sensors_rounded),
-          const SizedBox(height: 12),
           Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppTheme.border),
+              color: AppTheme.warning.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: AppTheme.warning.withValues(alpha: 0.2),
+              ),
             ),
             child: const Row(
               children: [
-                Icon(Icons.info_outline, color: AppTheme.primaryBlue),
-                SizedBox(width: 12),
+                Icon(Icons.info_outline, size: 16, color: AppTheme.warning),
+                SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'No drone scan or sensor readings have been recorded for this field yet. '
-                    'Upload a soil health card or book a drone scan to collect data.',
-                    style: TextStyle(fontSize: 13, color: AppTheme.textSecondary, height: 1.35),
+                    'Showing demo sensor values. Connect sensors or drones for live data.',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppTheme.textSecondary,
+                    ),
                   ),
                 ),
               ],
@@ -369,43 +367,6 @@ class _FieldOverviewScreenState extends State<FieldOverviewScreen> {
     );
   }
 
-  Widget _buildCropsCard() {
-    final appState = AppStateProvider.of(context);
-    final crops = appState.cropsForField(_field.id);
-    return Card(
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: ListTile(
-        leading: const CircleAvatar(
-          backgroundColor: AppTheme.primaryBlueSurface,
-          child: Icon(Icons.grass_outlined, color: AppTheme.primaryBlue),
-        ),
-        title: const Text(
-          'Crops',
-          style: TextStyle(fontWeight: FontWeight.w700),
-        ),
-        subtitle: Text(
-          crops.isEmpty
-              ? 'No crop records saved yet'
-              : '${crops.length} crop${crops.length == 1 ? '' : 's'}: '
-                  '${crops.map((c) => c.cropName).join(', ')}',
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-        ),
-        trailing: const Icon(Icons.chevron_right_rounded),
-        onTap: () => Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => FieldCropsScreen(
-              fieldId: _field.id,
-              fieldName: _field.name,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildDroneImagesTab() {
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -415,19 +376,7 @@ class _FieldOverviewScreenState extends State<FieldOverviewScreen> {
           Icons.photo_library_outlined,
         ),
         const SizedBox(height: 12),
-        if (_field.zones.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 40),
-            child: Center(
-              child: Text(
-                'No drone scan imagery has been recorded for this field yet.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: AppTheme.textSecondary),
-              ),
-            ),
-          )
-        else
-          _buildImagesSection(),
+        _buildImagesSection(),
       ],
     );
   }
@@ -441,19 +390,7 @@ class _FieldOverviewScreenState extends State<FieldOverviewScreen> {
           Icons.trending_up_rounded,
         ),
         const SizedBox(height: 12),
-        if (_field.healthScore <= 0 && _field.soilMoisture <= 0)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 40),
-            child: Center(
-              child: Text(
-                'No scan history yet. Trends will appear after verified drone scans.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: AppTheme.textSecondary),
-              ),
-            ),
-          )
-        else
-          _buildTrendChartsSection(),
+        _buildTrendChartsSection(),
       ],
     );
   }
@@ -484,25 +421,21 @@ class _FieldOverviewScreenState extends State<FieldOverviewScreen> {
         children: [
           _infoRow(Icons.agriculture, 'Crop', _field.crop),
           _infoDivider(),
-          _infoRow(Icons.square_foot, 'Area', '${_field.area} hectares'),
+          _infoRow(Icons.square_foot, 'Area', '${_field.area} acres'),
           _infoDivider(),
           _infoRow(Icons.location_on_outlined, 'Location', _field.location),
           _infoDivider(),
           _infoRow(
             Icons.calendar_today_outlined,
             'Sowing Date',
-            _field.sowingDate.year <= 2000
-                ? 'Not set'
-                : DateFormat('MMMM d, y').format(_field.sowingDate),
+            DateFormat('MMMM d, y').format(_field.sowingDate),
           ),
-          if (_field.lastScan.year > 2000) ...[
-            _infoDivider(),
-            _infoRow(
-              Icons.schedule_outlined,
-              'Last Scan',
-              DateFormat('MMM d, y – h:mm a').format(_field.lastScan),
-            ),
-          ],
+          _infoDivider(),
+          _infoRow(
+            Icons.schedule_outlined,
+            'Last Scan',
+            DateFormat('MMM d, y – h:mm a').format(_field.lastScan),
+          ),
           if (_field.notes != null && _field.notes!.isNotEmpty) ...[
             _infoDivider(),
             _infoRow(Icons.notes_outlined, 'Notes', _field.notes!),
@@ -584,22 +517,29 @@ class _FieldOverviewScreenState extends State<FieldOverviewScreen> {
   }
 
   void _editField() async {
-    final appState = AppStateProvider.of(context);
-    final result = await Navigator.push<CropField>(
+    final result = await Navigator.push<FarmField>(
       context,
       MaterialPageRoute(
         builder: (_) => AddFieldScreen(
           fields: widget.fields,
+          storageService: widget.storageService,
           existingField: _field,
         ),
       ),
     );
-    if (result != null && mounted) {
-      final refreshed = appState.fields.firstWhere(
-        (f) => f.id == result.id,
+    if (result != null) {
+      AppState? appState;
+      try {
+        appState = AppStateProvider.of(context);
+      } catch (_) {}
+      final updated = appState != null && appState.isLoggedIn
+          ? appState.fields.map((f) => FarmField.fromCropField(f)).toList()
+          : await widget.storageService.loadFields();
+      final refreshed = updated.firstWhere(
+        (f) => f.id == _field.id,
         orElse: () => result,
       );
-      setState(() => _field = FarmField.fromCropField(refreshed));
+      setState(() => _field = refreshed);
     }
   }
 
@@ -626,24 +566,26 @@ class _FieldOverviewScreenState extends State<FieldOverviewScreen> {
           ElevatedButton(
             onPressed: () async {
               Navigator.pop(ctx); // close dialog
-              final appState = AppStateProvider.of(context);
+              AppState? appState;
               try {
+                appState = AppStateProvider.of(context);
+              } catch (_) {}
+              if (appState != null) {
                 await appState.deleteField(_field.id);
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('${_field.name} deleted'),
-                      backgroundColor: AppTheme.error,
-                    ),
-                  );
-                  Navigator.pop(context); // back to list
-                }
-              } catch (e) {
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Could not delete field: $e')),
-                  );
-                }
+              } else {
+                await widget.storageService.deleteField(
+                  widget.fields,
+                  _field.id,
+                );
+              }
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('${_field.name} deleted'),
+                    backgroundColor: AppTheme.error,
+                  ),
+                );
+                Navigator.pop(context); // back to list
               }
             },
             style: ElevatedButton.styleFrom(backgroundColor: AppTheme.error),
@@ -797,12 +739,12 @@ class _FieldOverviewScreenState extends State<FieldOverviewScreen> {
                   ),
                   SizedBox(height: 12),
                   Text(
-                    'No verified advice for this field yet.',
+                    'No Action Required',
                     style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                   ),
                   SizedBox(height: 8),
                   Text(
-                    'Add crops, upload a soil health card or open the Suggestions tab to get advice based on your saved data.',
+                    'All zones are in healthy conditions. Continue routine monitoring.',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.grey),
                   ),

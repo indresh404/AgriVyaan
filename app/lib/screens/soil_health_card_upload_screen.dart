@@ -450,11 +450,9 @@ class _SoilHealthCardUploadScreenState extends State<SoilHealthCardUploadScreen>
       setState(() => _state = _UploadState.processing);
 
       final isPdf = allowedExtensions.contains('pdf');
-      final backendFieldId = int.tryParse(widget.fieldId);
       _extractedValues = await _extractionService.extractValues(
         _selectedFilePath!,
         isPdf: isPdf,
-        fieldIdForBackend: backendFieldId,
       );
       setState(() => _state = _UploadState.done);
     } catch (e) {
@@ -510,8 +508,7 @@ class _SoilHealthCardUploadScreenState extends State<SoilHealthCardUploadScreen>
     }).toList();
     final appState = AppStateProvider.of(context);
     final extractedCard = SoilHealthCard(
-      id: _extractionService.lastDraftSoilId ??
-          'shc_${DateTime.now().millisecondsSinceEpoch}',
+      id: 'shc_${DateTime.now().millisecondsSinceEpoch}',
       fieldId: widget.fieldId,
       farmerName: appState.currentProfile?.name,
       location: appState.currentProfile?.location,

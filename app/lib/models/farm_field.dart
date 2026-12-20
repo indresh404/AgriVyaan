@@ -276,7 +276,7 @@ class FarmField {
       final alertsList = (c.activeAlerts as List?)?.map((a) => FieldProblem(
         title: a as String,
         severity: 'Medium',
-        description: a,
+        description: a as String,
       )).toList() ?? [];
 
       return FarmField(
@@ -286,18 +286,16 @@ class FarmField {
         fieldNumber: (c.fieldNumber as int?) ?? 1,
         crop: c.crop as String,
         area: (c.area as num).toDouble(),
-        latitude: (c.latitude as num?)?.toDouble() ?? 0.0,
-        longitude: (c.longitude as num?)?.toDouble() ?? 0.0,
-        location: (c.location as String?)?.isNotEmpty == true
-            ? c.location as String
-            : 'Location not set',
-        sowingDate: DateTime.tryParse(c.sowingDate as String) ?? DateTime(2000),
+        latitude: (c.latitude as double?) ?? 20.7453,
+        longitude: (c.longitude as double?) ?? 78.6022,
+        location: (c.location as String?)?.isNotEmpty == true ? c.location as String : 'Lat: ${c.latitude ?? 20.7453}, Long: ${c.longitude ?? 78.6022}',
+        sowingDate: DateTime.tryParse(c.sowingDate as String) ?? DateTime.now(),
         healthScore: (c.healthScore as num).toDouble(),
-        soilMoisture: zonesList.isNotEmpty ? zonesList.first.soilMoisture : 0.0,
-        temperature: zonesList.isNotEmpty ? zonesList.first.temperature : 0.0,
-        humidity: 0.0,
-        lastScan: DateTime(2000),
-        isDemoData: false,
+        soilMoisture: zonesList.isNotEmpty ? zonesList.first.soilMoisture : 45.0,
+        temperature: zonesList.isNotEmpty ? zonesList.first.temperature : 28.0,
+        humidity: 60.0,
+        lastScan: DateTime.now(),
+        isDemoData: true,
         zones: zonesList,
         problems: alertsList,
         improvements: const [

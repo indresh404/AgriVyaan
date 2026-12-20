@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/models.dart';
 import '../services/app_state.dart';
+import 'chat_screen.dart';
 
 class LibraryScreen extends StatefulWidget {
   final Function(Widget) onPushScreen;
@@ -386,11 +387,10 @@ class LibraryDetailsScreen extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(vertical: 14),
                       ),
                       onPressed: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              'Use the Voice AI tab or the Ask AI button to ask about ${item.name}.',
-                            ),
+                        onPushScreen(
+                          ChatScreen(
+                            prefilledPrompt:
+                                'How should I manage ${item.name} in my fields?',
                           ),
                         );
                       },
