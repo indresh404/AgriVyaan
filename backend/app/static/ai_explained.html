@@ -79,9 +79,9 @@
     <h2>4. Model metrics (from real evaluation files)</h2>
     <div class="grid">
       <div class="card">
-        <h3 style="margin-top:0">Training curves</h3>
+        <h3 style="margin-top:0">Real dataset evaluation (from evaluation files)</h3>
         <div class="chart-box"><canvas id="trainChart"></canvas></div>
-        <p class="note" id="trainNote" class="muted"></p>
+        <p class="note" id="trainNote">Loading real evaluation...</p>
       </div>
       <div class="card">
         <h3 style="margin-top:0">Per-class precision / recall</h3>
@@ -252,6 +252,35 @@ function renderMetrics(m) {
     document.getElementById('trainNote').textContent = 'No training metrics yet.';
   }
 
+  // Real dataset evaluation chart
+  try {
+    const by = evalm && evalm.sample_evaluation && evalm.sample_evaluation.by_class;
+    if (by) {
+      const keys = Object.keys(by);
+      const labels = keys.map(k => by[k].label || k);
+      const counts = keys.map(k => ((evalm.dataset && evalm.dataset.class_counts && evalm.dataset.class_counts[k]) || by[k].count_evaluated || 0));
+      const pass = keys.map(k => +(((by[k].quality_pass_rate||0)*100).toFixed(1)));
+      new Chart(document.getElementById('trainChart'), {
+        type:'bar',
+        data:{ labels, datasets:[
+          {label:'Dataset images (count)', data: counts, backgroundColor:'#8bc34a'},
+          {label:'Quality pass rate (%)', data: pass, backgroundColor:'#42a5f5'}
+        ]},
+        options:{responsive:true, maintainAspectRatio:false}
+      });
+      const n = document.getElementById('trainNote');
+      n.textContent = 'Real dataset: ' + ((evalm.dataset && evalm.dataset.name) || 'dataset') + ' | total images: ' + ((evalm.dataset && evalm.dataset.total_images) || 'n/a') + ' | sample evaluated: ' + ((evalm.sample_evaluation && evalm.sample_evaluation.total_samples_evaluated) || 'n/a') + '.';
+      n.className = 'note';
+    } else {
+      const n = document.getElementById('trainNote');
+      n.textContent = 'No real evaluation file loaded.';
+      n.className = 'note warn';
+    }
+  } catch(e) {
+    const n = document.getElementById('trainNote');
+    if (n) { n.textContent = 'Could not render chart: ' + e.message; n.className = 'note warn'; }
+  }
+
   const byClass = evalm && evalm.sample_evaluation && evalm.sample_evaluation.by_class;
   if (byClass) {
     const keys = Object.keys(byClass);
@@ -288,7 +317,7 @@ function renderMetrics(m) {
   } else if (evalm && evalm.sample_evaluation && evalm.sample_evaluation.by_class) {
     const by = evalm.sample_evaluation.by_class;
     let html = '<table><tr><th>Class</th><th>Samples</th><th>Quality pass</th><th>Avg blur</th><th>Avg brightness</th><th>Avg ExG</th></tr>';
-    Object.keys(by).forEach(k => { const r = by[k]; html += <tr><td></td><td></td><td>%</td><td></td><td></td><td></td></tr>; });
+    Object.keys(by).forEach(k => { const r = by[k]; html += `<tr><td>${r.label||k}</td><td>${r.count_evaluated??''}</td><td>${((r.quality_pass_rate||0)*100).toFixed(1)}%</td><td>${(r.avg_blur_score||0).toFixed(1)}</td><td>${(r.avg_brightness||0).toFixed(1)}</td><td>${(r.avg_exg||0).toFixed(2)}</td></tr>`; });
     html += '</table><p class="note">Real image sample evaluation (not a trained classifier confusion matrix).</p>';
     document.getElementById('confusion').innerHTML = html;
   } else {
