@@ -76,12 +76,20 @@ def create_app() -> FastAPI:
         )
 
     @app.exception_handler(Exception)
-    async def unhandled_exception(request: Request, exc: Exception):
-        log.error("unhandled_exception", path=str(request.url), error=str(exc), request_id=getattr(request.state, "request_id", None))
+    async def supabase_key_error(request: Request, exc: Exception):
+        msg = str(exc)
+        if "Invalid API key" in msg or "supabase" in msg.lower() and ("api key" in msg.lower() or "apikey" in msg.lower()):
+            return JSONResponse(
+                status_code=503,
+                content={"error": {"code": "db_config_error", "message": "Supabase URL/key is invalid. Check SUPABASE_URL and SUPABASE_SECRET_KEY in Render environment variables."}},
+            )
+        log.error("unhandled_exception", path=str(request.url), error=msg, request_id=getattr(request.state, "request_id", None))
         return JSONResponse(
             status_code=500,
             content={"error": {"code": "internal_error", "message": "An unexpected error occurred"}},
         )
+
+
 
     @app.get("/")
     def root():

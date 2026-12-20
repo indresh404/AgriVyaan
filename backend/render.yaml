@@ -9,8 +9,6 @@
     envVars:
       - key: ENV
         value: production
-      - key: PORT
-        value: 8000
       - key: CORS_ORIGINS
         sync: false
       - key: JWT_SECRET
@@ -27,13 +25,5 @@
         value: gemini
       - key: SARVAM_API_KEY
         sync: false
-      - key: DATA_GOV_API_KEY
-        sync: false
-      - key: CRON_SECRET
-        generateValue: true
       - key: OTP_PROVIDER
         value: none
-      - key: MODEL_BUCKET
-        value: models
-      - key: ACTIVE_MODEL_NAME
-        value: yolo11n_blight_v1
