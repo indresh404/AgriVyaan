@@ -15,7 +15,7 @@ DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 
 
 def _load(name: str) -> Dict[str, Any]:
-    return json.loads((DATA_DIR / name).read_text(encoding="utf-8"))
+    return json.loads((DATA_DIR / name).read_text(encoding="utf-8-sig"))
 
 
 @router.get("/fields/{fieldid}/plan")

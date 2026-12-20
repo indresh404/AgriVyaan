@@ -10,7 +10,7 @@ DATA_PATH = Path(__file__).resolve().parents[2] / "data" / "stage_rules.json"
 
 
 def _load_rules() -> Dict[str, Any]:
-    return json.loads(DATA_PATH.read_text(encoding="utf-8"))
+    return json.loads(DATA_PATH.read_text(encoding="utf-8-sig"))
 
 
 def get_growth_stage(planting_date: str | date | None, *, today: Optional[date] = None) -> Dict[str, Any]:
