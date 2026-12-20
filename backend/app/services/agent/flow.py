@@ -24,19 +24,99 @@ ALLOWED_ACTIONS = {"create_field", "create_crop", "update_crop"}
 
 CANCEL_WORDS = {
     "cancel", "stop", "abort", "exit", "quit", "never mind", "nevermind",
-    "forget it", "cancel it", "stop it",
+    "forget it", "cancel it", "stop it", "cancel karo", "mat karo", "rehne do",
+    "रद्द", "रद्द करो", "कैंसिल", "कैंसिल करो", "रद्द करा", "બંધ કરો", "રદ કરો",
+    "ਰੱਦ ਕਰੋ", "ரத்து", "రద్దు", "रद्द करा",
 }
 YES_WORDS = {
     "yes", "yeah", "yep", "confirm", "save", "ok", "okay", "sure", "correct",
     "haan", "han", "ha", "ji", "ji haan", "theek hai", "thik hai", "save it",
-    "confirm it", "do it", "proceed",
+    "confirm it", "do it", "proceed", "bilkul", "sahi", "sahi hai", "haan ji",
+    "haan kar do", "save karo", "kar do", "aage badho", "haan banao",
+    "हाँ", "हां", "जी", "जी हाँ", "जी हां", "ठीक है", "ठीक", "हो", "हो गया",
+    "बिल्कुल", "सही", "सही है", "हाँ करो", "हां करो", "सेव करो", "होय", "बरोबर",
+    "होय करा", "હા", "સાચું", "બરાબર", "ਹਾਂ", "ਜੀ", "ਠੀਕ ਹੈ", "ஆம்", "சரி",
+    "అవును", "సరే", "അതെ", "ശരി",
 }
-NO_WORDS = {"no", "nope", "don't", "dont", "nahi", "nahin", "cancel", "not now"}
+NO_WORDS = {
+    "no", "nope", "don't", "dont", "nahi", "nahin", "nai", "na", "mat karo",
+    "cancel", "not now", "no thanks", "rehne do", "cancel karo",
+    "नहीं", "नही", "ना", "मत करो", "रद्द", "नको", "નહીં", "ના", "ਨਹੀਂ", "ਨਾ",
+    "இல்லை", "வேண்டாம்", "వద్దు", "കാര്യമില്ല",
+}
 
 SKIP_WORDS = {
     "skip", "no", "none", "nothing", "not sure", "dont know", "don't know",
-    "unknown", "na", "n/a", "no idea", "later", "not now",
+    "unknown", "na", "n/a", "no idea", "later", "not now", "pata nahi",
+    "pata nahin", "nahi pata", "malum nahi", "maahit nahi", "khabar nahi",
+    "पता नहीं", "नहीं पता", "माहित नाही", "ठाऊक नाही", "ખબર નથી", "ਪਤਾ ਨਹੀਂ",
+    "தெரியாது", "తెలియదు", "അറിയില്ല",
 }
+
+COMMON_CROPS = {
+    "wheat", "rice", "paddy", "maize", "corn", "cotton", "soybean", "soya",
+    "sugarcane", "potato", "tomato", "onion", "gram", "chickpea", "lentil",
+    "mustard", "groundnut", "peanut", "bajra", "jowar", "barley", "millet",
+    "banana", "mango", "grapes", "turmeric", "chilli", "chili", "okra",
+    "brinjal", "cabbage", "cauliflower", "beans", "pea", "peas", "sesame",
+    "castor", "sunflower", "jute", "tea", "coffee", "rubber", "ginger",
+    "गेहूं", "गेहूँ", "धान", "चावल", "मक्का", "कपास", "सोयाबीन", "गन्ना",
+    "आलू", "टमाटर", "प्याज", "चना", "मसूर", "सरसों", "मूंगफली", "बाजरा",
+    "ज्वार", "जौ", "केला", "आम", "अंगूर", "हल्दी", "मिर्च", "भिंडी",
+    "गहू", "भात", "मका", "कापूस", "ऊस", "बटाटा", "टोमॅटो", "कांदा", "हरभरा",
+    "ઘઉં", "ચોખા", "મકાઈ", "કપાસ", "બટાકા", "ટમેટા", "ડુંગળી", "કેરી",
+}
+
+_AREA_FACTORS = {
+    "ha": 1.0,
+    "hectare": 1.0,
+    "hectares": 1.0,
+    "acre": 1.0 / 2.4710538,
+    "acres": 1.0 / 2.4710538,
+    "bigha": 0.2529,
+    "bighas": 0.2529,
+    "guntha": 0.0404686,
+    "gunthas": 0.0404686,
+    "sqm": 1.0 / 10000.0,
+    "m2": 1.0 / 10000.0,
+}
+
+
+def _matches_words(text: Any, words: set) -> bool:
+    """Match a short answer/phrase in any supported language.
+
+    Exact word matches avoid false positives like 'yes' inside 'yesterday'.
+    Multi-word phrases are matched with word boundaries.
+    """
+    norm = _lower(text)
+    if not norm:
+        return False
+    if norm in words:
+        return True
+    tokens = set(re.findall(r"[\w\u0900-\u0D7F]+", norm))
+    for word in words:
+        if " " in word:
+            if re.search(rf"(?:^|\s){re.escape(word)}(?:$|\s)", norm):
+                return True
+        elif word in tokens:
+            return True
+    return False
+
+
+def _is_yes(text: Any) -> bool:
+    return _matches_words(text, YES_WORDS)
+
+
+def _is_no(text: Any) -> bool:
+    return _matches_words(text, NO_WORDS)
+
+
+def _is_cancel(text: Any) -> bool:
+    return _matches_words(text, CANCEL_WORDS)
+
+
+def _is_skip(text: Any) -> bool:
+    return _matches_words(text, SKIP_WORDS)
 
 MONTHS = {
     "jan": 1, "january": 1, "feb": 2, "february": 2, "mar": 3, "march": 3,
@@ -250,6 +330,25 @@ def resolve_field(text: str, fields: List[dict]) -> Optional[dict]:
         name = _lower(f.get("name"))
         if name and len(name) >= 2 and re.search(rf"\b{re.escape(name)}\b", s):
             return f
+    # distinctive word from a multi-word field name ("north" -> "North Plot")
+    generic = {"field", "fields", "plot", "farm", "land", "khet", "my", "the", "new"}
+    for f in by_len:
+        name = _lower(f.get("name"))
+        tokens = [
+            t for t in re.split(r"[\s_\-]+", name)
+            if len(t) >= 2 and t not in generic
+        ]
+        for token in tokens:
+            if re.search(rf"(?:^|\s){re.escape(token)}(?:$|\s)", s):
+                return f
+    # "field A" / "plot B" style short identifiers
+    m = re.search(r"\b(?:field|plot)\s+([a-z0-9]{1,2})\b", s)
+    if m:
+        wanted = m.group(1)
+        for f in fields:
+            tokens = re.split(r"[\s_\-]+", _lower(f.get("name")))
+            if wanted in tokens:
+                return f
     # text contained in name (e.g. "north" -> "North plot")
     for f in fields:
         name = _lower(f.get("name"))
@@ -310,20 +409,53 @@ def detect_intent(message: str) -> str:
     if not s:
         return "UNKNOWN"
 
-    # create crop
-    if any(p in s for p in (
-        "add crop", "add a crop", "create crop", "create a crop", "new crop",
-        "record crop", "register crop", "add new crop",
-    )) or re.search(r"\b(i\s+)?(sowed|sown|planted)\b", s):
-        return "CREATE_CROP"
-    # create field
-    if any(p in s for p in (
+    # create field (checked before crop so "create crop field" creates a field)
+    field_phrases = (
         "add field", "add a field", "create field", "create a field", "new field",
-        "register field", "add new field", "add my field",
-    )):
+        "register field", "add new field", "add my field", "crop field", "new plot",
+        "add plot", "create plot", "register plot", "add farm", "new farm",
+        "field banao", "field bana", "field add karo", "field add", "naya field",
+        "nayi field", "navin field", "khet banao", "khet bana", "naya khet",
+        "khet add", "khet add karo", "zameen add", "plot banao", "plot add",
+        "खेत जोड़", "खेत जोड़ो", "नया खेत", "खेत बना", "खेत बनाओ", "खेत ऐड",
+        "जमीन जोड़", "नया प्लॉट", "प्लॉट बनाओ", "शेत जोड", "नवीन शेत", "शेत बनव",
+        "शेत तयार", "ખેતર ઉમેર", "નવું ખેતર", "ખેતર બનાવ", "ਖੇਤ ਜੋੜ", "ਨਵਾਂ ਖੇਤ",
+        "खेत बनाओ", "खेत जोड़ो",
+    )
+    if any(p in s for p in field_phrases) or re.search(
+        r"\b(?:add|create|make|register)\s+(?:a\s+|an\s+|new\s+|my\s+)?(?:crop\s+)?(?:field|plot|farm)\b",
+        s,
+    ) or re.search(
+        r"(?:^|\s)(?:naya|nayi|nava|new)\s+(?:field|khet|plot)\b",
+        s,
+    ):
         return "CREATE_FIELD"
+
+    # create crop
+    crop_phrases = (
+        "add crop", "add a crop", "create crop", "create a crop", "new crop",
+        "record crop", "register crop", "add new crop", "crop add", "crop add karo",
+        "naya crop", "nayi fasal", "nayi fasl", "fasal add", "fasal lagao",
+        "crop lagao", "crop boya", "fasal boyi", "फसल जोड़", "फसल जोड़ो", "नई फसल",
+        "फसल लगा", "फसल बो", "फसल बोया", "पीक जोड", "पीक लाव", "નવો પાક", "ફસલ ઉમેર",
+        "ਫ਼ਸਲ ਜੋੜ", "பயிர் சேர்", "పంట జోడించు",
+    )
+    if any(p in s for p in crop_phrases) or re.search(
+        r"\b(?:add|create|new|record|register|sow|sowed|sown|plant|planted)\s+"
+        r"(?:a\s+|new\s+|some\s+)?[A-Za-z\u0900-\u097F][\w\u0900-\u097F-]*\s+crop\b",
+        s,
+    ) or re.search(
+        r"\b(?:add|create|sow|plant)\s+(?:a\s+|new\s+)?(?:" + "|".join(re.escape(c) for c in COMMON_CROPS) + r")\b",
+        s,
+    ) or re.search(r"\b(i\s+)?(sowed|sown|planted|sow)\b", s) or any(
+        p in s for p in ("बोया", "बोई", "लगाया", "लावले", "વાવ્યું", "ਬੀਜਿਆ", "விதைத்தேன்", "విత్తాను")
+    ):
+        return "CREATE_CROP"
     # update crop
-    if any(p in s for p in ("update crop", "edit crop", "change crop", "growth stage", "mark as harvested", "mark harvested")):
+    if any(p in s for p in (
+        "update crop", "edit crop", "change crop", "growth stage", "mark as harvested",
+        "mark harvested", "fasal update", "crop update karo", "फसल अपडेट", "पीक अपडेट",
+    )):
         return "UPDATE_CROP"
 
     # explicit screen navigation ("go to suggestions", "open profile", ...)
@@ -515,14 +647,15 @@ def _build_confirmation(intent: str, slots: dict, fields: List[dict], context: d
             "growth_stage": "Germination",
             "status": "active",
         }
-        summary = (
-            f"Please confirm: add crop '{payload['crop_name']}'"
-            + (f" ({payload['variety']})" if payload.get("variety") else "")
-            + f" to {fname}"
-            + f", sown {_format_date_human(payload.get('sowing_date'))}"
-            + f", expected harvest {_format_date_human(payload.get('expected_harvest_date'))}. "
-            + "Say yes to save or no to cancel."
-        )
+        parts = [f"add crop '{payload['crop_name']}'"]
+        if payload.get("variety"):
+            parts[0] += f" ({payload['variety']})"
+        parts.append(f"to {fname}")
+        if payload.get("sowing_date"):
+            parts.append(f"sown {_format_date_human(payload.get('sowing_date'))}")
+        if payload.get("expected_harvest_date"):
+            parts.append(f"expected harvest {_format_date_human(payload.get('expected_harvest_date'))}")
+        summary = "Please confirm: " + ", ".join(parts) + ". Say yes to save or no to cancel."
         action = "create_crop"
     elif intent == "CREATE_FIELD":
         payload = {
@@ -563,10 +696,194 @@ def _build_confirmation(intent: str, slots: dict, fields: List[dict], context: d
 
 def _advance(intent: str, slots: dict, context: dict, fields: List[dict], crops: List[dict]) -> dict:
     order = _slot_order(intent)
-    for slot, _required in order:
+    for slot, required in order:
         if slot not in slots:
-            return _ask_slot(intent, slot, slots, fields, crops, context)
+            if required:
+                return _ask_slot(intent, slot, slots, fields, crops, context)
+            # Optional slots are auto-skipped so the agent does not interrogate
+            # the farmer. If the first command already mentioned them, they were
+            # extracted into slots above.
+            slots[slot] = None
     return _build_confirmation(intent, slots, fields, context)
+
+
+def _parse_area_value(text: str, *, allow_bare: bool = True) -> Optional[float]:
+    """Parse an area phrase into hectares. Supports ha, acre, bigha, guntha and sq m."""
+    s = _lower(text)
+    if not s:
+        return None
+    m = re.search(
+        r"(\d+(?:\.\d+)?)\s*(hectares?|hectare|ha|acres?|acre|bighas?|bigha|gunthas?|guntha|"
+        r"square\s*m(?:eters?)?|sq\.?\s*m(?:eters?)?|m2)\b",
+        s,
+    )
+    if m:
+        num = float(m.group(1))
+        unit = m.group(2).replace(".", "").replace(" ", "")
+        if unit.startswith("square") or unit.startswith("sq"):
+            unit = "sqm"
+        if unit.endswith("s") and unit not in _AREA_FACTORS and unit[:-1] in _AREA_FACTORS:
+            unit = unit[:-1]
+        factor = _AREA_FACTORS.get(unit)
+        if factor is None:
+            # handle hectare/hectares already in factors; fall back to hectares
+            factor = 1.0
+        if 0 <= num <= 100000:
+            return round(num * factor, 4)
+    # "area 2" / "area is 2" without a unit is interpreted as hectares.
+    m2 = re.search(r"\b(?:area|size)\s*(?:is|of|:|=)?\s*(\d+(?:\.\d+)?)\b", s)
+    if m2:
+        num = float(m2.group(1))
+        if 0 <= num <= 100000:
+            return round(num, 4)
+    if allow_bare:
+        m3 = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*", s)
+        if m3:
+            num = float(m3.group(1))
+            if 0 <= num <= 100000:
+                return round(num, 4)
+    return None
+
+
+def _strip_area_phrase(text: str) -> str:
+    out = re.sub(
+        r"\b(?:area|size)\s*(?:is|of|:|=)?\s*\d+(?:\.\d+)?\s*"
+        r"(?:hectares?|ha|acres?|bighas?|gunthas?|square\s*m(?:eters?)?|sq\.?\s*m(?:eters?)?|m2)?",
+        " ",
+        text,
+        flags=re.IGNORECASE,
+    )
+    out = re.sub(
+        r"\b\d+(?:\.\d+)?\s*(?:hectares?|ha|acres?|bighas?|gunthas?|square\s*m(?:eters?)?|sq\.?\s*m(?:eters?)?|m2)\b",
+        " ",
+        out,
+        flags=re.IGNORECASE,
+    )
+    return re.sub(r"\s+", " ", out).strip(" ,;:-")
+
+
+def _clean_field_name(text: str) -> str:
+    name = _normalize(text)
+    name = re.sub(r"^(?:named|called|name\s+is|name|naam|नाम)\s+", "", name, flags=re.IGNORECASE)
+    name = re.sub(
+        r"\s+(?:with|and|in|at|on|for|of|area|size|crop|variety)$",
+        "", name, flags=re.IGNORECASE,
+    )
+    name = re.sub(r"^(?:with|and|in|at|on|for|of)\s+", "", name, flags=re.IGNORECASE)
+    name = name.strip(" .,!?:;-\"'")
+    return re.sub(r"\s+", " ", name).strip()
+
+
+def _extract_crop_type_from_text(text: str) -> Tuple[Optional[str], str]:
+    patterns = [
+        r"\bwith\s+(?:crop\s+)?([A-Za-z\u0900-\u097F][\w\u0900-\u097F-]*(?:\s+[A-Za-z\u0900-\u097F][\w\u0900-\u097F-]*){0,2}?)(?=\s+(?:in|at|on|for|area|size|variety|and)\b|\s*(?:,|\.|$))",
+        r"\b(?:crop\s*(?:is|:|=)?|growing|planted\s+with|sown\s+with|having)\s+([A-Za-z\u0900-\u097F][\w\u0900-\u097F-]*(?:\s+[A-Za-z\u0900-\u097F][\w\u0900-\u097F-]*){0,2}?)(?=\s+(?:in|at|on|for|area|size|variety|and)\b|\s*(?:,|\.|$))",
+        r"\b(?:crop|fasal|फसल|पीक)\s+([A-Za-z\u0900-\u097F][\w\u0900-\u097F-]*(?:\s+[A-Za-z\u0900-\u097F][\w\u0900-\u097F-]*){0,1}?)(?=\s+(?:in|at|on|for|area|size|variety|and)\b|\s*(?:,|\.|$))",
+    ]
+    for pat in patterns:
+        m = re.search(pat, text, flags=re.IGNORECASE)
+        if m:
+            crop = _normalize(m.group(1)).strip(" .,!?")
+            if crop and crop.lower() not in {"a", "an", "the", "my", "this", "that", "field", "crop", "area", "size"}:
+                return crop[:100], (text[:m.start()] + " " + text[m.end():]).strip()
+    return None, text
+
+
+def _extract_field_command_slots(message: str) -> Dict[str, Any]:
+    """Extract name/area/crop from a one-shot 'add field ...' command."""
+    slots: Dict[str, Any] = {}
+    text = _normalize(message)
+
+    prefix_patterns = [
+        r"^\s*(?:please\s+)?(?:(?:can|could|would)\s+you\s+|i\s+(?:want|need|would\s+like)\s+to\s+|i\s+wanna\s+|mujhe\s+|मुझे\s+|मला\s+)?(?:add|create|make|register|new)\s+(?:a\s+|an\s+|new\s+|my\s+)?(?:crop\s+)?(?:field|plot|farm)\b[\s:,-]*",
+        r"^\s*(?:please\s+)?(?:(?:naya|nayi|nava|new)\s+)?(?:field|khet|plot|farm|खेत|शेत|जमीन|ખેતર|ਖੇਤ)\s*(?:banao|bana\s*do|bana|add\s*karo|add|banado|jo(?:d|r)o|करो)?\b[\s:,-]*",
+        r"^\s*(?:my\s+)?(?:field|plot|farm)\s+(?:add|create|register)\b[\s:,-]*",
+    ]
+    body = text
+    for pat in prefix_patterns:
+        m = re.match(pat, body, flags=re.IGNORECASE)
+        if m:
+            body = body[m.end():].strip()
+            break
+
+    # Fallback to the older capture style for unusual phrasings.
+    if body == text:
+        m = re.search(
+            r"(?:add|create|new|register)\s+(?:a\s+|new\s+)?(?:crop\s+)?(?:field|plot|farm)\s+(?:named|called)?\s*(.+)",
+            body, flags=re.IGNORECASE,
+        )
+        if m:
+            body = m.group(1).strip()
+
+    body = re.sub(r"^(?:named|called|name\s+is|name|naam|नाम)\s+", "", body, flags=re.IGNORECASE).strip()
+
+    area = _parse_area_value(body, allow_bare=False)
+    if area is not None:
+        slots["area_ha"] = area
+    body = _strip_area_phrase(body)
+
+    crop, body = _extract_crop_type_from_text(body)
+    if crop:
+        slots["crop_type"] = crop
+
+    # Common crops mentioned at the end without a keyword ("field north plot wheat").
+    name = _clean_field_name(body)
+    words = name.split()
+    if not crop and len(words) >= 2 and words[-1].lower() in COMMON_CROPS:
+        slots["crop_type"] = words[-1]
+        name = _clean_field_name(" ".join(words[:-1]))
+
+    if name and name.lower() not in {"for", "with", "in", "at", "on", "new", "a", "an", "the", "field", "crop"}:
+        slots["name"] = name[:120]
+    return slots
+
+
+def _extract_crop_command_slots(message: str, fields: List[dict]) -> Dict[str, Any]:
+    slots: Dict[str, Any] = {}
+    field = resolve_field(message, fields)
+    if field:
+        slots["field_id"] = field.get("fieldid")
+
+    crop_text: Optional[str] = None
+    patterns = [
+        r"(?:add|create|new|record|register)\s+(?:a\s+|new\s+)?crop\s+(?:of\s+)?([A-Za-z\u0900-\u097F][\w\u0900-\u097F-]*(?:\s+[A-Za-z\u0900-\u097F][\w\u0900-\u097F-]*){0,3}?)(?=\s+(?:in|to|on|for|at|with|variety)\b|\s+sown\b|\s+planted\b|\d{4}|[,.]|$)",
+        r"(?:add|create|sow|sowed|sown|plant|planted|record|register)\s+(?:a\s+|new\s+)?([A-Za-z\u0900-\u097F][\w\u0900-\u097F-]*(?:\s+[A-Za-z\u0900-\u097F][\w\u0900-\u097F-]*){0,2}?)\s+(?:crop\b|in\s+(?:the\s+|my\s+)?(?:field|plot)\b|to\s+(?:the\s+|my\s+)?(?:field|plot)\b)",
+        r"\b(?:sowed|sown|planted|grow|growing|boya|boyi|lagaya|लगाया|बोया|बोई)\s+([A-Za-z\u0900-\u097F][\w\u0900-\u097F-]*(?:\s+[A-Za-z\u0900-\u097F][\w\u0900-\u097F-]*){0,2}?)(?=\s+(?:in|to|on|for|at)\b|\s+(?:today|yesterday|tomorrow|aaj|kal)\b|\d{4}|[,.]|$)",
+    ]
+    for pat in patterns:
+        for m in re.finditer(pat, message, flags=re.IGNORECASE):
+            cand_raw = _normalize(m.group(1)).strip(" .,!?")
+            cand = re.sub(
+                r"^(?:it is|it's|its|the crop is|crop is|grow|growing|i grow|i am growing|i'm growing|we grow)\s+",
+                "", cand_raw, flags=re.IGNORECASE,
+            ).strip()
+            cand_low = cand.lower()
+            if (
+                cand
+                and cand_low not in {"a", "an", "the", "my", "this", "that", "crop", "new", "field", "plot", "to", "in", "on", "for", "at", "with"}
+                and not cand_low.startswith(("field ", "plot ", "the field", "my field"))
+            ):
+                crop_text = cand[:100]
+                break
+        if crop_text:
+            break
+    if crop_text:
+        slots["crop_name"] = crop_text
+
+    variety_match = re.search(
+        r"\bvariety\s*(?:is|:|=)?\s*([A-Za-z\u0900-\u097F][\w\u0900-\u097F -]{0,60}?)(?=\s+(?:in|to|on|for|at|sown|planted)\b|[,.]|$)",
+        message, flags=re.IGNORECASE,
+    )
+    if variety_match:
+        variety = variety_match.group(1).strip(" .,!?")
+        if variety and variety.lower() not in SKIP_WORDS:
+            slots["variety"] = variety[:100]
+
+    if _contains_date_words(message):
+        parsed = parse_date(message)
+        if parsed:
+            slots["sowing_date"] = parsed
+    return slots
 
 
 def _apply_answer(slot: str, message: str, slots: dict, fields: List[dict], crops: List[dict]) -> Tuple[bool, Optional[str]]:
@@ -586,20 +903,20 @@ def _apply_answer(slot: str, message: str, slots: dict, fields: List[dict], crop
             r"^(?:it is|it's|its|the crop is|crop is|grow|growing|i grow|i am growing|i'm growing|we grow)\s+",
             "", s, flags=re.IGNORECASE,
         ).strip(" .!?,")
-        if not cleaned or cleaned in SKIP_WORDS or len(cleaned) > 100:
+        if not cleaned or _is_skip(message) or len(cleaned) > 100:
             return False, "Please tell me the crop name, for example wheat, rice or potato."
         slots["crop_name"] = _normalize(cleaned)[:100]
         return True, None
 
     if slot == "variety":
-        if s in SKIP_WORDS or s in {"", "no idea"}:
+        if _is_skip(message) or s in {"", "no idea"}:
             slots["variety"] = None
         else:
             slots["variety"] = text[:100]
         return True, None
 
     if slot == "sowing_date":
-        if s in SKIP_WORDS:
+        if _is_skip(message):
             slots["sowing_date"] = None
             return True, None
         parsed = parse_date(text)
@@ -612,7 +929,7 @@ def _apply_answer(slot: str, message: str, slots: dict, fields: List[dict], crop
         return False, "I could not read that date. Please use YYYY-MM-DD (for example 2026-01-15) or say 'skip'."
 
     if slot == "expected_harvest_date":
-        if s in SKIP_WORDS:
+        if _is_skip(message):
             slots["expected_harvest_date"] = None
             return True, None
         parsed = parse_date(text)
@@ -628,27 +945,26 @@ def _apply_answer(slot: str, message: str, slots: dict, fields: List[dict], crop
         return False, "I could not read that date. Please use YYYY-MM-DD (for example 2026-05-10) or say 'skip'."
 
     if slot == "name":
-        cleaned = re.sub(r"^(?:call it|name it|it is|it's|the name is|name)\s+", "", text, flags=re.IGNORECASE).strip(" .!?,")
+        cleaned = re.sub(r"^(?:call it|name it|it is|it's|the name is|name|named|called)\s+", "", text, flags=re.IGNORECASE).strip(" .!?,")
         if not cleaned or len(cleaned) > 120:
             return False, "Please give the field a short name (up to 120 characters)."
         slots["name"] = cleaned
         return True, None
 
     if slot == "area_ha":
-        if s in SKIP_WORDS:
+        if _is_skip(message):
             slots["area_ha"] = None
             return True, None
-        m = re.search(r"(\d+(?:\.\d+)?)", s)
-        if not m:
-            return False, "Please give the area as a number in hectares (for example 1.5), or say 'skip'."
-        val = float(m.group(1))
+        val = _parse_area_value(text)
+        if val is None:
+            return False, "Please give the area as a number, for example 1.5 hectares or 2 acres, or say 'skip'."
         if val < 0 or val > 100000:
-            return False, "That area looks unusual. Please give a value in hectares or say 'skip'."
+            return False, "That area looks unusual. Please give a value or say 'skip'."
         slots["area_ha"] = val
         return True, None
 
     if slot == "crop_type":
-        if s in SKIP_WORDS:
+        if _is_skip(message):
             slots["crop_type"] = None
         else:
             slots["crop_type"] = text[:100]
@@ -682,6 +998,17 @@ def _apply_answer(slot: str, message: str, slots: dict, fields: List[dict], crop
 # action execution
 # ---------------------------------------------------------------------------
 
+def _is_missing_table_error(exc: Exception, table: str) -> bool:
+    text = str(exc).lower()
+    return table.lower() in text and any(
+        token in text
+        for token in (
+            "does not exist", "could not find", "schema cache", "relation",
+            "undefined table", "no such table", "pgrst205",
+        )
+    )
+
+
 def execute_action(action: str, payload: Dict[str, Any], user: AuthUser) -> dict:
     """Execute an allowlisted, already-confirmed write action."""
     if action not in ALLOWED_ACTIONS:
@@ -709,10 +1036,34 @@ def execute_action(action: str, payload: Dict[str, Any], user: AuthUser) -> dict
         if not res.data:
             raise AgentFlowError("Failed to save the field.", "db_error")
         created = res.data[0]
+
+        # If the farmer gave a crop with the field, also register it as a crop
+        # record when the crops table is available. This makes a single voice
+        # command create both the field and its crop. Missing migration is
+        # tolerated because fields.crop_type still stores the crop.
+        crop_name = (data.crop_type or "").strip()
+        if crop_name and crop_name.lower() not in {"other", "none", "skip"}:
+            try:
+                DB().table("crops").insert({
+                    "field_id": created.get("fieldid"),
+                    "fid": created.get("fid") or user.fid,
+                    "crop_name": crop_name,
+                    "variety": data.variety,
+                    "sowing_date": data.planting_date,
+                    "expected_harvest_date": None,
+                    "growth_stage": "Germination",
+                    "status": "active",
+                    "notes": None,
+                    "updated_at": datetime.now().astimezone().isoformat(),
+                }).execute()
+            except Exception:
+                pass
+
+        crop_note = f" with crop '{crop_name}'" if crop_name and crop_name.lower() not in {"other", "none", "skip"} else ""
         return {
             "action": action,
             "data": created,
-            "message": f"Field '{created.get('name')}' saved (ID {created.get('fieldid')}).",
+            "message": f"Field '{created.get('name')}'{crop_note} saved (ID {created.get('fieldid')}).",
             "ui_command": {"type": "navigate", "route": "fields", "params": {"field_id": created.get("fieldid")}},
         }
 
@@ -731,18 +1082,63 @@ def execute_action(action: str, payload: Dict[str, Any], user: AuthUser) -> dict
             "notes": data.notes,
             "updated_at": datetime.now().astimezone().isoformat(),
         }
-        res = DB().table("crops").insert(row).execute()
-        if not res.data:
-            raise AgentFlowError("Failed to save the crop.", "db_error")
-        created = res.data[0]
+        created: Optional[dict] = None
+        legacy_only = False
         try:
-            DB().table("fields").update({
-                "crop_type": data.crop_name.strip(),
-                "variety": data.variety,
-                "planting_date": data.sowing_date,
-            }).eq("fieldid", data.field_id).execute()
+            # One active crop per field: update existing active crop if present.
+            if (data.status or "active") == "active":
+                existing = (
+                    DB().table("crops")
+                    .select("*")
+                    .eq("field_id", data.field_id)
+                    .eq("fid", field.get("fid") or user.fid)
+                    .eq("status", "active")
+                    .limit(1)
+                    .execute()
+                )
+                existing_rows = existing.data or []
+                if existing_rows:
+                    crop_id = existing_rows[0].get("id")
+                    updates = dict(row)
+                    updates.pop("field_id", None)
+                    updates.pop("fid", None)
+                    res = DB().table("crops").update(updates).eq("id", crop_id).execute()
+                    created = (res.data or [{**existing_rows[0], **updates}])[0]
+            if created is None:
+                res = DB().table("crops").insert(row).execute()
+                if res.data:
+                    created = res.data[0]
+        except Exception as exc:
+            if not _is_missing_table_error(exc, "crops"):
+                raise
+            legacy_only = True
+
+        if created is None and not legacy_only:
+            raise AgentFlowError("Failed to save the crop.", "db_error")
+
+        # Keep the legacy fields columns in sync in both cases.
+        field_update = {
+            "crop_type": data.crop_name.strip(),
+            "variety": data.variety,
+            "planting_date": data.sowing_date,
+        }
+        try:
+            DB().table("fields").update(field_update).eq("fieldid", data.field_id).execute()
         except Exception:
             pass
+
+        if created is None:
+            created = {
+                "field_id": data.field_id,
+                "fid": field.get("fid") or user.fid,
+                "crop_name": data.crop_name.strip(),
+                "variety": data.variety,
+                "sowing_date": data.sowing_date,
+                "expected_harvest_date": data.expected_harvest_date,
+                "growth_stage": data.growth_stage or "Germination",
+                "status": data.status,
+                "legacy_only": True,
+            }
         created["field_name"] = field.get("name")
         return {
             "action": action,
@@ -804,7 +1200,7 @@ def handle_message(message: str, user: AuthUser, context: Optional[dict] = None,
     extra = {"language": language or "en"}
 
     # --- cancel anywhere ---
-    if s in CANCEL_WORDS:
+    if _is_cancel(msg):
         was_active = bool(ctx.get("intent"))
         return _response(
             reply="Cancelled. Nothing was saved." if was_active else "Okay. What would you like to do?",
@@ -823,14 +1219,14 @@ def handle_message(message: str, user: AuthUser, context: Optional[dict] = None,
             fields = _get_user_fields(user) if intent in ("CREATE_CROP", "CREATE_FIELD") else []
             crops = _get_user_crops(user) if intent == "UPDATE_CROP" else []
             # explicit navigation breaks out of confirmation
-            if _is_navigation_command(msg) and not _match_word_set(msg, YES_WORDS) and not _match_word_set(msg, NO_WORDS):
+            if _is_navigation_command(msg) and not _is_yes(msg) and not _is_no(msg):
                 ctx = _fresh_context()
-            elif _match_word_set(msg, NO_WORDS):
+            elif _is_no(msg):
                 return _response(
                     reply="Cancelled. Nothing was saved.",
                     intent=intent, context=_fresh_context(), extra=extra,
                 )
-            elif _match_word_set(msg, YES_WORDS):
+            elif _is_yes(msg):
                 conf = _build_confirmation(intent, slots, fields, {"intent": intent, "slots": slots})
                 action = (conf.get("confirmation") or {}).get("action")
                 payload = (conf.get("confirmation") or {}).get("payload") or {}
@@ -881,25 +1277,7 @@ def handle_message(message: str, user: AuthUser, context: Optional[dict] = None,
 
     if intent == "CREATE_CROP":
         fields = _get_user_fields(user)
-        slots: Dict[str, Any] = {}
-        # opportunistic extraction from the first message
-        field = resolve_field(msg, fields)
-        if field:
-            slots["field_id"] = field.get("fieldid")
-        m = re.search(
-            r"(?:add|create|new|record|register)\s+(?:a\s+|new\s+)?crop\s+(?:of\s+)?([a-zA-Z][a-zA-Z ]{1,40}?)(?=\s+(?:in|to|on|for|at)\b|\s+sown\b|\s+planted\b|\d{4}|$)",
-            msg, flags=re.IGNORECASE,
-        )
-        if not m:
-            m = re.search(r"\b(?:sowed|sown|planted|grow|growing)\s+([a-zA-Z][a-zA-Z ]{1,40}?)(?=\s+(?:in|to|on|for|at)\b|\s+(?:today|yesterday|tomorrow)\b|\d{4}|$)", msg, flags=re.IGNORECASE)
-        if m:
-            cand = m.group(1).strip().lower()
-            if cand and cand not in {"a", "the", "my", "crop", "new"} and not _contains_date_words(cand):
-                slots["crop_name"] = cand[:100]
-        if _contains_date_words(msg):
-            parsed = parse_date(msg)
-            if parsed:
-                slots["sowing_date"] = parsed
+        slots = _extract_crop_command_slots(msg, fields)
         ctx = {"intent": "CREATE_CROP", "slots": slots, "awaiting": None}
         out = _advance("CREATE_CROP", slots, ctx, fields, [])
         out.update(extra)
@@ -907,15 +1285,7 @@ def handle_message(message: str, user: AuthUser, context: Optional[dict] = None,
 
     if intent == "CREATE_FIELD":
         fields = _get_user_fields(user)
-        slots = {}
-        m = re.search(
-            r"(?:add|create|new|register)\s+(?:a\s+|new\s+)?field\s+(?:named|called)?\s*([a-zA-Z0-9][a-zA-Z0-9 _-]{0,80})",
-            msg, flags=re.IGNORECASE,
-        )
-        if m:
-            cand = m.group(1).strip(" .!?,")
-            if cand and cand.lower() not in {"for", "with", "in"}:
-                slots["name"] = cand[:120]
+        slots = _extract_field_command_slots(msg)
         ctx = {"intent": "CREATE_FIELD", "slots": slots, "awaiting": None}
         out = _advance("CREATE_FIELD", slots, ctx, fields, [])
         out.update(extra)
@@ -927,9 +1297,9 @@ def handle_message(message: str, user: AuthUser, context: Optional[dict] = None,
         crop = resolve_crop(msg, crops)
         if crop:
             slots["crop_id"] = crop.get("id")
-        m = re.search(r"(?:growth stage|stage)\s*(?:to|is|as)?\s*([a-zA-Z ]{3,40})", msg, flags=re.IGNORECASE)
+        m = re.search(r"(?:growth stage|stage)\s*(?:to|is|as)?\s*([a-zA-Z\u0900-\u097F ]{3,40})", msg, flags=re.IGNORECASE)
         if m:
-            cand = m.group(1).strip()
+            cand = m.group(1).strip().strip(" .,!?")
             if cand:
                 slots["growth_stage"] = cand.title()
         ctx = {"intent": "UPDATE_CROP", "slots": slots, "awaiting": None}

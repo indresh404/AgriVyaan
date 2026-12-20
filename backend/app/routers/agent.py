@@ -127,6 +127,14 @@ class AgentSpeakRequest(BaseModel):
     speaker: str = Field(default="ritu", max_length=32)
 
 
+class AgentTranslateRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=2000)
+    source_lang: Optional[str] = Field(default=None, max_length=16)
+    target_lang: Optional[str] = Field(default=None, max_length=16)
+    source_language_code: Optional[str] = Field(default=None, max_length=16)
+    target_language_code: Optional[str] = Field(default=None, max_length=16)
+
+
 @router.post("/message")
 def agent_message(payload: AgentMessageRequest, user: AuthUser = Depends(get_current_user)):
     """Conversational turn. Never writes to the database unless the user confirms."""
@@ -231,5 +239,38 @@ async def agent_speak(payload: AgentSpeakRequest, user: AuthUser = Depends(get_c
             "audio_base64": base64.b64encode(audio).decode("ascii"),
             "content_type": out.get("content_type") or "audio/wav",
             "language": out.get("language") or payload.language_code,
+        },
+    }
+
+
+@router.post("/translate")
+async def agent_translate(payload: AgentTranslateRequest, user: AuthUser = Depends(get_current_user)):
+    """Translate text through the backend Sarvam proxy (keeps the API key off the phone)."""
+    src = (payload.source_lang or payload.source_language_code or "en-IN").strip() or "en-IN"
+    tgt = (payload.target_lang or payload.target_language_code or "en-IN").strip() or "en-IN"
+    if src == tgt:
+        return {"success": True, "data": {"translated_text": payload.text, "translated": False}}
+    settings = get_settings()
+    if not settings.sarvam_configured:
+        return {
+            "success": True,
+            "data": {"translated_text": payload.text, "translated": False},
+            "message": "Translation is not configured; returning the original text.",
+        }
+    try:
+        from app.services.sarvam import translate
+        translated = await translate(payload.text, src=src, tgt=tgt)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=502,
+            detail={"error": {"code": "translate_failed", "message": f"Translation failed: {exc}"}},
+        )
+    return {
+        "success": True,
+        "data": {
+            "translated_text": translated or payload.text,
+            "translated": bool(translated and translated != payload.text),
+            "source_language_code": src,
+            "target_language_code": tgt,
         },
     }

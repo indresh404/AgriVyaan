@@ -38,7 +38,8 @@ class SarvamService {
   Future<String?> _getToken() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      return prefs.getString('access_token');
+      return prefs.getString('av_access_token') ??
+          prefs.getString('access_token');
     } catch (_) {
       return null;
     }
@@ -47,8 +48,28 @@ class SarvamService {
   SarvamApiException _apiError(http.Response response) {
     try {
       final payload = jsonDecode(response.body);
-      if (payload is Map && payload['detail'] is String) {
-        return SarvamApiException(payload['detail'] as String);
+      if (payload is Map) {
+        final detail = payload['detail'];
+        if (detail is String && detail.trim().isNotEmpty) {
+          return SarvamApiException(detail);
+        }
+        if (detail is Map) {
+          final err = detail['error'];
+          if (err is Map && err['message'] is String) {
+            return SarvamApiException(err['message'] as String);
+          }
+          if (detail['message'] is String) {
+            return SarvamApiException(detail['message'] as String);
+          }
+        }
+        final err = payload['error'];
+        if (err is Map && err['message'] is String) {
+          return SarvamApiException(err['message'] as String);
+        }
+        if (payload['message'] is String &&
+            (payload['message'] as String).trim().isNotEmpty) {
+          return SarvamApiException(payload['message'] as String);
+        }
       }
     } on FormatException {
       // Use the status code when the backend response is not JSON.
@@ -56,12 +77,6 @@ class SarvamService {
     return SarvamApiException(
       'Sarvam service request failed (HTTP ${response.statusCode}).',
     );
-  }
-
-  String? get _apiKey {
-    if (!dotenv.isInitialized) return null;
-    final key = dotenv.env['SARVAM_API_KEY']?.trim();
-    return (key != null && key.isNotEmpty) ? key : null;
   }
 
   // Sarvam Language Code Mapping
@@ -120,7 +135,7 @@ class SarvamService {
             'speaker': speaker,
           }),
         )
-        .timeout(const Duration(seconds: 25));
+        .timeout(const Duration(seconds: 30));
 
     if (response.statusCode != 200) throw _apiError(response);
     final data = jsonDecode(response.body);
@@ -131,7 +146,7 @@ class SarvamService {
     return base64Decode(audio);
   }
 
-  /// Text translation directly via Sarvam AI or configured backend.
+  /// Text translation via the backend Sarvam proxy (API key stays on server).
   Future<String> translateText({
     required String text,
     required String sourceLang,
@@ -141,37 +156,15 @@ class SarvamService {
     final tgt = getSarvamLangCode(targetLang);
     if (src == tgt) return text;
 
-    final apiKey = _apiKey;
-    if (apiKey != null) {
-      final response = await http
-          .post(
-            Uri.parse('https://api.sarvam.ai/translate'),
-            headers: {
-              'api-subscription-key': apiKey,
-              'Content-Type': 'application/json',
-            },
-            body: jsonEncode({
-              'input': text,
-              'source_language_code': src,
-              'target_language_code': tgt,
-              'model': 'mayura:v1',
-            }),
-          )
-          .timeout(const Duration(seconds: 25));
-
-      if (response.statusCode != 200) throw _apiError(response);
-      final data = jsonDecode(response.body);
-      final translatedText = data is Map ? data['translated_text'] : null;
-      if (translatedText is! String || translatedText.isEmpty) {
-        throw const SarvamApiException('Sarvam returned an empty translation.');
-      }
-      return translatedText;
-    }
-
+    final token = await _getToken();
     final response = await http
         .post(
-          _endpoint('/api/translate'),
-          headers: {'Content-Type': 'application/json'},
+          _endpoint('/agent/translate'),
+          headers: {
+            'Content-Type': 'application/json',
+            if (token != null && token.isNotEmpty)
+              'Authorization': 'Bearer $token',
+          },
           body: jsonEncode({
             'text': text,
             'source_language_code': src,
@@ -180,9 +173,17 @@ class SarvamService {
         )
         .timeout(const Duration(seconds: 25));
     if (response.statusCode != 200) throw _apiError(response);
-    final data = jsonDecode(response.body);
-    final translatedText = data is Map ? data['translated_text'] : null;
-    if (translatedText is! String || translatedText.isEmpty) {
+    final decoded = jsonDecode(response.body);
+    String? translatedText;
+    if (decoded is Map) {
+      final data = decoded['data'];
+      if (data is Map && data['translated_text'] is String) {
+        translatedText = data['translated_text'] as String;
+      } else if (decoded['translated_text'] is String) {
+        translatedText = decoded['translated_text'] as String;
+      }
+    }
+    if (translatedText == null || translatedText.trim().isEmpty) {
       throw const SarvamApiException('Sarvam returned an empty translation.');
     }
     return translatedText;
@@ -675,14 +676,17 @@ Try asking: "How do I increase my cotton yield?" or "What pesticide for leaf spo
       return baseEnglishResponse;
     }
 
-    // Translate dynamic response using Sarvam Mayura model
-    final translated = await translateText(
-      text: baseEnglishResponse,
-      sourceLang: 'en',
-      targetLang: languageCode,
-    );
-
-    return translated;
+    // Translate dynamic response using Sarvam Mayura model via the backend.
+    try {
+      final translated = await translateText(
+        text: baseEnglishResponse,
+        sourceLang: 'en',
+        targetLang: languageCode,
+      );
+      return translated;
+    } catch (_) {
+      return baseEnglishResponse;
+    }
   }
 
   String _getTimeGreeting() {

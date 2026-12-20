@@ -73,6 +73,44 @@ def create_crop(payload: CropCreate, user: AuthUser = Depends(get_current_user))
     field = assert_farmer_owns_field(user, payload.field_id)
     if payload.status not in VALID_STATUS:
         raise HTTPException(status_code=400, detail={"error": {"code": "invalid_status", "message": f"Status must be one of {sorted(VALID_STATUS)}"}})
+
+    # One active crop per field keeps the app simple for farmers.
+    if (payload.status or "active") == "active":
+        existing = (
+            DB().table("crops")
+            .select("id,crop_name")
+            .eq("field_id", payload.field_id)
+            .eq("fid", field.get("fid") or user.fid)
+            .eq("status", "active")
+            .limit(1)
+            .execute()
+        )
+        rows = existing.data or []
+        if rows:
+            crop_id = rows[0].get("id")
+            updates = {
+                "crop_name": payload.crop_name.strip(),
+                "variety": payload.variety,
+                "sowing_date": payload.sowing_date,
+                "expected_harvest_date": payload.expected_harvest_date,
+                "growth_stage": payload.growth_stage or "Germination",
+                "status": "active",
+                "notes": payload.notes,
+                "updated_at": _now(),
+            }
+            res = DB().table("crops").update(updates).eq("id", crop_id).execute()
+            created = (res.data or [{**rows[0], **updates}])[0]
+            try:
+                DB().table("fields").update({
+                    "crop_type": payload.crop_name.strip(),
+                    "variety": payload.variety,
+                    "planting_date": payload.sowing_date,
+                }).eq("fieldid", payload.field_id).execute()
+            except Exception:
+                pass
+            created["field_name"] = field.get("name")
+            return {"success": True, "data": created, "message": "Crop updated (one active crop per field)"}
+
     row = {
         "field_id": payload.field_id,
         "fid": field.get("fid") or user.fid,

@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import '../models/models.dart';
+import '../services/api_service.dart';
+import '../services/app_shell_controller.dart';
 import '../services/app_state.dart';
 import '../services/sarvam_service.dart';
 
@@ -65,6 +67,10 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
   bool _isSpeakerOn = true;
   bool _isAiSpeaking = false;
   bool _isLoadingSpeech = false;
+  bool _isAgentThinking = false;
+  Map<String, dynamic>? _agentContext;
+  final String _agentSessionId =
+      'voice_${DateTime.now().microsecondsSinceEpoch}';
   bool _isClosing = false;
   bool _isSelectingLanguage = false;
   int _speechRequestId = 0;
@@ -188,7 +194,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
             text: trimmedText,
             languageCode: languageCode,
           )
-          .timeout(const Duration(seconds: 12));
+          .timeout(const Duration(seconds: 30));
       if (!mounted || requestId != _speechRequestId) return;
       if (audio == null || audio.isEmpty) {
         throw const SarvamApiException('Sarvam returned no speech audio.');
@@ -285,13 +291,20 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       return;
     }
 
+    if (_isAgentThinking) return;
+
     if (_isAiSpeaking || _isLoadingSpeech) {
       _speechRequestId++;
       await _audioPlayer.stop();
-      setState(() {
-        _isAiSpeaking = false;
-        _isLoadingSpeech = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isAiSpeaking = false;
+          _isLoadingSpeech = false;
+        });
+      }
+      // One tap on the mic should interrupt the assistant and start listening
+      // immediately instead of only stopping playback.
+      await _startListening();
       return;
     }
 
@@ -394,11 +407,233 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
   }
 
   Future<void> _handleUserVoiceInput(String spokenText) async {
+    if (_isAgentThinking) return;
     final appState = AppStateProvider.of(context);
     final language = _languages.firstWhere(
       (option) => option.name == _selectedLanguage,
       orElse: () => _languages.first,
     );
+
+    if (mounted) {
+      setState(() {
+        _isAgentThinking = true;
+        _currentSpeechText = 'Thinking...';
+        _allWords = const ['Thinking...'];
+        _visibleWordCount = 1;
+      });
+    }
+
+    try {
+      final data = await _requestAgentReply(spokenText, language);
+      if (data != null) {
+        await _handleAgentResponse(
+          data,
+          language,
+          appState,
+          originalMessage: spokenText,
+        );
+        return;
+      }
+    } on ApiException catch (e) {
+      // Network/config failures fall back to the old offline helper. Real
+      // backend rejections (e.g. missing migration, validation) are spoken so
+      // the farmer knows the action was not saved.
+      final canFallback = e.isNetwork ||
+          e.statusCode == null ||
+          e.statusCode == 404 ||
+          e.statusCode == 405;
+      if (!canFallback) {
+        await _speakEnglish('I could not complete that. ${e.message}', language);
+        return;
+      }
+    } catch (_) {
+      // Unexpected error: try the local legacy flow below.
+    } finally {
+      if (mounted) {
+        setState(() => _isAgentThinking = false);
+      }
+    }
+
+    await _handleLegacyLocalInput(spokenText, appState, language);
+  }
+
+  Future<Map<String, dynamic>?> _requestAgentReply(
+    String spokenText,
+    LanguageOption language,
+  ) async {
+    var agentInput = spokenText;
+    if (language.code != 'en' && RegExp(r'[^\x00-\x7F]').hasMatch(spokenText)) {
+      try {
+        final translated = await _sarvamService.translateText(
+          text: spokenText,
+          sourceLang: language.code,
+          targetLang: 'en',
+        );
+        if (translated.trim().isNotEmpty) agentInput = translated.trim();
+      } catch (_) {
+        // Keep the original speech if translation is unavailable.
+      }
+    }
+
+    final data = await ApiService.agentMessage(
+      message: agentInput,
+      context: _agentContext,
+      language: language.code,
+      sessionId: _agentSessionId,
+    );
+
+    final intent = (data['intent'] ?? '').toString();
+    if (intent == 'UNKNOWN') {
+      // Let the legacy farming/help flow answer general questions the agent
+      // does not recognise (stores, drone booking, farming tips, etc.).
+      return null;
+    }
+
+    final ctx = data['context'];
+    _agentContext = ctx is Map ? Map<String, dynamic>.from(ctx) : null;
+    return data;
+  }
+
+  Future<void> _handleAgentResponse(
+    Map<String, dynamic> data,
+    LanguageOption language,
+    AppState appState, {
+    String originalMessage = '',
+  }) async {
+    final intent = (data['intent'] ?? '').toString();
+    final rawReply = (data['reply'] ?? data['reply_text'] ?? '').toString().trim();
+    final commands = _extractAgentCommands(data);
+    final requiresConfirmation = data['requires_confirmation'] == true;
+    final confirmation = data['confirmation'];
+
+    // Auto-execute explicit create commands so the farmer doesn't have to
+    // repeat "yes" after already giving the full instruction by voice.
+    if (requiresConfirmation &&
+        confirmation is Map &&
+        _shouldAutoExecute(originalMessage, intent, confirmation)) {
+      final action = (confirmation['action'] ?? '').toString();
+      final payloadRaw = confirmation['payload'];
+      if (action.isNotEmpty && payloadRaw is Map) {
+        try {
+          final res = await ApiService.agentExecute(
+            action: action,
+            payload: Map<String, dynamic>.from(payloadRaw),
+            confirmed: true,
+            sessionId: _agentSessionId,
+          );
+          final execData = ApiService.asMap(res['data']);
+          _agentContext = null;
+          await _refreshAgentData(appState);
+          final msg = (execData['message'] ?? res['message'] ?? rawReply).toString();
+          final moved = await _navigateFromAgent(_extractAgentCommands(execData.isNotEmpty ? execData : data));
+          if (moved) return;
+          await _speakEnglish(msg.isEmpty ? 'Saved.' : msg, language);
+          return;
+        } catch (e) {
+          await _speakEnglish('I could not save that. ${e.toString().replaceFirst("Exception: ", "")}', language);
+          return;
+        }
+      }
+    }
+
+    final reply = rawReply.isEmpty ? 'Done.' : rawReply;
+    final hasResult = data['result'] != null;
+    final writeIntents = {'CREATE_FIELD', 'CREATE_CROP', 'UPDATE_CROP'};
+    final completedWrite = hasResult ||
+        (writeIntents.contains(intent) && !requiresConfirmation);
+
+    if (completedWrite) {
+      await _refreshAgentData(appState);
+    }
+
+    if (intent == 'NAVIGATE_TO_SCREEN' && !requiresConfirmation) {
+      final moved = await _navigateFromAgent(commands);
+      if (moved) return;
+    }
+
+    await _speakEnglish(reply, language);
+  }
+
+  bool _shouldAutoExecute(
+    String originalMessage,
+    String intent,
+    Map confirmation,
+  ) {
+    final action = (confirmation['action'] ?? '').toString();
+    if (action != 'create_field' && action != 'create_crop') return false;
+    final lower = originalMessage.toLowerCase();
+    const triggers = [
+      'add', 'create', 'new', 'register', 'make', 'banao', 'bana', 'jodo',
+      'जोड़', 'बना', 'बनाओ', 'नया', 'नई', 'शेत', 'खेत', 'plot', 'field',
+      'crop', 'fasal', 'फसल', 'पीक',
+    ];
+    return triggers.any((t) => lower.contains(t));
+  }
+
+  List<Map<String, dynamic>> _extractAgentCommands(Map<String, dynamic> data) {
+    final commands = <Map<String, dynamic>>[];
+    final list = data['ui_commands'];
+    if (list is List) {
+      for (final item in list) {
+        if (item is Map) commands.add(Map<String, dynamic>.from(item));
+      }
+    }
+    final single = data['ui_command'];
+    if (single is Map && commands.isEmpty) {
+      commands.add(Map<String, dynamic>.from(single));
+    }
+    return commands;
+  }
+
+  Future<void> _refreshAgentData(AppState appState) async {
+    try {
+      await Future.wait([
+        appState.refreshFields(silent: true),
+        appState.refreshCrops(silent: true),
+        appState.refreshSuggestions(silent: true),
+      ]);
+    } catch (_) {}
+  }
+
+  Future<bool> _navigateFromAgent(List<Map<String, dynamic>> commands) async {
+    for (final command in commands) {
+      if ((command['type'] ?? '').toString() != 'navigate') continue;
+      final route = (command['route'] ?? '').toString();
+      final tab = AppShellController.tabForRoute(route);
+      if (tab == null) continue;
+      _speechRequestId++;
+      await _audioPlayer.stop();
+      await _handleClose();
+      AppShellController.tabIndex.value = tab;
+      return true;
+    }
+    return false;
+  }
+
+  Future<String> _translateReply(String text, String languageCode) async {
+    final code = languageCode.trim().toLowerCase();
+    if (code == 'en' || code.startsWith('en-')) return text;
+    try {
+      final translated = await _sarvamService.translateText(
+        text: text,
+        sourceLang: 'en',
+        targetLang: languageCode,
+      );
+      if (translated.trim().isNotEmpty) return translated;
+    } catch (_) {}
+    return text;
+  }
+
+  Future<void> _speakEnglish(String replyEnglish, LanguageOption language) async {
+    final localized = await _translateReply(replyEnglish, language.code);
+    await _playSpeech(localized, language.code);
+  }
+
+  Future<void> _handleLegacyLocalInput(
+    String spokenText,
+    AppState appState,
+    LanguageOption language,
+  ) async {
     final lower = spokenText.toLowerCase();
     String replyEnglish = '';
 
@@ -608,14 +843,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       return;
     }
 
-    final translatedReply = language.code == 'en-IN'
-        ? replyEnglish
-        : await _sarvamService.translateText(
-            text: replyEnglish,
-            sourceLang: 'en-IN',
-            targetLang: language.code,
-          );
-    await _playSpeech(translatedReply, language.code);
+    await _speakEnglish(replyEnglish, language);
   }
 
   CropField? _matchField(String spokenText, List<CropField> fields) {

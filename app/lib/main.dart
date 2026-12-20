@@ -4,12 +4,13 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'services/supabase_service.dart';
 import 'models/models.dart';
 import 'services/app_state.dart';
+import 'services/app_shell_controller.dart';
 import 'screens/auth_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/fields_screen.dart';
 import 'screens/scans_screen.dart';
 import 'screens/reports_screen.dart';
-import 'screens/stores_screen.dart';
+import 'screens/crop_health_screen.dart';
 import 'screens/tools_screen.dart';
 import 'screens/library_screen.dart';
 import 'screens/chat_screen.dart';
@@ -291,8 +292,35 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   int _currentTabIndex = 0;
   bool _isSwitchingTab = false;
+  bool _handlingExternalTab = false;
+
+  @override
+  void initState() {
+    super.initState();
+    AppShellController.tabIndex.addListener(_onExternalTabChange);
+  }
+
+  @override
+  void dispose() {
+    AppShellController.tabIndex.removeListener(_onExternalTabChange);
+    super.dispose();
+  }
+
+  void _onExternalTabChange() {
+    if (_handlingExternalTab) return;
+    final requested = AppShellController.tabIndex.value;
+    if (!mounted || requested == _currentTabIndex) return;
+    _handlingExternalTab = true;
+    _onSelectTab(requested);
+    _handlingExternalTab = false;
+  }
 
   void _onSelectTab(int index) {
+    if (!_handlingExternalTab && AppShellController.tabIndex.value != index) {
+      _handlingExternalTab = true;
+      AppShellController.tabIndex.value = index;
+      _handlingExternalTab = false;
+    }
     if (_currentTabIndex == index) return;
     setState(() {
       _currentTabIndex = index;
@@ -341,7 +369,7 @@ class _AppShellState extends State<AppShell> {
           activeContent = const FieldsScreen();
           break;
         case 2:
-          activeContent = const StoresScreen();
+          activeContent = const CropHealthScreen();
           break;
         case 3:
           activeContent = const ProfileScreen();
@@ -521,9 +549,9 @@ class _AppShellState extends State<AppShell> {
                                   context,
                                   appState,
                                   2,
-                                  Icons.inventory_2_outlined,
-                                  Icons.inventory_2_rounded,
-                                  'Stores',
+                                  Icons.spa_outlined,
+                                  Icons.spa_rounded,
+                                  'Crop',
                                 ),
                                 _buildBottomNavItem(
                                   context,
