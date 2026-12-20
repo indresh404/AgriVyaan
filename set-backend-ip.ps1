@@ -25,8 +25,9 @@ if (-not $Ip) {
         Ip = ($_.IPv4Address | Select-Object -First 1).IPAddress
       }
     }
-  # Prefer the Wi-Fi adapter (phone and laptop usually share the Wi-Fi router).
-  $chosen = $candidates | Where-Object { $_.Name -match "Wi-?Fi" } | Select-Object -First 1
+  # Prefer Ethernet when the laptop is plugged in, otherwise use Wi-Fi.
+  $chosen = $candidates | Where-Object { $_.Name -match "Ethernet" } | Select-Object -First 1
+  if (-not $chosen) { $chosen = $candidates | Where-Object { $_.Name -match "Wi-?Fi" } | Select-Object -First 1 }
   if (-not $chosen) { $chosen = $candidates | Select-Object -First 1 }
   if (-not $chosen) {
     throw "Could not detect a LAN IPv4 address. Pass -Ip <address> manually."
@@ -47,6 +48,6 @@ $updated = foreach ($line in $lines) {
   }
 }
 if (-not $found) { $updated += "BACKEND_URL=$url" }
-Set-Content -Path $envFile -Value $updated -Encoding UTF8
+[System.IO.File]::WriteAllLines($envFile, $updated, (New-Object System.Text.UTF8Encoding($false)))
 Write-Host "Updated app\.env -> BACKEND_URL=$url"
 Write-Host "Make sure the backend is running with: uvicorn app.main:app --host 0.0.0.0 --port $Port"
