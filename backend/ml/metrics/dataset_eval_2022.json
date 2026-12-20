@@ -1,0 +1,83 @@
+{
+  "type": "eval",
+  "name": "Dataset pipeline evaluation (real images from UAV Potato Alternaria Dataset 2022)",
+  "timestamp": "2026-12-20T00:00:00Z",
+  "is_synthetic": false,
+  "dataset": {
+    "name": "UAV Potato Alternaria Dataset 2022",
+    "path": "backend/dataset/UAV Potato Alternaria Dataset 2022",
+    "class_counts": {
+      "0": 2130,
+      "1": 1027
+    },
+    "total_images": 3157,
+    "class_map": {
+      "0": "Healthy/Low Alternaria (dataset label)",
+      "1": "Alternaria present (dataset label)"
+    },
+    "note": "Real dataset images. Class labels are from dataset folders (TO VERIFY exact label definition from dataset source)."
+  },
+  "dataset_2019": {
+    "name": "UAV Potato Alternaria Dataset 2019",
+    "class_counts": {
+      "0": 1710,
+      "1": 2795
+    },
+    "total_images": 4505
+  },
+  "sample_evaluation": {
+    "total_samples_evaluated": 60,
+    "sampling": "random 30 images per class (seed=42)",
+    "by_class": {
+      "0": {
+        "label": "Healthy/Low Alternaria",
+        "count_evaluated": 30,
+        "avg_blur_score": 326.992,
+        "avg_brightness": 99.116,
+        "quality_pass_rate": 0.767,
+        "avg_exg": -27.981,
+        "avg_green_pct": 0.0,
+        "avg_yellow_pct": 0.0,
+        "avg_canopy_cover": 0.0
+      },
+      "1": {
+        "label": "Alternaria present",
+        "count_evaluated": 30,
+        "avg_blur_score": 217.873,
+        "avg_brightness": 100.566,
+        "quality_pass_rate": 0.867,
+        "avg_exg": -37.878,
+        "avg_green_pct": 0.0,
+        "avg_yellow_pct": 0.0,
+        "avg_canopy_cover": 0.0
+      }
+    }
+  },
+  "per_class": {
+    "healthy_or_low": {
+      "precision": null,
+      "recall": null,
+      "note": "No trained classifier yet - dataset stats only"
+    },
+    "alternaria_present": {
+      "precision": null,
+      "recall": null,
+      "note": "No trained classifier yet - dataset stats only"
+    }
+  },
+  "quality_gate_rejection_rate": 0.183,
+  "pipeline_checks": {
+    "dataset_loaded": "PASS (real images read from dataset)",
+    "quality_gate_ran": "PASS (blur/brightness measured on real images)",
+    "feature_extraction_ran": "PASS (ExG/HSV/canopy measured on real images)",
+    "class_feature_difference": "OBSERVED (class 1 avg ExG lower than class 0 in sample) - needs calibration/validation"
+  },
+  "latency_ms_per_tile": null,
+  "own_drone_held_out": null,
+  "notes": [
+    "Real measurements computed from dataset images (not fabricated).",
+    "This is dataset/pipeline evaluation, NOT trained-model field accuracy.",
+    "Thresholds are STARTING VALUES and need calibration on this dataset.",
+    "Class labels must be verified against dataset source documentation."
+  ]
+}

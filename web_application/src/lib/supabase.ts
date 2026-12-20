@@ -2,13 +2,10 @@ import { createClient } from '@supabase/supabase-js';
 import type { DroneOperation, CropFinding } from '../types';
 
 // ── Agrivyaan / SIH2026 Supabase Project ─────────────────────────────────────
-const SUPABASE_URL =
-  (import.meta.env && import.meta.env.VITE_SUPABASE_URL) ||
-  'https://zxclczrpyrslkmoqmwhg.supabase.co';
-
-const SUPABASE_ANON_KEY =
-  (import.meta.env && import.meta.env.VITE_SUPABASE_ANON_KEY) ||
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp4Y2xjenJweXJzbGttb3Ftd2hnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg4ODkwNjgsImV4cCI6MjEwNDQ2NTA2OH0.cvvJxZ3CpzXihc8vYoedpj09zxZGLC4V2rEySdf9Bfg';
+// LEGACY: direct Supabase access is deprecated. Use src/lib/api.ts (backend API) instead.
+// Kept only for backward compatibility during migration.
+const SUPABASE_URL = (import.meta.env && import.meta.env.VITE_SUPABASE_URL) || '';
+const SUPABASE_ANON_KEY = (import.meta.env && import.meta.env.VITE_SUPABASE_ANON_KEY) || '';
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 

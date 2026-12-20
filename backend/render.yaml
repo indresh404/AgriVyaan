@@ -1,0 +1,41 @@
+﻿services:
+  - type: web
+    name: agrivyaan-backend
+    env: docker
+    plan: starter
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: ENV
+        value: production
+      - key: PORT
+        value: 8000
+      - key: CORS_ORIGINS
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: SARVAM_API_KEY
+        sync: false
+      - key: DATA_GOV_API_KEY
+        sync: false
+      - key: CRON_SECRET
+        sync: false
+      - key: MODEL_BUCKET
+        value: models
+      - key: ACTIVE_MODEL_NAME
+        value: yolo11n_blight_v1
+
+  - type: cron
+    name: agrivyaan-memory-purge
+    env: docker
+    schedule: "0 2 * * *"
+    dockerCommand: "curl -s -X POST $BACKEND_URL/v1/internal/purge-memory -H \"X-Cron-Secret: $CRON_SECRET\""
+    envVars:
+      - key: BACKEND_URL
+        sync: false
+      - key: CRON_SECRET
+        sync: false

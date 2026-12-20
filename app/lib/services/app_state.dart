@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'api_service.dart';
+import 'supabase_service.dart';
 
 import '../models/farm_field.dart';
 import '../models/models.dart';
@@ -101,6 +103,195 @@ class AppState extends ChangeNotifier {
     _loadChatHistory();
   }
 
+  // --- Backend (FastAPI) session ---
+  Future<void> restoreBackendSession() async {
+    try {
+      final token = await ApiService.getAccessToken();
+      if (token == null || token.isEmpty) return;
+      final me = await ApiService.me();
+      _currentProfile = FarmerProfile(
+        name: (me['name'] ?? 'Farmer').toString(),
+        phone: (me['phone_no'] ?? '').toString(),
+        email: '',
+        preferredLanguage: (me['language'] ?? _currentLanguage).toString(),
+        location: [me['village'], me['district'], me['state']].where((e) => e != null && e.toString().isNotEmpty).join(', '),
+        farmArea: 0,
+        areaUnit: 'acres',
+        mainCrop: 'Potato',
+        fid: me['fid']?.toString(),
+      );
+      _currentLanguage = _currentProfile?.preferredLanguage ?? _currentLanguage;
+      _isLoggedIn = true;
+      _needsProfileSetup = false;
+      _isDemoMode = false;
+      final prefs = await SharedPreferences.getInstance();
+      await _saveLocalProfile(prefs, _currentProfile!);
+      await prefs.setBool('has_completed_onboarding', true);
+      await _loadBackendData();
+    } catch (e) {
+      debugPrint('Backend session restore failed: $e');
+    }
+  }
+
+  Future<void> loginWithBackend({required String phone, required String pin}) async {
+    _isLoadingAuth = true;
+    notifyListeners();
+    try {
+      final res = await ApiService.login(phone: phone, pin: pin);
+      final user = Map<String, dynamic>.from(res['user'] as Map);
+      _currentProfile = FarmerProfile(
+        name: (user['name'] ?? 'Farmer').toString(),
+        phone: (user['phone_no'] ?? phone).toString(),
+        email: '',
+        preferredLanguage: (user['language'] ?? _currentLanguage).toString(),
+        location: [user['village'], user['district'], user['state']].where((e) => e != null && e.toString().isNotEmpty).join(', '),
+        farmArea: 0,
+        areaUnit: 'acres',
+        mainCrop: 'Potato',
+        fid: user['fid']?.toString(),
+      );
+      _currentLanguage = _currentProfile?.preferredLanguage ?? _currentLanguage;
+      _isLoggedIn = true;
+      _needsProfileSetup = false;
+      _isDemoMode = false;
+      final prefs = await SharedPreferences.getInstance();
+      await _saveLocalProfile(prefs, _currentProfile!);
+      await prefs.setBool('has_completed_onboarding', true);
+      await _loadBackendData();
+    } finally {
+      _isLoadingAuth = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> registerWithBackend({
+    required String name,
+    required String phone,
+    required String pin,
+    String? village,
+    String? district,
+    String? state,
+  }) async {
+    _isLoadingAuth = true;
+    notifyListeners();
+    try {
+      final res = await ApiService.register({
+        'name': name,
+        'phone': phone,
+        'pin': pin,
+        'language': _currentLanguage,
+        'village': village,
+        'district': district,
+        'state': state,
+        'role': 'farmer',
+      });
+      final user = Map<String, dynamic>.from(res['user'] as Map);
+      _currentProfile = FarmerProfile(
+        name: (user['name'] ?? name).toString(),
+        phone: (user['phone_no'] ?? phone).toString(),
+        email: '',
+        preferredLanguage: (user['language'] ?? _currentLanguage).toString(),
+        location: [user['village'], user['district'], user['state']].where((e) => e != null && e.toString().isNotEmpty).join(', '),
+        farmArea: 0,
+        areaUnit: 'acres',
+        mainCrop: 'Potato',
+        fid: user['fid']?.toString(),
+      );
+      _isLoggedIn = true;
+      _needsProfileSetup = false;
+      _isDemoMode = false;
+      final prefs = await SharedPreferences.getInstance();
+      await _saveLocalProfile(prefs, _currentProfile!);
+      await prefs.setBool('has_completed_onboarding', true);
+      await _loadBackendData();
+    } finally {
+      _isLoadingAuth = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> skipToApp() async {
+    _currentProfile = FarmerProfile(
+      name: 'Farmer',
+      phone: '',
+      email: '',
+      preferredLanguage: _currentLanguage,
+      location: '',
+      farmArea: 0,
+      areaUnit: 'acres',
+      mainCrop: 'Potato',
+      fid: null,
+    );
+    _isLoggedIn = true;
+    _needsProfileSetup = false;
+    _isSessionReady = true;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('has_completed_onboarding', true);
+    await _saveLocalProfile(prefs, _currentProfile!);
+    notifyListeners();
+  }
+
+  Future<void> _loadBackendData() async {
+    try {
+      final fieldsRes = await ApiService.getFields();
+      final items = (fieldsRes is Map && fieldsRes['items'] is List) ? fieldsRes['items'] as List : <dynamic>[];
+      _fields = items.map<CropField>((f) {
+        final m = Map<String, dynamic>.from(f as Map);
+        return CropField(
+          id: (m['fieldid'] ?? '').toString(),
+          name: (m['name'] ?? 'Field').toString(),
+          crop: (m['crop_type'] ?? 'Potato').toString(),
+          area: (m['area_ha'] is num) ? (m['area_ha'] as num).toDouble() : 0.0,
+          areaUnit: 'hectares',
+          sowingDate: (m['planting_date'] ?? '-').toString(),
+          cropStage: 'Vegetative',
+          healthScore: 0,
+          prevHealthScore: 0,
+          lastScanDate: '-',
+          moistureStatus: 'NORMAL',
+          zones: const [],
+          sensors: const [],
+          activeAlerts: const [],
+          location: [m['lat'], m['long']].where((e) => e != null).map((e) => e.toString()).join(', '),
+        );
+      }).toList();
+    } catch (e) {
+      debugPrint('Backend field load failed: $e');
+    }
+    try {
+      final reqRes = await ApiService.getRequests();
+      final items = (reqRes is Map && reqRes['items'] is List) ? reqRes['items'] as List : <dynamic>[];
+      _scans = items.map<DroneScan>((r) {
+        final m = Map<String, dynamic>.from(r as Map);
+        final statusStr = (m['status'] ?? 'Pending').toString().toLowerCase();
+        final status = switch (statusStr) {
+          'scheduled' => DroneScanStatus.scheduled,
+          'inprogress' => DroneScanStatus.inProgress,
+          'flightcompleted' => DroneScanStatus.processing,
+          'reportpending' => DroneScanStatus.verification,
+          'reportready' => DroneScanStatus.reportReady,
+          'cancelled' => DroneScanStatus.cancelled,
+          _ => DroneScanStatus.requested,
+        };
+        return DroneScan(
+          id: (m['booking_id'] ?? '').toString(),
+          fieldId: (m['fieldid'] ?? '').toString(),
+          fieldName: (m['field_name'] ?? 'Field').toString(),
+          scanType: (m['service_type'] ?? 'Crop Health Scan').toString(),
+          date: (m['preferred_date'] ?? '').toString(),
+          time: (m['preferred_time_slot'] ?? '').toString(),
+          operatorName: '-',
+          status: status,
+          verificationStatus: 'PENDING',
+          healthScore: 0,
+        );
+      }).toList();
+    } catch (e) {
+      debugPrint('Backend requests load failed: $e');
+    }
+    notifyListeners();
+  }
+
   Future<void> _loadChatHistory() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -144,6 +335,12 @@ class AppState extends ChangeNotifier {
 
   Future<void> _checkExistingSession() async {
     try {
+      // Prefer backend session (FastAPI) if token exists
+      final backendToken = await ApiService.getAccessToken();
+      if (backendToken != null && backendToken.isNotEmpty) {
+        await restoreBackendSession();
+        if (_isLoggedIn) return;
+      }
       // ALWAYS load saved language preference first, regardless of auth method
       final prefs = await SharedPreferences.getInstance();
       _isDemoMode = prefs.getBool('is_demo_mode') ?? false;
@@ -170,6 +367,12 @@ class AppState extends ChangeNotifier {
         );
         if (_isDemoMode) return;
 
+        if (!SupabaseService.isReady) {
+          // Backend-only mode: no Supabase session to restore
+          _isSessionReady = true;
+          notifyListeners();
+          return;
+        }
         final session = _supabase.auth.currentSession;
         if (session != null) {
           await loadUserDataFromSupabase(
@@ -260,6 +463,7 @@ class AppState extends ChangeNotifier {
 
   void _listenToAuthState() {
     try {
+      if (!SupabaseService.isReady) return;
       _supabase.auth.onAuthStateChange.listen((data) async {
         final AuthChangeEvent event = data.event;
         final Session? session = data.session;

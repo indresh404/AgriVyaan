@@ -1,0 +1,50 @@
+﻿{
+  "note": "Advice rules map verified problem x growth stage x budget to product TYPE and non-chemical options. No doses. Each rule must be reviewed by an agronomist before production use.",
+  "agronomist_reviewed": false,
+  "rules": [
+    {
+      "problem": "possible_late_blight",
+      "stage": "vegetative",
+      "budget": "low",
+      "product_type": "copper-based protectant fungicide (type only, no dose)",
+      "non_chemical": ["Remove badly affected leaves carefully", "Avoid overhead irrigation", "Improve airflow between rows"],
+      "source": "General IPM guidance (TO VERIFY with local agronomist)",
+      "reviewed_by": null,
+      "reviewed": false
+    },
+    {
+      "problem": "possible_late_blight",
+      "stage": "vegetative",
+      "budget": "medium",
+      "product_type": "protectant fungicide (type only, no dose) - ask operator for locally approved option",
+      "non_chemical": ["Remove badly affected leaves carefully", "Avoid overhead irrigation"],
+      "source": "General IPM guidance (TO VERIFY with local agronomist)",
+      "reviewed_by": null,
+      "reviewed": false
+    },
+    {
+      "problem": "possible_late_blight",
+      "stage": "vegetative",
+      "budget": "high",
+      "product_type": "protectant + systemic fungicide program (type only, no dose) - operator/KVK guidance required",
+      "non_chemical": ["Scout nearby zones within 48 hours", "Avoid field work when leaves are wet"],
+      "source": "General IPM guidance (TO VERIFY with local agronomist)",
+      "reviewed_by": null,
+      "reviewed": false
+    },
+    {
+      "problem": "possible_early_blight",
+      "stage": "any",
+      "budget": "low",
+      "product_type": "protectant fungicide (type only, no dose)",
+      "non_chemical": ["Remove old infected leaves", "Maintain balanced nutrition (avoid excess nitrogen)", "Ensure field drainage"],
+      "source": "General IPM guidance (TO VERIFY with local agronomist)",
+      "reviewed_by": null,
+      "reviewed": false
+    }
+  ],
+  "fallback": {
+    "message": "Ask your operator or Kisan Call Centre (1800-180-1551) for locally approved guidance.",
+    "reviewed": false
+  }
+}

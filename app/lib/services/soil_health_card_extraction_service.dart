@@ -1,8 +1,12 @@
-import 'dart:io';
+﻿import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_pdf_text/flutter_pdf_text.dart';
 
+import 'api_service.dart';
+
 /// Extracts soil measurements from Soil Health Card PDFs and images.
+/// Prefers backend OCR (Sarvam via AgriVyaan backend) and falls back to local extraction.
 class SoilHealthCardExtractionService {
   static const MethodChannel _androidPdfChannel =
       MethodChannel('com.example.app/downloads');
@@ -10,7 +14,26 @@ class SoilHealthCardExtractionService {
   Future<Map<String, double?>> extractValues(
     String filePath, {
     required bool isPdf,
+    int? fieldIdForBackend,
   }) async {
+    // 1) Try backend OCR first (saves draft in DB when fieldId is provided)
+    if (fieldIdForBackend != null) {
+      try {
+        final res = await ApiService.uploadSoilOcr(fieldid: fieldIdForBackend, file: File(filePath));
+        final mapped = _fromBackend(res);
+        if (mapped.values.any((v) => v != null)) {
+          return mapped;
+        }
+        // if backend returned no values but succeeded, keep going to local parse as fallback
+        if (res['raw_text'] != null && res['raw_text'].toString().trim().isNotEmpty) {
+          return _fromText(res['raw_text'].toString());
+        }
+      } catch (e) {
+        debugPrint('Backend OCR failed, falling back to local: $e');
+      }
+    }
+
+    // 2) Local fallback (existing behavior)
     final String text;
     if (Platform.isAndroid) {
       text = await _androidPdfChannel.invokeMethod<String>(
@@ -31,6 +54,28 @@ class SoilHealthCardExtractionService {
       );
     }
 
+    return _fromText(text);
+  }
+
+  Map<String, double?> _fromBackend(Map<String, dynamic> res) {
+    double? d(dynamic v) => (v is num) ? v.toDouble() : double.tryParse('$v');
+    return {
+      'pH': d(res['ph']),
+      'EC': d(res['ec']),
+      'Organic Carbon': d(res['organic_carbon']),
+      'Nitrogen (N)': d(res['nitrogen']),
+      'Phosphorus (P)': d(res['phosphorus']),
+      'Potassium (K)': d(res['potassium']),
+      'Sulphur (S)': d(res['sulphur']),
+      'Zinc (Zn)': d(res['zinc']),
+      'Iron (Fe)': d(res['iron']),
+      'Copper (Cu)': d(res['copper']),
+      'Magnesium (Mg)': d(res['magnesium']),
+      'Boron (B)': d(res['boron']),
+    };
+  }
+
+  Map<String, double?> _fromText(String text) {
     return {
       'pH': _valueAfter(text, [r'p\s*H']),
       'EC': _valueAfter(text, [r'EC', r'electrical\s+conductivity']),

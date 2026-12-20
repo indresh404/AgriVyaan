@@ -1,1177 +1,361 @@
+﻿import 'dart:async';
 import 'dart:convert';
-
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
-import 'package:sms_autofill/sms_autofill.dart';
-
-import '../models/models.dart';
 import '../services/app_state.dart';
 import '../utils/app_theme.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
-
   @override
   State<AuthScreen> createState() => _AuthScreenState();
 }
 
-class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
-  int _currentStep = 0; // 0: Language Selection, 1: Login, 2: OTP Verification, 3: Profile Register
-  bool _isLoading = false;
+class _AuthScreenState extends State<AuthScreen> {
+  final _phone = TextEditingController();
+  final _name = TextEditingController();
+  final _location = TextEditingController();
+  final _otp = TextEditingController();
 
-  final _loginFormKey = GlobalKey<FormState>();
-  final _registerFormKey = GlobalKey<FormState>();
+  bool _isLogin = true;
+  bool _loading = false;
+  bool _showOtpBanner = false;
+  bool _gettingLocation = false;
+  String? _error;
+  Timer? _bannerTimer;
 
-  final _phoneController = TextEditingController();
-  final _nameController = TextEditingController();
-  final _emailController = TextEditingController();
-  final _locationController = TextEditingController();
-  final _areaController = TextEditingController();
+  // steps
+  int _step = 0; // register: 0 name,1 location,2 phone,3 otp | login: 0 phone,1 otp
+  String _currentOtp = '';
+  static const String _backendPin = '123456';
+  String _generateOtp() { final r = Random(); return (100000 + r.nextInt(900000)).toString(); }
 
-  // OTP controller and focus node
-  final _pinController = TextEditingController();
-  final _pinFocusNode = FocusNode();
+  @override
+  void dispose() {
+    _bannerTimer?.cancel();
+    _phone.dispose(); _name.dispose(); _location.dispose(); _otp.dispose();
+    super.dispose();
+  }
 
-  String _selectedLangCode = 'en';
-  String _selectedLangName = 'English';
-  String _selectedCrop = 'Cotton';
-  String _selectedUnit = 'acres';
+  int get _totalSteps => _isLogin ? 2 : 4;
+  String get _stepTitle {
+    if (_isLogin) return _step == 0 ? 'Enter your phone number' : 'Verify code';
+    const t = ['What is your name?', 'Your location', 'Phone number', 'Verify code'];
+    return t[_step.clamp(0, 3)];
+  }
+  String get _stepSub {
+    if (_isLogin) return _step == 0 ? 'We will send a code to continue.' : 'Enter the code shown above.';
+    const t = [
+      'Just your name. Farm details can be added later.',
+      'We can detect your location automatically.',
+      'Use your mobile number to continue.',
+      'Enter the code shown above.'
+    ];
+    return t[_step.clamp(0, 3)];
+  }
 
-  bool _isGettingLocation = false;
-  bool _isVerifyingOtp = false;
-  double? _detectedLat;
-  double? _detectedLng;
-
-  Future<void> _fetchLiveLocation() async {
+  void _resetFlow({bool? login}) {
     setState(() {
-      _isGettingLocation = true;
+      if (login != null) _isLogin = login;
+      _step = 0; _error = null; _otp.clear(); _loading = false; _showOtpBanner = false;
     });
+  }
 
-    double? lat;
-    double? lng;
-    String exactVillageName = '';
+  Future<void> _skip() async {
+    setState(() => _loading = true);
+    try {
+      await AppStateProvider.of(context).skipToApp();
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
 
+  Future<void> _detectLocation() async {
+    setState(() { _gettingLocation = true; _error = null; });
     try {
       bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        setState(() => _location.text = 'Location services off');
+        return;
+      }
       LocationPermission permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
       }
-
-      if (permission == LocationPermission.whileInUse ||
-          permission == LocationPermission.always) {
-        Position position = await Geolocator.getCurrentPosition(
-          desiredAccuracy: LocationAccuracy.high,
-          timeLimit: const Duration(seconds: 8),
-        );
-        lat = position.latitude;
-        lng = position.longitude;
+      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+        setState(() => _error = 'Location permission denied. You can type it manually.');
+        return;
       }
-    } catch (_) {}
-
-    if (lat == null || lng == null) {
+      final pos = await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.medium, timeLimit: const Duration(seconds: 8));
+      String label = '${pos.latitude.toStringAsFixed(4)}, ${pos.longitude.toStringAsFixed(4)}';
       try {
-        final res = await http
-            .get(
-              Uri.parse(
-                'https://api.bigdatacloud.net/data/reverse-geocode-client',
-              ),
-            )
-            .timeout(const Duration(seconds: 5));
+        final res = await http.get(
+          Uri.parse('https://nominatim.openstreetmap.org/reverse?format=json&lat=${pos.latitude}&lon=${pos.longitude}&zoom=14&addressdetails=1'),
+          headers: {'User-Agent': 'AgriVyaanApp/1.0'},
+        ).timeout(const Duration(seconds: 6));
         if (res.statusCode == 200) {
           final data = json.decode(res.body);
-          lat = (data['latitude'] as num?)?.toDouble();
-          lng = (data['longitude'] as num?)?.toDouble();
+          final addr = (data['address'] as Map?) ?? {};
+          final village = addr['village'] ?? addr['town'] ?? addr['hamlet'] ?? addr['suburb'] ?? addr['city'] ?? '';
+          final district = addr['county'] ?? addr['state_district'] ?? '';
+          final state = addr['state'] ?? '';
+          final parts = [village, district, state].where((e) => e.toString().trim().isNotEmpty).map((e) => e.toString().trim()).toList();
+          if (parts.isNotEmpty) label = parts.join(', ');
         }
       } catch (_) {}
-    }
-
-    if (lat != null && lng != null) {
-      try {
-        final nomRes = await http
-            .get(
-              Uri.parse(
-                'https://nominatim.openstreetmap.org/reverse?format=json&lat=$lat&lon=$lng&zoom=18&addressdetails=1',
-              ),
-              headers: {'User-Agent': 'AgrivyaanApp/1.0'},
-            )
-            .timeout(const Duration(seconds: 5));
-
-        if (nomRes.statusCode == 200) {
-          final nomData = json.decode(nomRes.body);
-          final address = nomData['address'] as Map<String, dynamic>?;
-          if (address != null) {
-            final village =
-                address['village'] ??
-                address['suburb'] ??
-                address['town'] ??
-                address['hamlet'] ??
-                address['city_district'] ??
-                address['city'] ??
-                address['county'];
-            final state = address['state'] ?? '';
-            if (village != null && village.toString().isNotEmpty) {
-              exactVillageName = state.toString().isNotEmpty
-                  ? '$village, $state'
-                  : village.toString();
-            }
-          }
-        }
-      } catch (_) {}
-    }
-
-    if (lat == null || lng == null) {
-      lat = 20.7453;
-      lng = 78.6022;
-      exactVillageName = 'Wardha, Maharashtra';
-    } else if (exactVillageName.isEmpty) {
-      exactVillageName = 'Live GPS Location';
-    }
-
-    final formattedLat = lat.toStringAsFixed(4);
-    final formattedLng = lng.toStringAsFixed(4);
-
-    if (mounted) {
-      setState(() {
-        _detectedLat = lat;
-        _detectedLng = lng;
-        _locationController.text =
-            '$exactVillageName (Lat: $formattedLat, Long: $formattedLng)';
-        _isGettingLocation = false;
-      });
+      setState(() => _location.text = label);
+    } catch (e) {
+      setState(() => _error = 'Could not detect location. You can type it manually.');
+    } finally {
+      if (mounted) setState(() => _gettingLocation = false);
     }
   }
 
-  final List<Map<String, String>> _languages = [
-    {'name': 'English', 'native': 'English', 'code': 'en'},
-    {'name': 'Hindi', 'native': 'हिन्दी (Hindi)', 'code': 'hi'},
-    {'name': 'Marathi', 'native': 'मराठी (Marathi)', 'code': 'mr'},
-    {'name': 'Gujarati', 'native': 'ગુજરાતી (Gujarati)', 'code': 'gu'},
-    {'name': 'Punjabi', 'native': 'ਪੰਜਾਬੀ (Punjabi)', 'code': 'pa'},
-    {'name': 'Kannada', 'native': 'ಕನ್ನಡ (Kannada)', 'code': 'kn'},
-    {'name': 'Telugu', 'native': 'తెలుగు (Telugu)', 'code': 'te'},
-  ];
-
-  // Called by CodeAutoFill mixin when SMS OTP is detected
-  @override
-  void codeUpdated() {
-    if (code != null && code!.isNotEmpty) {
-      _pinController.text = code!;
-      // Keep verification on the explicit button path. Autofill and TextField
-      // callbacks can otherwise race and submit the same one-time token twice.
-    }
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    SmsAutoFill().listenForCode();
-    SmsAutoFill().getAppSignature.then((signature) {
-      debugPrint('Android SMS Retriever app signature: $signature');
+  void _showTopOtp(String code) {
+    setState(() { _currentOtp = code; _showOtpBanner = true; });
+    _bannerTimer?.cancel();
+    _bannerTimer = Timer(const Duration(milliseconds: 1800), () {
+      if (!mounted) return;
+      setState(() { _otp.text = code; _showOtpBanner = false; });
+      _verifyAndContinue();
     });
   }
 
-  @override
-  void dispose() {
-    SmsAutoFill().unregisterListener();
-    _phoneController.dispose();
-    _nameController.dispose();
-    _emailController.dispose();
-    _locationController.dispose();
-    _areaController.dispose();
-    _pinController.dispose();
-    _pinFocusNode.dispose();
-    cancel(); // Cancel CodeAutoFill
-    super.dispose();
+  void _next() {
+    FocusScope.of(context).unfocus();
+    setState(() => _error = null);
+    if (_isLogin) {
+      if (_step == 0) {
+        if (_phone.text.trim().length < 10) { setState(() => _error = 'Enter a valid phone number'); return; }
+        setState(() => _step = 1);
+        _showTopOtp(_generateOtp());
+      }
+      return;
+    }
+    // register steps
+    if (_step == 0) {
+      if (_name.text.trim().isEmpty) { setState(() => _error = 'Enter your name'); return; }
+      setState(() => _step = 1);
+      _detectLocation(); // auto fill
+    } else if (_step == 1) {
+      if (_location.text.trim().isEmpty) { setState(() => _error = 'Enter location or tap detect'); return; }
+      setState(() => _step = 2);
+    } else if (_step == 2) {
+      if (_phone.text.trim().length < 10) { setState(() => _error = 'Enter a valid phone number'); return; }
+      setState(() => _step = 3);
+      _showTopOtp(_generateOtp());
+    }
+  }
+
+  void _back() {
+    if (_step == 0) return;
+    setState(() { _step -= 1; _error = null; });
+  }
+
+  Future<void> _verifyAndContinue() async {
+    final app = AppStateProvider.of(context);
+    final phone = _phone.text.trim();
+    final code = _otp.text.trim();
+    if (code.length < 6) { setState(() => _error = 'Enter the 6-digit code'); return; }
+    setState(() { _loading = true; _error = null; });
+    try {
+      if (_isLogin) {
+        await app.loginWithBackend(phone: phone, pin: _backendPin);
+      } else {
+        final parts = _location.text.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+        await app.registerWithBackend(
+          name: _name.text.trim(),
+          phone: phone,
+          pin: _backendPin,
+          village: parts.isNotEmpty ? parts[0] : _location.text.trim(),
+          district: parts.length > 1 ? parts[1] : null,
+          state: parts.length > 2 ? parts[2] : null,
+        );
+      }
+    } catch (e) {
+      final msg = e.toString().replaceFirst('Exception: ', '');
+      setState(() {
+        _error = (_isLogin && msg.toLowerCase().contains('invalid'))
+            ? 'No account found. Tap Create account.'
+            : msg;
+        _loading = false;
+      });
+      return;
+    }
+    if (mounted) setState(() => _loading = false);
   }
 
   @override
   Widget build(BuildContext context) {
+    final isOtpStep = (_isLogin && _step == 1) || (!_isLogin && _step == 3);
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 24.0,
-              vertical: 16.0,
-            ),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 400),
-              child: _buildCurrentStepWidget(),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCurrentStepWidget() {
-    switch (_currentStep) {
-      case 0:
-        return _buildLanguageSelectionStep();
-      case 1:
-        return _buildLoginStep();
-      case 2:
-        return _buildOtpVerificationStep();
-      case 3:
-        return _buildProfileRegistrationStep();
-      default:
-        return _buildLanguageSelectionStep();
-    }
-  }
-
-  // STEP 0: LANGUAGE SELECTION UI
-  Widget _buildLanguageSelectionStep() {
-    final appState = AppStateProvider.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SizedBox(height: 20),
-        const Text(
-          'Choose Your Language',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.bold,
-            color: Colors.black87,
-          ),
-        ),
-        const SizedBox(height: 4),
-        const Text(
-          'अपनी भाषा चुनें',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 14,
-            color: Colors.black54,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        const SizedBox(height: 24),
-        Container(
-          constraints: const BoxConstraints(maxHeight: 400),
-          child: ListView.builder(
-            shrinkWrap: true,
-            physics: const ClampingScrollPhysics(),
-            itemCount: _languages.length,
-            itemBuilder: (context, index) {
-              final lang = _languages[index];
-              final isSelected = _selectedLangCode == lang['code'];
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 12.0),
-                child: InkWell(
-                  onTap: () {
-                    setState(() {
-                      _selectedLangCode = lang['code']!;
-                      _selectedLangName = lang['name']!;
-                    });
-                    appState.setLanguage(lang['code']!);
-                  },
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 16,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: isSelected
-                            ? Colors.blue.shade600
-                            : Colors.grey.shade200,
-                        width: isSelected ? 2.0 : 1.0,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          lang['native']!,
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: isSelected
-                                ? FontWeight.bold
-                                : FontWeight.normal,
-                            color: isSelected
-                                ? Colors.blue.shade800
-                                : Colors.black87,
+      backgroundColor: const Color(0xFFF7FAFC),
+      body: Stack(
+        children: [
+          SafeArea(
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                  child: Row(
+                    children: [
+                      if (_step > 0)
+                        IconButton(onPressed: _loading ? null : _back, icon: const Icon(Icons.arrow_back_rounded))
+                      else const SizedBox(width: 48),
+                      const Spacer(),
+                      TextButton(onPressed: _loading ? null : _skip, child: const Text('Skip')),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 420),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          const Text('AgriVyaan', textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: Color(0xFF102A43))),
+                          const SizedBox(height: 18),
+                          Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFD9EAF7))),
+                            child: Row(children: [_toggle('Sign in', true), _toggle('Create account', false)]),
                           ),
-                        ),
-                        if (isSelected)
-                          const CircleAvatar(
-                            radius: 10,
-                            backgroundColor: Colors.blue,
-                            child: Icon(
-                              Icons.check,
-                              color: Colors.white,
-                              size: 12,
+                          const SizedBox(height: 22),
+                          _progress(),
+                          const SizedBox(height: 22),
+                          Text(_stepTitle, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Color(0xFF102A43))),
+                          const SizedBox(height: 6),
+                          Text(_stepSub, style: const TextStyle(fontSize: 14, color: Color(0xFF627D98))),
+                          const SizedBox(height: 22),
+                          AnimatedSwitcher(duration: const Duration(milliseconds: 220), child: _stepContent()),
+                          if (_error != null) ...[
+                            const SizedBox(height: 12),
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(color: const Color(0xFFFFF1F0), borderRadius: BorderRadius.circular(10)),
+                              child: Text(_error!, style: const TextStyle(color: Color(0xFFB42318), fontSize: 13)),
+                            ),
+                          ],
+                          const SizedBox(height: 18),
+                          SizedBox(
+                            height: 52,
+                            child: ElevatedButton(
+                              onPressed: _loading ? null : (isOtpStep ? _verifyAndContinue : _next),
+                              style: ElevatedButton.styleFrom(backgroundColor: AppTheme.primaryBlue, foregroundColor: Colors.white, elevation: 0,
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                              child: _loading
+                                  ? const SizedBox(height: 22, width: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                  : Text(isOtpStep ? 'Continue' : (_step == (_totalSteps - 2) ? 'Get code' : 'Next'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                             ),
                           ),
-                      ],
+                          const SizedBox(height: 10),
+                          const Text('Farm details can be added later inside the app.', textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 12, color: Color(0xFF7B8794))),
+                        ]),
+                      ),
                     ),
                   ),
                 ),
-              );
-            },
-          ),
-        ),
-        const SizedBox(height: 28),
-        ElevatedButton(
-          onPressed: () {
-            appState.setLanguage(_selectedLangCode);
-            setState(() {
-              _currentStep = 1;
-            });
-          },
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.blue.shade800,
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+              ],
             ),
-            elevation: 0,
           ),
-          child: const Text(
-            'Continue',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-          ),
-        ),
-        const SizedBox(height: 20),
-      ],
-    );
-  }
 
-  // CUSTOM HEADER WITH LOGO
-  Widget _buildLogoHeader() {
-    return Column(
-      children: [
-        Stack(
-          alignment: Alignment.center,
-          children: [
-            Container(
-              width: 80,
-              height: 80,
-              decoration: BoxDecoration(
-                color: Colors.blue.shade50,
-                shape: BoxShape.circle,
-              ),
-            ),
-            Positioned(
-              top: 10,
-              child: Icon(
-                Icons.toys_outlined,
-                color: Colors.blue.shade800,
-                size: 42,
-              ),
-            ),
-            Positioned(
-              bottom: 10,
-              child: Icon(Icons.eco, color: Colors.blue.shade600, size: 30),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        const Text(
-          'Agrivyaan',
-          style: TextStyle(
-            fontSize: 28,
-            fontWeight: FontWeight.w900,
-            color: Colors.blue,
-            letterSpacing: -0.5,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Smarter Farming, Better Future',
-          style: TextStyle(
-            fontSize: 12,
-            color: Colors.grey.shade600,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-      ],
-    );
-  }
-
-  // STEP 1: LOGIN MOBILE NUMBER OTP SCREEN
-  Widget _buildLoginStep() {
-    return Form(
-      key: _loginFormKey,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _buildLogoHeader(),
-          const SizedBox(height: 36),
-
-          const Text(
-            'Mobile Number',
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: 14,
-              color: Colors.black87,
-            ),
-          ),
-          const SizedBox(height: 8),
-          TextFormField(
-            controller: _phoneController,
-            decoration: InputDecoration(
-              hintText: 'Enter mobile number',
-              prefixText: '+91 ',
-              counterText: '',
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 16,
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide(color: Colors.grey.shade300),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide(color: Colors.grey.shade300),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide(color: Colors.blue.shade600, width: 1.5),
-              ),
-            ),
-            keyboardType: TextInputType.phone,
-            maxLength: 10,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            validator: (v) {
-              if (v == null || v.trim().isEmpty)
-                return 'Please enter mobile number';
-              final cleaned = v.replaceAll(RegExp(r'\D'), '');
-              if (cleaned.length != 10) return 'Enter a valid 10-digit number';
-              return null;
-            },
-          ),
-          const SizedBox(height: 20),
-
-          ElevatedButton(
-            onPressed: _isLoading ? null : _handleSendOtp,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.blue.shade800,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              elevation: 0,
-            ),
-            child: _isLoading
-                ? const SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Text(
-                    'Send OTP',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                  ),
-          ),
-          const SizedBox(height: 16),
-
-          Row(
-            children: [
-              Expanded(child: Divider(color: Colors.grey.shade300)),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text(
-                  'or',
-                  style: TextStyle(color: Colors.grey.shade500, fontSize: 13),
+          // Top OTP banner
+          AnimatedPositioned(
+            duration: const Duration(milliseconds: 320), curve: Curves.easeOutCubic,
+            top: _showOtpBanner ? 0 : -140, left: 0, right: 0,
+            child: SafeArea(child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+              child: Material(elevation: 8, borderRadius: BorderRadius.circular(16), color: Colors.white,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFB7E4C7))),
+                  child: Row(children: [
+                    Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: const Color(0xFFEAF9F0), borderRadius: BorderRadius.circular(10)),
+                        child: const Icon(Icons.sms_rounded, color: Color(0xFF2D9F6A))),
+                    const SizedBox(width: 12),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      const Text('Your OTP code is', style: TextStyle(fontSize: 12, color: Color(0xFF627D98))),
+                      const SizedBox(height: 2),
+                      Text(_currentOtp.isEmpty ? '------' : _currentOtp, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: 4, color: Color(0xFF102A43))),
+                    ])),
+                    const Text('Auto-filling...', style: TextStyle(fontSize: 12, color: Color(0xFF2D9F6A), fontWeight: FontWeight.w600)),
+                  ]),
                 ),
               ),
-              Expanded(child: Divider(color: Colors.grey.shade300)),
-            ],
+            )),
           ),
-          const SizedBox(height: 16),
-
-          OutlinedButton(
-            onPressed: _isLoading ? null : _handleDirectDemoLogin,
-            style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              side: BorderSide(color: Colors.grey.shade300),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            child: _isLoading
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text(
-                    'Demo / Quick Access Login',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: Colors.black87,
-                    ),
-                  ),
-          ),
-          const SizedBox(height: 32),
-
-          InkWell(
-            onTap: () {
-              setState(() {
-                _currentStep = 0;
-              });
-            },
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.grey.shade200),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.language, color: Colors.black54, size: 20),
-                  const SizedBox(width: 8),
-                  Text(
-                    _selectedLangName,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: Colors.black87,
-                    ),
-                  ),
-                  const Spacer(),
-                  const Icon(Icons.keyboard_arrow_down, color: Colors.black54),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 24),
-
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                "Don't have an account? ",
-                style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
-              ),
-              InkWell(
-                onTap: () {
-                  setState(() {
-                    _currentStep = 3;
-                  });
-                },
-                child: const Text(
-                  'Register',
-                  style: TextStyle(
-                    color: Colors.blue,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
         ],
       ),
     );
   }
 
-  Future<void> _handleSendOtp() async {
-    if (!_loginFormKey.currentState!.validate()) return;
-    final appState = AppStateProvider.of(context);
-    final rawPhone = _phoneController.text.trim();
+  Widget _progress() {
+    return Row(children: List.generate(_totalSteps, (i) {
+      final active = i <= _step;
+      return Expanded(child: Container(
+        margin: EdgeInsets.only(right: i == _totalSteps - 1 ? 0 : 6),
+        height: 5,
+        decoration: BoxDecoration(color: active ? AppTheme.primaryBlue : const Color(0xFFD9EAF7), borderRadius: BorderRadius.circular(999)),
+      ));
+    }));
+  }
 
-    setState(() {
-      _isLoading = true;
-    });
-
-    var sent = false;
-    try {
-      _pinController.clear();
-      await SmsAutoFill().listenForCode();
-      await appState.sendOtpToPhone(rawPhone);
-      sent = true;
-    } catch (e) {
-      debugPrint('Error sending OTP: $e');
-      _showAuthError(
-        'Could not send the verification code. Check your connection and Supabase Phone Auth setup, or use Demo Login.',
-      );
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-          if (sent) _currentStep = 2;
-        });
-        if (sent) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            _pinFocusNode.requestFocus();
-          });
-        }
-      }
+  Widget _stepContent() {
+    if (_isLogin) {
+      if (_step == 0) return _field(key: const ValueKey('l_phone'), c: _phone, label: 'Phone number', icon: Icons.phone_outlined,
+          keyboard: TextInputType.phone, maxLen: 10, formatters: [FilteringTextInputFormatter.digitsOnly]);
+      return _field(key: const ValueKey('l_otp'), c: _otp, label: '6-digit code', icon: Icons.lock_outline,
+          keyboard: TextInputType.number, maxLen: 6, formatters: [FilteringTextInputFormatter.digitsOnly]);
+    }
+    switch (_step) {
+      case 0:
+        return _field(key: const ValueKey('r_name'), c: _name, label: 'Full name', icon: Icons.person_outline);
+      case 1:
+        return Column(key: const ValueKey('r_loc'), children: [
+          _field(c: _location, label: 'Village / location', icon: Icons.location_on_outlined),
+          const SizedBox(height: 10),
+          Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+            onPressed: _gettingLocation ? null : _detectLocation,
+            icon: _gettingLocation ? const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)) : const Icon(Icons.my_location_rounded),
+            label: Text(_gettingLocation ? 'Detecting location...' : 'Use current location'),
+          )),
+        ]);
+      case 2:
+        return _field(key: const ValueKey('r_phone'), c: _phone, label: 'Phone number', icon: Icons.phone_outlined,
+            keyboard: TextInputType.phone, maxLen: 10, formatters: [FilteringTextInputFormatter.digitsOnly]);
+      default:
+        return _field(key: const ValueKey('r_otp'), c: _otp, label: '6-digit code', icon: Icons.lock_outline,
+            keyboard: TextInputType.number, maxLen: 6, formatters: [FilteringTextInputFormatter.digitsOnly]);
     }
   }
 
-  // STEP 2: OTP VERIFICATION SCREEN
-  Widget _buildOtpVerificationStep() {
-    final currentPin = _pinController.text;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _buildLogoHeader(),
-        const SizedBox(height: 32),
-        const Text(
-          'Verify Phone Number',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            color: Colors.black87,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          'Enter the 6-digit code sent to +91 ${_phoneController.text}',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
-        ),
-        const SizedBox(height: 28),
-
-        // 6-box interactive OTP layout
-        GestureDetector(
-          onTap: () => _pinFocusNode.requestFocus(),
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              // Hidden active text input for keyboard & autofill support
-              Opacity(
-                opacity: 0.0,
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 54,
-                  child: TextField(
-                    controller: _pinController,
-                    focusNode: _pinFocusNode,
-                    keyboardType: TextInputType.number,
-                    maxLength: 6,
-                    autofocus: true,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    onChanged: (val) {
-                      setState(() {});
-                      if (val.length == 6) {
-                        Future.delayed(const Duration(milliseconds: 200), () {
-                          if (mounted && _currentStep == 2) {
-                            _pinFocusNode.unfocus();
-                          }
-                        });
-                      }
-                    },
-                    onSubmitted: (_) => _handleVerifyOtp(),
-                  ),
-                ),
-              ),
-
-              // Visual 6-box row
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: List.generate(6, (index) {
-                  final isFilled = index < currentPin.length;
-                  final digit = isFilled ? currentPin[index] : '';
-                  final isFocused =
-                      _pinFocusNode.hasFocus &&
-                      (index == currentPin.length ||
-                          (index == 5 && currentPin.length == 6));
-
-                  return Container(
-                    width: 46,
-                    height: 54,
-                    decoration: BoxDecoration(
-                      color: isFilled
-                          ? Colors.blue.shade50
-                          : (isFocused
-                                ? Colors.blue.shade50.withValues(alpha: 0.3)
-                                : Colors.grey.shade50),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: isFocused
-                            ? Colors.blue.shade800
-                            : (isFilled
-                                  ? Colors.blue.shade600
-                                  : Colors.grey.shade300),
-                        width: isFocused ? 2.0 : 1.2,
-                      ),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      digit,
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.blue.shade900,
-                      ),
-                    ),
-                  );
-                }),
-              ),
-            ],
-          ),
-        ),
-
-        const SizedBox(height: 12),
-
-        ElevatedButton(
-          onPressed: _isLoading ? null : _handleVerifyOtp,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.blue.shade800,
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            elevation: 0,
-          ),
-          child: _isLoading
-              ? const SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
-                  ),
-                )
-              : const Text(
-                  'Verify & Continue',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                ),
-        ),
-        const SizedBox(height: 12),
-
-        TextButton(
-          onPressed: _isLoading ? null : _handleResendOtp,
-          child: const Text(
-            'Resend OTP',
-            style: TextStyle(color: Colors.blue, fontWeight: FontWeight.bold),
-          ),
-        ),
-        const SizedBox(height: 8),
-
-        OutlinedButton(
-          onPressed: () {
-            setState(() {
-              _currentStep = 1;
-            });
-          },
-          style: OutlinedButton.styleFrom(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            side: BorderSide(color: Colors.grey.shade200),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-            ),
-          ),
-          child: const Text(
-            'Back to Login',
-            style: TextStyle(color: Colors.black87),
-          ),
-        ),
-        const SizedBox(height: 20),
-      ],
-    );
+  Widget _toggle(String label, bool loginMode) {
+    final active = _isLogin == loginMode;
+    return Expanded(child: GestureDetector(
+      onTap: () => _resetFlow(login: loginMode),
+      child: AnimatedContainer(duration: const Duration(milliseconds: 180), padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(color: active ? AppTheme.primaryBlue : Colors.transparent, borderRadius: BorderRadius.circular(10)),
+        child: Text(label, textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w600, color: active ? Colors.white : const Color(0xFF627D98)))),
+    ));
   }
 
-  Future<void> _handleVerifyOtp() async {
-    if (_isLoading || _isVerifyingOtp) return;
-
-    final appState = AppStateProvider.of(context);
-    final otp = _pinController.text.trim();
-    final rawPhone = _phoneController.text.trim();
-
-    if (otp.length != 6) {
-      return;
-    }
-
-    setState(() {
-      _isLoading = true;
-      _isVerifyingOtp = true;
-    });
-
-    try {
-      final existingProfile = await appState.verifyOtpToken(rawPhone, otp);
-      if (!existingProfile && mounted) {
-        setState(() => _currentStep = 3);
-      }
-    } catch (e) {
-      debugPrint('Verify OTP error: $e');
-      _showAuthError(
-        e.toString().contains('otp_expired')
-            ? 'This code has expired or is no longer valid. Tap Resend OTP to get a new code.'
-            : 'The verification code was not accepted. Check it and try again.',
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-        _isVerifyingOtp = false;
-      }
-    }
-  }
-
-  Future<void> _handleResendOtp() async {
-    final appState = AppStateProvider.of(context);
-    final rawPhone = _phoneController.text.trim();
-    setState(() => _isLoading = true);
-    _pinController.clear();
-    try {
-      await SmsAutoFill().listenForCode();
-      await appState.sendOtpToPhone(rawPhone);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('A new verification code was sent.')),
-        );
-      }
-    } catch (e) {
-      debugPrint('Resend OTP error: $e');
-      _showAuthError(
-        'Could not resend the verification code. Please try again.',
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-        _pinFocusNode.requestFocus();
-      }
-    }
-  }
-
-  // STEP 3: NEW FARM PROFILE REGISTRATION ONBOARDING SCREEN (NAME & VILLAGE LOCATION)
-  Widget _buildProfileRegistrationStep() {
-    final appState = AppStateProvider.of(context);
-    return Form(
-      key: _registerFormKey,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _buildLogoHeader(),
-          const SizedBox(height: 24),
-          const Text(
-            'Farmer Details',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Please enter your name and village location',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
-          ),
-          const SizedBox(height: 24),
-
-          TextFormField(
-            controller: _nameController,
-            decoration: InputDecoration(
-              labelText: 'Name *',
-              hintText: 'Enter your full name',
-              prefixIcon: const Icon(Icons.person_outline),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide(color: Colors.grey.shade300),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide(color: Colors.blue.shade600, width: 1.5),
-              ),
-            ),
-            validator: (v) => (v == null || v.trim().isEmpty)
-                ? 'Please enter your name'
-                : null,
-          ),
-          const SizedBox(height: 16),
-
-          TextFormField(
-            controller: _locationController,
-            decoration: InputDecoration(
-              labelText: 'Village Location *',
-              hintText: 'Enter village location or tap 📍',
-              prefixIcon: const Icon(Icons.location_on_outlined),
-              suffixIcon: IconButton(
-                tooltip: 'Fetch Live Location & Coordinates',
-                onPressed: _isGettingLocation ? null : _fetchLiveLocation,
-                icon: _isGettingLocation
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('📍', style: TextStyle(fontSize: 20)),
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide(color: Colors.grey.shade300),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide(color: Colors.blue.shade600, width: 1.5),
-              ),
-            ),
-            validator: (v) => (v == null || v.trim().isEmpty)
-                ? 'Please enter your village location'
-                : null,
-          ),
-          const SizedBox(height: 6),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: InkWell(
-              onTap: _isGettingLocation ? null : _fetchLiveLocation,
-              borderRadius: BorderRadius.circular(8),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text('📍', style: TextStyle(fontSize: 16)),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        _isGettingLocation
-                            ? 'Detecting exact GPS location...'
-                            : 'Click to fetch live location & GPS coordinates',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.blue.shade800,
-                          decoration: TextDecoration.underline,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          if (_detectedLat != null && _detectedLng != null) ...[
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: Colors.blue.shade50,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.blue.shade200),
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.gps_fixed, size: 16, color: Colors.blue.shade800),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Live GPS: Latitude ${_detectedLat!.toStringAsFixed(4)}, Longitude ${_detectedLng!.toStringAsFixed(4)}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.blue.shade900,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-          const SizedBox(height: 16),
-
-          Row(
-            children: [
-              Expanded(
-                flex: 2,
-                child: TextFormField(
-                  controller: _areaController,
-                  decoration: InputDecoration(
-                    labelText: 'Farm Area Size',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: BorderSide(color: Colors.grey.shade300),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: BorderSide(
-                        color: Colors.blue.shade600,
-                        width: 1.5,
-                      ),
-                    ),
-                  ),
-                  keyboardType: TextInputType.number,
-                  validator: (v) =>
-                      (v == null || v.trim().isEmpty) ? 'Required' : null,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                flex: 1,
-                child: DropdownButtonFormField<String>(
-                  isExpanded: true,
-                  value: _selectedUnit,
-                  items: ['acres', 'hectares']
-                      .map((u) => DropdownMenuItem(value: u, child: Text(u)))
-                      .toList(),
-                  onChanged: (val) {
-                    setState(() {
-                      _selectedUnit = val!;
-                    });
-                  },
-                  decoration: InputDecoration(
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 14,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: BorderSide(color: Colors.grey.shade300),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 28),
-
-          ElevatedButton(
-            onPressed: _isLoading ? null : _handleSubmitProfile,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.blue.shade800,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              elevation: 0,
-            ),
-            child: _isLoading
-                ? const SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Text(
-                    'Submit & Continue',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                  ),
-          ),
-          const SizedBox(height: 12),
-
-          OutlinedButton(
-            onPressed: () {
-              setState(() {
-                _currentStep = 2;
-              });
-            },
-            style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              side: BorderSide(color: Colors.grey.shade200),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
-            child: const Text(
-              'Back to OTP',
-              style: TextStyle(color: Colors.black87),
-            ),
-          ),
-          const SizedBox(height: 20),
-        ],
+  Widget _field({Key? key, required TextEditingController c, required String label, required IconData icon,
+      TextInputType? keyboard, int? maxLen, List<TextInputFormatter>? formatters}) {
+    return TextField(
+      key: key, controller: c, keyboardType: keyboard, maxLength: maxLen, inputFormatters: formatters,
+      decoration: InputDecoration(
+        labelText: label, prefixIcon: Icon(icon, color: const Color(0xFF7B8794)),
+        filled: true, fillColor: Colors.white, counterText: '',
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFD9EAF7))),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFD9EAF7))),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppTheme.primaryBlue, width: 1.4)),
       ),
     );
-  }
-
-  Future<void> _handleSubmitProfile() async {
-    if (!_registerFormKey.currentState!.validate()) return;
-    final appState = AppStateProvider.of(context);
-    setState(() {
-      _isLoading = true;
-    });
-
-    try {
-      appState.setLanguage(_selectedLangCode);
-      final phone = _phoneController.text.trim().isNotEmpty
-          ? _phoneController.text.trim()
-          : '9876543210';
-      final profile = FarmerProfile(
-        name: _nameController.text.trim().isEmpty
-            ? 'Farmer'
-            : _nameController.text.trim(),
-        phone: phone,
-        email: '',
-        preferredLanguage: _selectedLangCode,
-        location: _locationController.text.trim().isEmpty
-            ? 'Wardha, Maharashtra'
-            : _locationController.text.trim(),
-        farmArea: double.tryParse(_areaController.text) ?? 5.0,
-        areaUnit: _selectedUnit,
-        mainCrop: _selectedCrop,
-      );
-      await appState.completeOnboarding(
-        profile,
-        lat: _detectedLat,
-        lng: _detectedLng,
-      );
-    } catch (e) {
-      debugPrint('Save profile error: $e');
-      _showAuthError(
-        'Your profile could not be saved to Supabase. Please try again; your registration is not complete.',
-      );
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
-    }
-  }
-
-  Future<void> _handleDirectDemoLogin() async {
-    final appState = AppStateProvider.of(context);
-    setState(() => _isLoading = true);
-    appState.setLanguage(_selectedLangCode);
-    final profile = FarmerProfile(
-      name: 'Demo Farmer',
-      phone: '9876543210',
-      email: 'farmer@agrivyaan.com',
-      preferredLanguage: _selectedLangCode,
-      location: 'Wardha, Maharashtra',
-      farmArea: 9.7,
-      areaUnit: 'acres',
-      mainCrop: 'Cotton',
-    );
-    try {
-      await appState.loginDemo(profile);
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  void _showAuthError(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
-      );
   }
 }

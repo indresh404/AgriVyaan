@@ -1,0 +1,190 @@
+﻿# AgriVyaan Backend
+
+Backend API for AgriVyaan (human-verified field intelligence for potato farmers). The mobile/web apps call this backend only; Supabase is accessed server-side with the service key.
+
+## Status (honest)
+
+### IMPLEMENTED
+- FastAPI app, CORS, request IDs, structured logs, global error handler
+- Config from env (`pydantic-settings`), fails fast on missing required secrets
+- Supabase service-key DB wrapper (server-side only)
+- JWT auth (register/login/refresh), PIN hashing (bcrypt), account lockout after 5 failed logins
+- Role checks (farmer/operator/admin) and field-level access control
+- Fields CRUD + boundary (operator), soil manual/OCR draft/confirm, requests/bookings + operator queue
+- Scan upload endpoint (multipart/zip), EXIF GPS read, quality gate, Stage 1 features (ExG/VARI/HSV), anomaly scoring, zone priority fusion, scan status
+- Crop memory write/read/timeline + internal purge endpoint (cron secret)
+- Risk endpoint (weather/stage/neighbour fusion), neighbours endpoint, next-check plan
+- Advice plan (rules-based, no doses), market endpoint (Agmarknet when key configured), stores list
+- Findings list/verify endpoints, report generate/approve/get/list/audio (basic)
+- Agent chat with confirmation flow for write actions; guardrails block doses/confirmed diagnosis
+- Voice endpoint (STT->agent->TTS best-effort; audio storage upload is deployment step)
+- ML metrics/pipeline endpoints, AI explainer HTML (`/ai-explained`)
+- SQL migration (idempotent), Dockerfile, render.yaml, seed script, ML scripts
+
+### TESTED (automated)
+- Vision quality/index feature functions (synthetic images)
+- Anomaly scoring and change detection (synthetic zone data)
+- Fusion priority + growth stage lookup
+- API auth flow (register/login/me) and role access (farmer cannot read other farmer's field) using fake DB
+
+### PROPOSED / PARTIAL
+- Full tiled YOLO+SAHI inference wired to production ONNX model (scripted; runtime wiring depends on model file)
+- Full report PDF rendering with Indic fonts (basic structure present; needs font bundle in deploy)
+- TTS audio upload to Supabase Storage + signed URL return
+- Full agent LLM tool-calling loop (safe rule-based agent implemented; provider adapters pluggable)
+- Orthomosaic/WebODM hook
+
+### TO VERIFY (external)
+- Sarvam model names/endpoints/language codes (API versions change)
+- Agmarknet data.gov.in resource ID/coverage
+- Advice rules agronomist review and local product approvals
+- Weather blight-rule review by agronomist
+- Dataset licences/labels/sensors for ML training
+- HF model cards/licences for benchmark models
+
+## Quick start (local)
+
+```bash
+cd backend
+python -m venv .venv
+# Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env  # fill required values
+uvicorn app.main:app --reload --port 8000
+```
+
+Required env vars: `JWT_SECRET` (32+ chars), `SUPABASE_URL`, `SUPABASE_SECRET_KEY`.
+
+## Run tests
+
+```bash
+cd backend
+# set env vars (or use .env)
+pytest -q
+```
+
+## API examples (curl)
+
+Set:
+```bash
+BASE=http://localhost:8000/v1
+```
+
+### Health / explainer
+```bash
+curl $BASE/../health
+curl $BASE/ml/pipeline
+curl $BASE/ml/metrics
+# open in browser: http://localhost:8000/ai-explained
+```
+
+### Auth
+```bash
+curl -X POST $BASE/auth/register -H "Content-Type: application/json" \
+  -d '{"name":"Farmer A","phone":"9000000001","pin":"1234","language":"mr","village":"Demo","district":"Pune","state":"Maharashtra"}'
+
+curl -X POST $BASE/auth/login -H "Content-Type: application/json" \
+  -d '{"phone":"9000000001","pin":"1234"}'
+
+curl -X POST $BASE/auth/refresh -H "Content-Type: application/json" \
+  -d '{"refresh_token":"<REFRESH_TOKEN>"}'
+
+curl $BASE/me -H "Authorization: Bearer <ACCESS_TOKEN>"
+curl -X PATCH $BASE/me -H "Authorization: Bearer <ACCESS_TOKEN>" -H "Content-Type: application/json" -d '{"language":"hi"}'
+curl -X DELETE $BASE/me -H "Authorization: Bearer <ACCESS_TOKEN>"
+```
+
+### Fields
+```bash
+curl -X POST $BASE/fields -H "Authorization: Bearer <TOKEN>" -H "Content-Type: application/json" \
+  -d '{"name":"North Plot","lat":18.52,"long":73.85,"area_ha":1.2,"crop_type":"potato","variety":"Kufri Jyoti","planting_date":"2026-11-01"}'
+
+curl "$BASE/fields?limit=20&offset=0" -H "Authorization: Bearer <TOKEN>"
+curl $BASE/fields/1 -H "Authorization: Bearer <TOKEN>"
+curl -X PATCH $BASE/fields/1 -H "Authorization: Bearer <TOKEN>" -H "Content-Type: application/json" -d '{"variety":"Kufri Pukhraj"}'
+curl -X DELETE $BASE/fields/1 -H "Authorization: Bearer <TOKEN>"
+curl -X POST $BASE/fields/1/boundary -H "Authorization: Bearer <OPERATOR_TOKEN>" -H "Content-Type: application/json" \
+  -d '{"boundary_geojson":{"type":"Polygon","coordinates":[[[73.85,18.52],[73.851,18.52],[73.851,18.521],[73.85,18.521],[73.85,18.52]]]}}'
+```
+
+### Soil
+```bash
+curl -X POST $BASE/soil -H "Authorization: Bearer <TOKEN>" -H "Content-Type: application/json" \
+  -d '{"fieldid":1,"ph":6.5,"nitrogen":120,"phosphorus":40,"potassium":80,"organic_carbon":0.6,"source":"manual"}'
+
+curl -X POST "$BASE/soil/ocr?fieldid=1" -H "Authorization: Bearer <TOKEN>" -F "file=@soil_card.jpg"
+curl -X PATCH $BASE/soil/<SOIL_ID> -H "Authorization: Bearer <TOKEN>" -H "Content-Type: application/json" -d '{"fieldid":1,"ph":6.7}'
+curl -X POST $BASE/soil/<SOIL_ID>/confirm -H "Authorization: Bearer <TOKEN>" -H "Content-Type: application/json" -d '{"is_verified":true}'
+```
+
+### Requests / operator queue
+```bash
+curl -X POST $BASE/requests -H "Authorization: Bearer <TOKEN>" -H "Content-Type: application/json" \
+  -d '{"fieldid":1,"preferred_date":"2026-12-21","preferred_time_slot":"morning","service_type":"scan","notes":"Please scan north corner"}'
+
+curl "$BASE/requests?limit=20&offset=0" -H "Authorization: Bearer <TOKEN>"
+curl -X PATCH $BASE/requests/1 -H "Authorization: Bearer <TOKEN>" -H "Content-Type: application/json" -d '{"status":"Cancelled"}'
+curl "$BASE/operator/queue?limit=50" -H "Authorization: Bearer <OPERATOR_TOKEN>"
+```
+
+### Scans
+```bash
+curl -X POST $BASE/scans -H "Authorization: Bearer <TOKEN>" \
+  -F "fieldid=1" -F "booking_id=1" -F "files=@photo1.jpg" -F "files=@photo2.jpg"
+
+curl $BASE/scans/<SCAN_ID> -H "Authorization: Bearer <TOKEN>"
+curl $BASE/scans/<SCAN_ID>/status -H "Authorization: Bearer <TOKEN>"
+```
+
+### Findings / reports
+```bash
+curl $BASE/scans/<SCAN_ID>/findings -H "Authorization: Bearer <TOKEN>"
+curl -X POST $BASE/findings/<FINDING_ID>/verify -H "Authorization: Bearer <OPERATOR_TOKEN>" -H "Content-Type: application/json" \
+  -d '{"decision":"accept","reason":"Visible stress pattern confirmed in field visit"}'
+
+curl -X POST $BASE/reports/generate/<SCAN_ID> -H "Authorization: Bearer <OPERATOR_TOKEN>"
+curl -X POST $BASE/reports/<REPORT_ID>/approve -H "Authorization: Bearer <OPERATOR_TOKEN>"
+curl "$BASE/reports?limit=20&offset=0" -H "Authorization: Bearer <TOKEN>"
+curl $BASE/reports/<REPORT_ID> -H "Authorization: Bearer <TOKEN>"
+curl $BASE/reports/<REPORT_ID>/audio -H "Authorization: Bearer <TOKEN>"
+```
+
+### Memory
+```bash
+curl "$BASE/fields/1/memory?limit=50&offset=0" -H "Authorization: Bearer <TOKEN>"
+curl "$BASE/fields/1/timeline?limit=100&offset=0" -H "Authorization: Bearer <TOKEN>"
+curl -X POST $BASE/fields/1/actions -H "Authorization: Bearer <TOKEN>" -H "Content-Type: application/json" \
+  -d '{"action":"checked_field","note":"Farmer checked the flagged area"}'
+```
+
+### Risk / advice
+```bash
+curl $BASE/fields/1/risk -H "Authorization: Bearer <TOKEN>"
+curl $BASE/fields/1/neighbours -H "Authorization: Bearer <TOKEN>"
+curl "$BASE/fields/1/plan?budget=low&problem=possible_late_blight" -H "Authorization: Bearer <TOKEN>"
+curl $BASE/fields/1/next-check -H "Authorization: Bearer <TOKEN>"
+curl $BASE/fields/1/market -H "Authorization: Bearer <TOKEN>"
+curl $BASE/fields/1/stores -H "Authorization: Bearer <TOKEN>"
+```
+
+### Agent
+```bash
+curl -X POST $BASE/agent/chat -H "Authorization: Bearer <TOKEN>" -H "Content-Type: application/json" \
+  -d '{"message":"What is the risk for my field?","fieldid":1}'
+
+curl -X POST $BASE/agent/chat -H "Authorization: Bearer <TOKEN>" -H "Content-Type: application/json" \
+  -d '{"message":"Book a drone scan for my field tomorrow","fieldid":1,"date":"2026-12-21"}'
+
+curl -X POST $BASE/agent/confirm/<ACTION_ID> -H "Authorization: Bearer <TOKEN>"
+curl -X POST $BASE/agent/voice -H "Authorization: Bearer <TOKEN>" -F "file=@question.wav"
+```
+
+### Internal
+```bash
+curl -X POST $BASE/internal/purge-memory -H "X-Cron-Secret: <CRON_SECRET>"
+```
+
+## Security note
+- Never put secrets in code/logs. The user-provided key in chat should be rotated immediately.
+- Backend uses Supabase secret key only on server. RLS is enabled with no anon/authenticated policies.
+- Mobile/web apps should call this backend only.

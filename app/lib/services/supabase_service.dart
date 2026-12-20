@@ -3,6 +3,8 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class SupabaseService {
+  static bool _ready = false;
+  static bool get isReady => _ready;
   static SupabaseClient get client => Supabase.instance.client;
 
   static Future<void> initialize() async {
@@ -15,12 +17,12 @@ class SupabaseService {
         anonKey.isEmpty ||
         url.contains('YOUR_PROJECT') ||
         anonKey.contains('YOUR_SUPABASE')) {
-      throw StateError(
-        'Set SUPABASE_URL and SUPABASE_ANON_KEY in app/.env before using cloud features.',
-      );
+      debugPrint('Supabase not configured. Backend API mode only.');
+      return;
     }
 
     await Supabase.initialize(url: url, anonKey: anonKey);
+    _ready = true;
     debugPrint('Supabase initialized successfully.');
   }
 }

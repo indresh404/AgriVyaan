@@ -450,9 +450,11 @@ class _SoilHealthCardUploadScreenState extends State<SoilHealthCardUploadScreen>
       setState(() => _state = _UploadState.processing);
 
       final isPdf = allowedExtensions.contains('pdf');
+      final backendFieldId = int.tryParse(widget.fieldId);
       _extractedValues = await _extractionService.extractValues(
         _selectedFilePath!,
         isPdf: isPdf,
+        fieldIdForBackend: backendFieldId,
       );
       setState(() => _state = _UploadState.done);
     } catch (e) {

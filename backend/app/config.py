@@ -1,0 +1,108 @@
+﻿"""Application configuration. Reads environment variables and fails fast if required ones are missing.
+
+All pipeline thresholds live here as STARTING VALUES that must be calibrated on real aerial images.
+"""
+from __future__ import annotations
+
+from functools import lru_cache
+from typing import List
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        protected_namespaces=("settings_",),
+    )
+
+    # --- Environment ---
+    env: str = Field(default="development", alias="ENV")
+    port: int = Field(default=8000, alias="PORT")
+    cors_origins: str = Field(default="http://localhost:3000", alias="CORS_ORIGINS")
+
+    # --- Auth (required) ---
+    jwt_secret: str = Field(alias="JWT_SECRET")
+    jwt_access_minutes: int = Field(default=60, alias="JWT_ACCESS_MINUTES")
+    jwt_refresh_days: int = Field(default=30, alias="JWT_REFRESH_DAYS")
+    otp_provider: str = Field(default="none", alias="OTP_PROVIDER")  # none|twilio|supabase
+
+    # --- Supabase (required for runtime) ---
+    supabase_url: str = Field(alias="SUPABASE_URL")
+    supabase_secret_key: str = Field(alias="SUPABASE_SECRET_KEY")
+    supabase_publishable_key: str = Field(default="", alias="SUPABASE_PUBLISHABLE_KEY")
+    supabase_jwks_url: str = Field(default="", alias="SUPABASE_JWKS_URL")
+
+    # --- AI services (optional depending on feature) ---
+    sarvam_api_key: str = Field(default="", alias="SARVAM_API_KEY")
+    llm_provider: str = Field(default="gemini", alias="LLM_PROVIDER")  # gemini|sarvam
+    google_api_key: str = Field(default="", alias="GOOGLE_API_KEY")
+    gemini_model: str = Field(default="gemini-2.0-flash", alias="GEMINI_MODEL")
+    hf_token: str = Field(default="", alias="HF_TOKEN")
+    enable_hf_classifier: bool = Field(default=False, alias="ENABLE_HF_CLASSIFIER")
+
+    # --- Data / models ---
+    data_gov_api_key: str = Field(default="", alias="DATA_GOV_API_KEY")
+    model_bucket: str = Field(default="models", alias="MODEL_BUCKET")
+    active_model_name: str = Field(default="yolo11n_blight_v1", alias="ACTIVE_MODEL_NAME")
+    cron_secret: str = Field(default="", alias="CRON_SECRET")
+    memory_retention_days: int = Field(default=180, alias="MEMORY_RETENTION_DAYS")
+    max_upload_mb: int = Field(default=25, alias="MAX_UPLOAD_MB")
+
+    # --- Pipeline thresholds (STARTING VALUES - calibrate on real aerial images) ---
+    blur_laplacian_threshold: float = 120.0  # below this = blurry
+    exposure_dark_mean: float = 35.0         # mean pixel below = too dark
+    exposure_bright_mean: float = 220.0      # mean pixel above = too bright
+    exg_plant_threshold: float = 20.0        # ExG above this = plant pixel (0-255 scale)
+    zone_size_m: float = 7.5                 # target zone grid size in meters (5-10m)
+    anomaly_z_exg_weight: float = 0.4
+    anomaly_z_vari_weight: float = 0.3
+    anomaly_yellow_weight: float = 0.15
+    anomaly_brown_weight: float = 0.15
+    change_worsen_threshold: float = 0.15    # relative worsening to flag
+    yolo_confidence: float = 0.5
+    yolo_nms_iou: float = 0.5
+    yolo_tile_size: int = 640
+    yolo_tile_overlap: float = 0.2
+    dbscan_eps_m: float = 15.0
+    dbscan_min_samples: int = 3
+    evidence_escalate: float = 0.70
+    evidence_review: float = 0.40
+    # Fusion weights (STARTING VALUES, UNVALIDATED - shown to user)
+    fusion_w_anomaly: float = 0.25
+    fusion_w_change: float = 0.20
+    fusion_w_weather: float = 0.15
+    fusion_w_stage: float = 0.15
+    fusion_w_neighbour: float = 0.15
+    fusion_w_recency: float = 0.10
+
+    @field_validator("jwt_secret")
+    @classmethod
+    def jwt_secret_min_length(cls, v: str) -> str:
+        if len(v) < 32:
+            raise ValueError("JWT_SECRET must be at least 32 characters")
+        return v
+
+    @field_validator("otp_provider")
+    @classmethod
+    def otp_provider_valid(cls, v: str) -> str:
+        allowed = {"none", "twilio", "supabase"}
+        if v not in allowed:
+            raise ValueError(f"OTP_PROVIDER must be one of {sorted(allowed)}")
+        return v
+
+    @property
+    def cors_origins_list(self) -> List[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def is_production(self) -> bool:
+        return self.env.lower() == "production"
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    return Settings()  # type: ignore[call-arg]

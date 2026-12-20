@@ -1,0 +1,29 @@
+﻿{
+  "note": "Seed store list. Verify licences and details before production use. Never claim live stock.",
+  "stores": [
+    {
+      "store_id": "demo-store-1",
+      "name": "Krishi Seva Kendra (Demo)",
+      "type": "government",
+      "licence_no": "DEMO-LIC-001",
+      "lat": 18.5204,
+      "lon": 73.8567,
+      "phone": "0000000000",
+      "source": "demo seed data",
+      "last_verified": null,
+      "is_demo": true
+    },
+    {
+      "store_id": "demo-store-2",
+      "name": "Local Agri Input Shop (Demo)",
+      "type": "private",
+      "licence_no": "DEMO-LIC-002",
+      "lat": 18.5314,
+      "lon": 73.8446,
+      "phone": "0000000000",
+      "source": "demo seed data",
+      "last_verified": null,
+      "is_demo": true
+    }
+  ]
+}
