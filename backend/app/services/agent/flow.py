@@ -459,9 +459,9 @@ def detect_intent(message: str) -> str:
         return "UPDATE_CROP"
 
     # explicit screen navigation ("go to suggestions", "open profile", ...)
-    strong_nav = {"home": ("home", "dashboard"), "fields": ("field", "fields"), "voice": ("voice", "assistant", "agent"),
-                  "suggestions": ("suggestion", "suggestions"), "profile": ("profile", "account", "settings")}
-    if re.search(r"\b(go to|open|navigate to|take me to|switch to)\b", s):
+    strong_nav = {"home": ("home", "dashboard"), "fields": ("field", "fields", "my field"), "voice": ("voice", "assistant", "agent"),
+                  "suggestions": ("suggestion", "suggestions", "crop health", "my crop", "crop", "water map"), "profile": ("profile", "account", "settings")}
+    if re.search(r"\b(go to|open|navigate to|take me to|switch to|show|dikhao| kholo)\b", s):
         for route, words in strong_nav.items():
             if any(re.search(rf"\b{re.escape(w)}\b", s) for w in words):
                 return "NAVIGATE_TO_SCREEN"
@@ -1384,10 +1384,10 @@ def _handle_navigate(msg: str, extra: dict) -> dict:
     s = _lower(msg)
     routes = {
         "home": ("home", "dashboard"),
-        "fields": ("field", "fields", "my fields"),
-        "voice": ("voice", "assistant", "agent"),
-        "suggestions": ("suggestion", "suggestions"),
+        "fields": ("field", "fields", "my fields", "my field"),
+        "suggestions": ("suggestion", "suggestions", "crop", "crops", "my crop", "crop health", "health"),
         "profile": ("profile", "account", "settings"),
+        "voice": ("voice", "assistant", "agent"),
     }
     chosen = None
     for route, words in routes.items():
@@ -1399,7 +1399,7 @@ def _handle_navigate(msg: str, extra: dict) -> dict:
             reply="Which screen should I open? You can say Home, My Fields, Voice AI, Suggestions or Profile.",
             intent="NAVIGATE_TO_SCREEN", context=_fresh_context(), extra=extra,
         )
-    labels = {"home": "Home", "fields": "My Fields", "voice": "Voice AI", "suggestions": "Suggestions", "profile": "Profile"}
+    labels = {"home": "Home", "fields": "My Fields", "voice": "Voice AI", "suggestions": "Crop Health", "profile": "Profile"}
     return _response(
         reply=f"Opening {labels[chosen]}.",
         intent="NAVIGATE_TO_SCREEN",

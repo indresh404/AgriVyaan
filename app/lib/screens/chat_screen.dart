@@ -414,6 +414,13 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       orElse: () => _languages.first,
     );
 
+    final localNav = _detectLocalNavigation(spokenText);
+    if (localNav != null) {
+      await _speakEnglish('Opening .', language);
+      await _navigateToTab(localNav.tab);
+      return;
+    }
+
     if (mounted) {
       setState(() {
         _isAgentThinking = true;
@@ -593,6 +600,38 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
         appState.refreshSuggestions(silent: true),
       ]);
     } catch (_) {}
+  }
+
+  _LocalNav? _detectLocalNavigation(String text) {
+    final s = text.toLowerCase().trim();
+    bool hasAny(List<String> words) => words.any((w) => s.contains(w));
+    final isNav = hasAny(['open', 'go to', 'show', 'take me', 'navigate', 'खोल', 'दिखा', 'जा', 'खुले']);
+    final direct = hasAny(['home', 'dashboard', 'profile', 'my fields', 'crop health', 'my crop', 'water map']);
+    if (!isNav && !direct) return null;
+    if (hasAny(['crop health', 'my crop', 'crop', 'suggestion', 'water map', 'health map', 'फसल', 'पीक'])) {
+      if (hasAny(['add', 'create', 'new', 'register', 'जोड़', 'बना', 'नया', 'लगा', 'बो'])) return null;
+      return const _LocalNav(2, 'Crop Health');
+    }
+    if (hasAny(['my field', 'fields', 'field', 'खेत', 'शेत'])) {
+      // avoid catching "add field" as navigation
+      if (hasAny(['add', 'create', 'new', 'register', 'जोड़', 'बना', 'नया'])) return null;
+      return const _LocalNav(1, 'My Fields');
+    }
+    if (hasAny(['profile', 'account', 'setting', 'प्रोफाइल'])) {
+      return const _LocalNav(3, 'Profile');
+    }
+    if (hasAny(['home', 'dashboard', 'होम'])) {
+      return const _LocalNav(0, 'Home');
+    }
+    return null;
+  }
+
+  Future<void> _navigateToTab(int tab) async {
+    _speechRequestId++;
+    await _audioPlayer.stop();
+    if (!mounted) return;
+    await _handleClose();
+    AppShellController.tabIndex.value = tab;
   }
 
   Future<bool> _navigateFromAgent(List<Map<String, dynamic>> commands) async {
@@ -846,6 +885,32 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     await _speakEnglish(replyEnglish, language);
   }
 
+  Widget _buildQuickActions() {
+    final items = const [
+      ('Open Crop', 'open crop health'),
+      ('My Fields', 'open my fields'),
+      ('Add Field', 'add field'),
+      ('Add Crop', 'add crop'),
+      ('Profile', 'open profile'),
+    ];
+    return Wrap(
+      alignment: WrapAlignment.center,
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final item in items)
+          ActionChip(
+            label: Text(item., style: const TextStyle(color: Colors.white, fontSize: 12)),
+            backgroundColor: Colors.white.withValues(alpha: 0.10),
+            side: BorderSide(color: Colors.white.withValues(alpha: 0.20)),
+            onPressed: () async {
+              await _handleUserVoiceInput(item.);
+            },
+          ),
+      ],
+    );
+  }
+
   CropField? _matchField(String spokenText, List<CropField> fields) {
     if (fields.isEmpty) return null;
     final lower = spokenText.toLowerCase().trim();
@@ -1055,7 +1120,14 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                                     key: const ValueKey('voice_transcript'),
                                     padding: const EdgeInsets.symmetric(
                                         horizontal: 14),
-                                    child: _buildWordByWordText(),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        _buildWordByWordText(),
+                                        const SizedBox(height: 18),
+                                        _buildQuickActions(),
+                                      ],
+                                    ),
                                   ),
                           ),
                         ),
@@ -1567,4 +1639,10 @@ class BottomCircleRevealClipper extends CustomClipper<Path> {
   bool shouldReclip(covariant BottomCircleRevealClipper oldClipper) {
     return oldClipper.progress != progress;
   }
+}
+
+class _LocalNav {
+  final int tab;
+  final String label;
+  const _LocalNav(this.tab, this.label);
 }
