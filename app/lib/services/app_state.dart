@@ -1,29 +1,25 @@
+import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'api_service.dart';
-import 'supabase_service.dart';
 
-import '../models/farm_field.dart';
+import '../models/backend_models.dart';
 import '../models/models.dart';
 import '../models/soil_health_card.dart';
-import 'field_storage_service.dart';
-import 'soil_health_card_storage_service.dart';
-import 'booking_service.dart';
+import 'api_service.dart';
 import 'localization.dart';
-import 'soil_health_card_demo_data.dart';
 
-import 'package:uuid/uuid.dart';
-
+/// Central application state. All persistent data comes from the FastAPI
+/// backend; there is no direct Supabase access and no seeded demo data.
 class AppState extends ChangeNotifier {
-  // Authentication & Session
+  // ---------- Authentication & session ----------
   bool _isLoggedIn = false;
   bool get isLoggedIn => _isLoggedIn;
 
-  bool _isDemoMode = false;
-  bool get isDemoMode => _isDemoMode;
+  /// Kept for compatibility with older widgets; real sessions are never demo.
+  bool get isDemoMode => false;
 
   bool _isLoadingAuth = false;
   bool get isLoadingAuth => _isLoadingAuth;
@@ -34,28 +30,33 @@ class AppState extends ChangeNotifier {
   FarmerProfile? _currentProfile;
   FarmerProfile? get currentProfile => _currentProfile;
 
-  String? get currentFid =>
-      _currentProfile?.fid ?? _supabase.auth.currentUser?.id;
+  String? get currentFid => _currentProfile?.fid;
   bool _needsProfileSetup = false;
   bool get needsProfileSetup => _needsProfileSetup;
 
-  // Language & Role Configuration
+  // ---------- Language & role ----------
   String _currentLanguage = 'en';
   String get currentLanguage => _currentLanguage;
 
-  String _currentRole = 'FARMER'; // FARMER, ADMIN, DRONE_OPERATOR
+  String _currentRole = 'FARMER';
   String get currentRole => _currentRole;
 
-  // Offline Architecture
+  // ---------- Offline / legacy compatibility ----------
   bool _isOffline = false;
   bool get isOffline => _isOffline;
 
   final List<ActionEntry> _offlineActionQueue = [];
   List<ActionEntry> get offlineActionQueue => _offlineActionQueue;
 
-  // Active Datasets
+  // ---------- Real datasets ----------
   List<CropField> _fields = [];
   List<CropField> get fields => _fields;
+
+  List<CropModel> _crops = [];
+  List<CropModel> get crops => _crops;
+
+  List<SuggestionModel> _suggestions = [];
+  List<SuggestionModel> get suggestions => _suggestions;
 
   List<DroneScan> _scans = [];
   List<DroneScan> get scans => _scans;
@@ -66,13 +67,13 @@ class AppState extends ChangeNotifier {
   List<WeatherForecast> _weatherForecast = [];
   List<WeatherForecast> get weatherForecast => _weatherForecast;
 
-  List<LibraryItem> _libraryCrops = [];
+  final List<LibraryItem> _libraryCrops = [];
   List<LibraryItem> get libraryCrops => _libraryCrops;
 
-  List<LibraryItem> _libraryPests = [];
+  final List<LibraryItem> _libraryPests = [];
   List<LibraryItem> get libraryPests => _libraryPests;
 
-  List<LibraryItem> _libraryDiseases = [];
+  final List<LibraryItem> _libraryDiseases = [];
   List<LibraryItem> get libraryDiseases => _libraryDiseases;
 
   List<NotificationItem> _notifications = [];
@@ -81,82 +82,132 @@ class AppState extends ChangeNotifier {
   final List<String> _requestedReportFieldIds = [];
   List<String> get requestedReportFieldIds => _requestedReportFieldIds;
 
-  // Soil Health Card data (field-specific)
   Map<String, List<SoilHealthCard>> _soilHealthCards = {};
   Map<String, List<SoilHealthCard>> get soilHealthCards => _soilHealthCards;
 
-  // Services
-  SupabaseClient get _supabase => Supabase.instance.client;
-  final FieldStorageService _fieldStorageService = FieldStorageService();
-  final SoilHealthCardStorageService _shcStorageService =
-      SoilHealthCardStorageService();
-  final BookingService _bookingService = BookingService();
-
-  // Persistent Chat History
   List<Map<String, dynamic>> _chatHistory = [];
   List<Map<String, dynamic>> get chatHistory => _chatHistory;
 
+  // ---------- Loading / error states ----------
+  bool _isLoadingData = false;
+  bool get isLoadingData => _isLoadingData;
+
+  bool _isLoadingFields = false;
+  bool get isLoadingFields => _isLoadingFields;
+  String? _fieldsError;
+  String? get fieldsError => _fieldsError;
+
+  bool _isLoadingCrops = false;
+  bool get isLoadingCrops => _isLoadingCrops;
+  String? _cropsError;
+  String? get cropsError => _cropsError;
+
+  bool _isLoadingSuggestions = false;
+  bool get isLoadingSuggestions => _isLoadingSuggestions;
+  String? _suggestionsError;
+  String? get suggestionsError => _suggestionsError;
+
+  bool _isLoadingSoil = false;
+  bool get isLoadingSoil => _isLoadingSoil;
+  String? _soilError;
+  String? get soilError => _soilError;
+
+  // ---------- Backend diagnostics ----------
+  bool _isLoadingHealth = false;
+  bool get isLoadingHealth => _isLoadingHealth;
+  Map<String, dynamic>? _health;
+  Map<String, dynamic>? get health => _health;
+  Map<String, dynamic>? _dbHealth;
+  Map<String, dynamic>? get dbHealth => _dbHealth;
+  Map<String, dynamic>? _configHealth;
+  Map<String, dynamic>? get configHealth => _configHealth;
+  String? _healthError;
+  String? get healthError => _healthError;
+
   AppState() {
-    _initializeData();
-    _checkExistingSession();
-    _listenToAuthState();
-    _loadChatHistory();
+    _bootstrap();
   }
 
-  // --- Backend (FastAPI) session ---
-  Future<void> restoreBackendSession() async {
+  // -------------------------------------------------------------------------
+  // Session bootstrap
+  // -------------------------------------------------------------------------
+
+  Future<void> _bootstrap() async {
     try {
-      final token = await ApiService.getAccessToken();
-      if (token == null || token.isEmpty) return;
-      final me = await ApiService.me();
-      _currentProfile = FarmerProfile(
-        name: (me['name'] ?? 'Farmer').toString(),
-        phone: (me['phone_no'] ?? '').toString(),
-        email: '',
-        preferredLanguage: (me['language'] ?? _currentLanguage).toString(),
-        location: [me['village'], me['district'], me['state']].where((e) => e != null && e.toString().isNotEmpty).join(', '),
-        farmArea: 0,
-        areaUnit: 'acres',
-        mainCrop: 'Potato',
-        fid: me['fid']?.toString(),
-      );
-      _currentLanguage = _currentProfile?.preferredLanguage ?? _currentLanguage;
-      _isLoggedIn = true;
-      _needsProfileSetup = false;
-      _isDemoMode = false;
       final prefs = await SharedPreferences.getInstance();
-      await _saveLocalProfile(prefs, _currentProfile!);
-      await prefs.setBool('has_completed_onboarding', true);
-      await _loadBackendData();
+      final savedLang = prefs.getString('app_preferred_language');
+      if (savedLang != null && savedLang.isNotEmpty) {
+        _currentLanguage = savedLang;
+      }
+      final token = await ApiService.getAccessToken();
+      if (token != null && token.isNotEmpty) {
+        try {
+          final me = await ApiService.me();
+          _applyUser(me);
+          _isLoggedIn = true;
+          _needsProfileSetup = false;
+          await _loadBackendData();
+        } catch (e) {
+          debugPrint('Session restore failed: $e');
+          if (e is ApiException && e.isUnauthorized) {
+            await ApiService.clearTokens();
+          }
+          _isLoggedIn = false;
+          _currentProfile = null;
+        }
+      }
     } catch (e) {
-      debugPrint('Backend session restore failed: $e');
+      debugPrint('Bootstrap error: $e');
+    } finally {
+      _isSessionReady = true;
+      notifyListeners();
     }
   }
 
-  Future<void> loginWithBackend({required String phone, required String pin}) async {
+  void _applyUser(Map<String, dynamic> user) {
+    final location = [user['village'], user['district'], user['state']]
+        .where((e) => e != null && e.toString().trim().isNotEmpty)
+        .map((e) => e.toString().trim())
+        .join(', ');
+    final lang = (user['language'] ?? _currentLanguage).toString();
+    _currentProfile = FarmerProfile(
+      name: (user['name'] ?? 'Farmer').toString(),
+      phone: (user['phone_no'] ?? '').toString(),
+      email: '',
+      preferredLanguage: lang,
+      location: location,
+      farmArea: 0,
+      areaUnit: 'hectares',
+      mainCrop: '',
+      fid: user['fid']?.toString(),
+    );
+    if (lang.isNotEmpty) _currentLanguage = lang;
+    final role = (user['role'] ?? 'farmer').toString().toLowerCase();
+    _currentRole = role == 'admin'
+        ? 'ADMIN'
+        : (role == 'operator' ? 'OPERATOR' : 'FARMER');
+  }
+
+  Future<void> _persistLanguage(String lang) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('app_preferred_language', lang);
+    } catch (_) {}
+  }
+
+  Future<void> loginWithBackend({
+    required String phone,
+    required String pin,
+  }) async {
     _isLoadingAuth = true;
     notifyListeners();
     try {
       final res = await ApiService.login(phone: phone, pin: pin);
-      final user = Map<String, dynamic>.from(res['user'] as Map);
-      _currentProfile = FarmerProfile(
-        name: (user['name'] ?? 'Farmer').toString(),
-        phone: (user['phone_no'] ?? phone).toString(),
-        email: '',
-        preferredLanguage: (user['language'] ?? _currentLanguage).toString(),
-        location: [user['village'], user['district'], user['state']].where((e) => e != null && e.toString().isNotEmpty).join(', '),
-        farmArea: 0,
-        areaUnit: 'acres',
-        mainCrop: 'Potato',
-        fid: user['fid']?.toString(),
-      );
-      _currentLanguage = _currentProfile?.preferredLanguage ?? _currentLanguage;
+      final user = ApiService.asMap(res['user']);
+      _applyUser(user);
       _isLoggedIn = true;
       _needsProfileSetup = false;
-      _isDemoMode = false;
-      final prefs = await SharedPreferences.getInstance();
-      await _saveLocalProfile(prefs, _currentProfile!);
-      await prefs.setBool('has_completed_onboarding', true);
+      await _persistLanguage(_currentLanguage);
       await _loadBackendData();
     } finally {
       _isLoadingAuth = false;
@@ -185,24 +236,11 @@ class AppState extends ChangeNotifier {
         'state': state,
         'role': 'farmer',
       });
-      final user = Map<String, dynamic>.from(res['user'] as Map);
-      _currentProfile = FarmerProfile(
-        name: (user['name'] ?? name).toString(),
-        phone: (user['phone_no'] ?? phone).toString(),
-        email: '',
-        preferredLanguage: (user['language'] ?? _currentLanguage).toString(),
-        location: [user['village'], user['district'], user['state']].where((e) => e != null && e.toString().isNotEmpty).join(', '),
-        farmArea: 0,
-        areaUnit: 'acres',
-        mainCrop: 'Potato',
-        fid: user['fid']?.toString(),
-      );
+      final user = ApiService.asMap(res['user']);
+      _applyUser(user);
       _isLoggedIn = true;
       _needsProfileSetup = false;
-      _isDemoMode = false;
-      final prefs = await SharedPreferences.getInstance();
-      await _saveLocalProfile(prefs, _currentProfile!);
-      await prefs.setBool('has_completed_onboarding', true);
+      await _persistLanguage(_currentLanguage);
       await _loadBackendData();
     } finally {
       _isLoadingAuth = false;
@@ -210,545 +248,460 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<void> skipToApp() async {
-    _currentProfile = FarmerProfile(
-      name: 'Farmer',
-      phone: '',
-      email: '',
-      preferredLanguage: _currentLanguage,
-      location: '',
-      farmArea: 0,
-      areaUnit: 'acres',
-      mainCrop: 'Potato',
-      fid: null,
-    );
-    _isLoggedIn = true;
+  Future<void> logout() async {
+    await ApiService.clearTokens();
+    _isLoggedIn = false;
     _needsProfileSetup = false;
-    _isSessionReady = true;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('has_completed_onboarding', true);
-    await _saveLocalProfile(prefs, _currentProfile!);
+    _currentProfile = null;
+    _currentRole = 'FARMER';
+    _clearUserData();
+    await clearChatHistory();
     notifyListeners();
   }
+
+  void _clearUserData() {
+    _fields = [];
+    _crops = [];
+    _suggestions = [];
+    _scans = [];
+    _actions = [];
+    _soilHealthCards = {};
+    _notifications = [];
+    _fieldsError = null;
+    _cropsError = null;
+    _suggestionsError = null;
+    _soilError = null;
+    _health = null;
+    _dbHealth = null;
+    _configHealth = null;
+    _healthError = null;
+  }
+
+  // -------------------------------------------------------------------------
+  // Data loading (backend only)
+  // -------------------------------------------------------------------------
 
   Future<void> _loadBackendData() async {
-    await Future.wait([
-      () async {
-        try {
-          final fieldsRes = await ApiService.getFields();
-          final items = (fieldsRes is Map && fieldsRes['items'] is List) ? fieldsRes['items'] as List : <dynamic>[];
-          _fields = items.map<CropField>((f) {
-            final m = Map<String, dynamic>.from(f as Map);
-            return CropField(
-              id: (m['fieldid'] ?? '').toString(),
-              name: (m['name'] ?? 'Field').toString(),
-              crop: (m['crop_type'] ?? 'Potato').toString(),
-              area: (m['area_ha'] is num) ? (m['area_ha'] as num).toDouble() : 0.0,
-              areaUnit: 'hectares',
-              sowingDate: (m['planting_date'] ?? '-').toString(),
-              cropStage: 'Vegetative',
-              healthScore: 0,
-              prevHealthScore: 0,
-              lastScanDate: '-',
-              moistureStatus: 'NORMAL',
-              zones: const [],
-              sensors: const [],
-              activeAlerts: const [],
-              location: [m['lat'], m['long']].where((e) => e != null).map((e) => e.toString()).join(', '),
-            );
-          }).toList();
-        } catch (e) {
-          debugPrint('Backend field load failed: $e');
-        }
-      }(),
-      () async {
-        try {
-          final reqRes = await ApiService.getRequests();
-          final items = (reqRes is Map && reqRes['items'] is List) ? reqRes['items'] as List : <dynamic>[];
-          _scans = items.map<DroneScan>((r) {
-            final m = Map<String, dynamic>.from(r as Map);
-            final statusStr = (m['status'] ?? 'Pending').toString().toLowerCase();
-            final status = switch (statusStr) {
-              'scheduled' => DroneScanStatus.scheduled,
-              'inprogress' => DroneScanStatus.inProgress,
-              'flightcompleted' => DroneScanStatus.processing,
-              'reportpending' => DroneScanStatus.verification,
-              'reportready' => DroneScanStatus.reportReady,
-              'cancelled' => DroneScanStatus.cancelled,
-              _ => DroneScanStatus.requested,
-            };
-            return DroneScan(
-              id: (m['booking_id'] ?? '').toString(),
-              fieldId: (m['fieldid'] ?? '').toString(),
-              fieldName: (m['field_name'] ?? 'Field').toString(),
-              scanType: (m['service_type'] ?? 'Crop Health Scan').toString(),
-              date: (m['preferred_date'] ?? '').toString(),
-              time: (m['preferred_time_slot'] ?? '').toString(),
-              operatorName: '-',
-              status: status,
-              verificationStatus: 'PENDING',
-              healthScore: 0,
-            );
-          }).toList();
-        } catch (e) {
-          debugPrint('Backend requests load failed: $e');
-        }
-      }(),
-    ]);
-    notifyListeners();
-  }
-
-  Future<void> _loadChatHistory() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final jsonString = prefs.getString('sarvam_chat_history');
-      if (jsonString != null && jsonString.isNotEmpty) {
-        final List decoded = jsonDecode(jsonString);
-        _chatHistory = decoded
-            .map((item) => Map<String, dynamic>.from(item))
-            .toList();
-        notifyListeners();
-      }
-    } catch (e) {
-      debugPrint('Error loading chat history: $e');
-    }
-  }
-
-  Future<void> addChatMessage(Map<String, dynamic> message) async {
-    _chatHistory.add(message);
+    _isLoadingData = true;
     notifyListeners();
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final jsonString = jsonEncode(_chatHistory);
-      await prefs.setString('sarvam_chat_history', jsonString);
-    } catch (e) {
-      debugPrint('Error saving chat history: $e');
-    }
-  }
-
-  Future<void> clearChatHistory() async {
-    _chatHistory.clear();
-    notifyListeners();
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove('sarvam_chat_history');
-    } catch (e) {
-      debugPrint('Error clearing chat history: $e');
-    }
-  }
-
-  // --- Session & Supabase Auth Sync ---
-
-  Future<void> _checkExistingSession() async {
-    try {
-      // Prefer backend session (FastAPI) if token exists
-      final backendToken = await ApiService.getAccessToken();
-      if (backendToken != null && backendToken.isNotEmpty) {
-        await restoreBackendSession();
-        if (_isLoggedIn) return;
-      }
-      // ALWAYS load saved language preference first, regardless of auth method
-      final prefs = await SharedPreferences.getInstance();
-      _isDemoMode = prefs.getBool('is_demo_mode') ?? false;
-      final savedLang = prefs.getString('app_preferred_language');
-      if (savedLang != null && savedLang.isNotEmpty) {
-        _currentLanguage = savedLang;
-        debugPrint('Restored language preference: $savedLang');
-      }
-
-      // Returning users should never be sent through language/login again.
-      // Keep a small local profile snapshot so the dashboard is available even
-      // while Supabase is unavailable during startup.
-      final localProfile = prefs.getString('saved_farmer_profile');
-      if (prefs.getBool('has_completed_onboarding') == true &&
-          localProfile != null &&
-          localProfile.isNotEmpty) {
-        _currentProfile = FarmerProfile.fromMap(
-          Map<String, dynamic>.from(jsonDecode(localProfile) as Map),
-        );
-        _isLoggedIn = true;
-        _needsProfileSetup = false;
-        debugPrint(
-          'Restored local farmer session for ${_currentProfile?.name}',
-        );
-        if (_isDemoMode) return;
-
-        if (!SupabaseService.isReady) {
-          // Backend-only mode: no Supabase session to restore
-          _isSessionReady = true;
-          notifyListeners();
-          return;
-        }
-        final session = _supabase.auth.currentSession;
-        if (session != null) {
-          await loadUserDataFromSupabase(
-            session.user.id,
-            phone: session.user.phone,
-          );
-          return;
-        }
-
-        final savedFid = prefs.getString('saved_farmer_fid');
-        if (FieldStorageService.isUuid(savedFid)) {
-          await loadUserDataFromSupabase(
-            savedFid!,
-            phone: _currentProfile?.phone,
-          );
-        }
-        return;
-      }
-
-      final session = _supabase.auth.currentSession;
-      final user = _supabase.auth.currentUser;
-
-      if (session != null && user != null) {
-        _isDemoMode = false;
-        debugPrint(
-          'Active Supabase session detected for user: ${user.id} (${user.phone})',
-        );
-        await loadUserDataFromSupabase(user.id, phone: user.phone);
-        return;
-      }
-
-      // Restore session from local SharedPreferences if user logged in by phone
-      final savedFid = prefs.getString('saved_farmer_fid');
-      final savedPhone = prefs.getString('saved_farmer_phone');
-
-      if (savedFid != null &&
-          savedFid.isNotEmpty &&
-          FieldStorageService.isUuid(savedFid)) {
-        final profileRes = await _supabase
-            .from('users')
-            .select()
-            .eq('fid', savedFid)
-            .maybeSingle();
-
-        if (profileRes != null) {
-          _currentProfile = FarmerProfile.fromMap(profileRes);
-          _isLoggedIn = true;
-          _needsProfileSetup = false;
-          await _saveLocalProfile(prefs, _currentProfile!);
-          debugPrint(
-            'Restored farmer session for FID: $savedFid (${_currentProfile?.name})',
-          );
-          await loadUserDataFromSupabase(
-            savedFid,
-            phone: _currentProfile?.phone,
-          );
-          return;
-        }
-      } else if (savedPhone != null && savedPhone.isNotEmpty) {
-        final profileRes = await _supabase
-            .from('users')
-            .select()
-            .eq('phone_no', savedPhone)
-            .maybeSingle();
-
-        if (profileRes != null) {
-          _currentProfile = FarmerProfile.fromMap(profileRes);
-          _isLoggedIn = true;
-          _needsProfileSetup = false;
-          await _saveLocalProfile(prefs, _currentProfile!);
-          final fid = _currentProfile?.fid ?? profileRes['fid']?.toString();
-          if (fid != null) {
-            await prefs.setString('saved_farmer_fid', fid);
-            await loadUserDataFromSupabase(fid, phone: savedPhone);
-            return;
-          }
-        }
-      }
-
-      debugPrint('No active farmer session found on startup.');
-    } catch (e) {
-      debugPrint('Error checking existing Supabase session: $e');
+      await Future.wait([
+        refreshFields(silent: true),
+        refreshCrops(silent: true),
+        refreshSuggestions(silent: true),
+        refreshSoilReports(silent: true),
+        _loadRequests(),
+      ]);
     } finally {
-      _isSessionReady = true;
+      _isLoadingData = false;
       notifyListeners();
     }
   }
 
-  void _listenToAuthState() {
-    try {
-      if (!SupabaseService.isReady) return;
-      _supabase.auth.onAuthStateChange.listen((data) async {
-        final AuthChangeEvent event = data.event;
-        final Session? session = data.session;
-
-        if (event == AuthChangeEvent.signedIn && session != null) {
-          _isDemoMode = false;
-          final user = session.user;
-          await loadUserDataFromSupabase(user.id, phone: user.phone);
-        } else if (event == AuthChangeEvent.signedOut) {
-          // Do NOT call logout() here — logout() already called signOut(),
-          // which triggered this event. Calling logout() again would loop.
-          // Just clear local state silently.
-          _isLoggedIn = false;
-          _isDemoMode = false;
-          _currentProfile = null;
-          _fields = [];
-          _scans = [];
-          _soilHealthCards = {};
-          _initializeData();
-          notifyListeners();
-        }
-      });
-    } catch (e) {
-      debugPrint('Error attaching auth state change listener: $e');
-    }
+  /// Full refresh used by pull-to-refresh and after agent actions.
+  Future<void> refreshAll() async {
+    if (!_isLoggedIn) return;
+    await _loadBackendData();
+    await refreshDiagnostics();
   }
 
-  /// Load profile, fields, soil health cards, and bookings strictly for current authenticated farmer
-  Future<void> loadUserDataFromSupabase(
-    String authOrFid, {
-    String? phone,
-  }) async {
-    _isLoadingAuth = true;
-    notifyListeners();
+  static CropField _cropFieldFromRow(Map<String, dynamic> m) {
+    final lat = (m['lat'] is num) ? (m['lat'] as num).toDouble() : 0.0;
+    final lng = (m['long'] is num) ? (m['long'] as num).toDouble() : 0.0;
+    final area = (m['area_ha'] is num) ? (m['area_ha'] as num).toDouble() : 0.0;
+    final planting = (m['planting_date'] ?? '').toString();
+    final name = (m['name'] ?? 'Field').toString();
+    return CropField(
+      id: (m['fieldid'] ?? '').toString(),
+      name: name,
+      fieldNumber: (m['fieldid'] is num)
+          ? (m['fieldid'] as num).toInt()
+          : int.tryParse('${m['fieldid']}') ?? 0,
+      crop: (m['crop_type'] == null || m['crop_type'].toString().isEmpty)
+          ? 'Not set'
+          : m['crop_type'].toString(),
+      area: area,
+      areaUnit: 'hectares',
+      latitude: lat,
+      longitude: lng,
+      sowingDate: planting.length >= 10 ? planting.substring(0, 10) : planting,
+      cropStage: 'Not recorded',
+      healthScore: 0,
+      prevHealthScore: 0,
+      lastScanDate: '',
+      moistureStatus: 'UNKNOWN',
+      zones: const [],
+      sensors: const [],
+      activeAlerts: const [],
+      location: (lat == 0.0 && lng == 0.0)
+          ? 'Location not set'
+          : 'Lat: ${lat.toStringAsFixed(4)}, Long: ${lng.toStringAsFixed(4)}',
+    );
+  }
 
+  Future<void> refreshFields({bool silent = false}) async {
+    if (!silent) {
+      _isLoadingFields = true;
+      _fieldsError = null;
+      notifyListeners();
+    }
     try {
-      // 1. Fetch User Profile
-      Map<String, dynamic>? profileRes;
-      if (FieldStorageService.isUuid(authOrFid)) {
-        profileRes = await _supabase
-            .from('users')
-            .select()
-            .eq('fid', authOrFid)
-            .maybeSingle();
-      }
-
-      if (profileRes == null) {
-        profileRes = await _supabase
-            .from('users')
-            .select()
-            .eq('auth_id', authOrFid)
-            .maybeSingle();
-      }
-
-      if (profileRes != null) {
-        _currentProfile = FarmerProfile.fromMap(profileRes);
-        _isLoggedIn = true;
-        _needsProfileSetup = false;
-        debugPrint(
-          'Loaded farmer profile from Supabase for: ${_currentProfile?.name} (FID: ${_currentProfile?.fid})',
-        );
-      } else {
-        debugPrint(
-          'Authenticated user has no profile record in users table yet.',
-        );
-        _currentProfile = FarmerProfile(
-          name: 'Farmer',
-          phone: phone ?? _supabase.auth.currentUser?.phone ?? '',
-          email: '',
-          preferredLanguage: _currentLanguage,
-          location: 'Wardha, Maharashtra',
-          farmArea: 5.0,
-          areaUnit: 'acres',
-          mainCrop: 'Cotton',
-          fid: FieldStorageService.isUuid(authOrFid) ? authOrFid : null,
-        );
-        _isLoggedIn = false;
-        _needsProfileSetup = true;
-      }
-
-      final fidToUse =
-          _currentProfile?.fid ??
-          (FieldStorageService.isUuid(authOrFid) ? authOrFid : null);
-
-      if (fidToUse != null && fidToUse.isNotEmpty) {
-        // Save session locally
-        try {
-          final prefs = await SharedPreferences.getInstance();
-          await prefs.setString('saved_farmer_fid', fidToUse);
-          if (_currentProfile?.phone != null &&
-              _currentProfile!.phone.isNotEmpty) {
-            await prefs.setString('saved_farmer_phone', _currentProfile!.phone);
-          }
-          if (_isLoggedIn && _currentProfile != null) {
-            await _saveLocalProfile(prefs, _currentProfile!);
-          }
-        } catch (_) {}
-
-        // 2. Fetch Fields strictly belonging to this farmer
-        final farmFields = await _fieldStorageService.loadFields(fid: fidToUse);
-        _fields = farmFields.map((ff) => CropField.fromFarmField(ff)).toList();
-
-        // 3. Fetch Soil Health Cards strictly for this farmer
-        final loadedShc = await _shcStorageService.loadCards(fid: fidToUse);
-        _soilHealthCards = loadedShc;
-
-        // 4. Fetch Bookings strictly for this farmer
-        final loadedBookings = await _bookingService.loadBookings(fidToUse);
-        _scans = loadedBookings;
-      } else {
-        _fields = [];
-        _scans = [];
-        _soilHealthCards = {};
-      }
+      final res = await ApiService.getFields();
+      final items = AppState._itemsFrom(res);
+      _fields = items.map(_cropFieldFromRow).toList();
+      _fieldsError = null;
     } catch (e) {
-      debugPrint('Error loading farmer data from Supabase: $e');
+      _fieldsError = _messageOf(e);
+      if (silent) debugPrint('Field load failed: $_fieldsError');
     } finally {
-      _isLoadingAuth = false;
+      _isLoadingFields = false;
       notifyListeners();
     }
   }
 
-  // --- Phone OTP Authentication ---
-
-  /// Step 1: Send OTP to farmer phone number via Supabase Auth (Twilio backend)
-  /// NOTE: Requires Twilio configured in Supabase Dashboard:
-  /// Authentication > Providers > Phone > Enable + add Twilio credentials
-  Future<void> sendOtpToPhone(String phone) async {
-    final formattedPhone = _formatIndianPhone(phone);
-    debugPrint('Sending OTP via Supabase Auth to: $formattedPhone');
+  Future<void> refreshCrops({bool silent = false}) async {
+    if (!silent) {
+      _isLoadingCrops = true;
+      _cropsError = null;
+      notifyListeners();
+    }
     try {
-      await _supabase.auth.signInWithOtp(phone: formattedPhone);
-      debugPrint('OTP sent successfully to $formattedPhone');
+      final rows = await ApiService.getCrops();
+      _crops = rows.map(CropModel.fromJson).toList();
+      _cropsError = null;
     } catch (e) {
-      debugPrint('OTP send error: $e');
-      // Re-throw with a cleaner message
-      if (e.toString().contains('Twilio') ||
-          e.toString().contains('provider') ||
-          e.toString().contains('phone_provider')) {
-        throw Exception(
-          'SMS provider not configured. Please enable Phone Auth + Twilio in Supabase Dashboard, '
-          'or use Demo Login to test the app without SMS.',
-        );
-      }
-      rethrow;
+      _cropsError = _messageOf(e);
+      if (silent) debugPrint('Crop load failed: $_cropsError');
+    } finally {
+      _isLoadingCrops = false;
+      notifyListeners();
     }
   }
 
-  /// Step 2: Verify OTP token with Supabase Auth & check if farmer already exists.
-  /// Returns true if farmer exists in database (navigates directly to Home page),
-  /// or false if phone number is new (prompts for details).
-  Future<bool> verifyOtpToken(String phone, String token) async {
-    final formattedPhone = _formatIndianPhone(phone);
-    final cleanDigits = phone.replaceAll(RegExp(r'\D'), '');
-    final tenDigits = cleanDigits.length >= 10
-        ? cleanDigits.substring(cleanDigits.length - 10)
-        : cleanDigits;
-
-    debugPrint(
-      'Attempting OTP verification for: $formattedPhone (clean: $tenDigits)',
-    );
-    final response = await _supabase.auth.verifyOTP(
-      phone: formattedPhone,
-      token: token,
-      type: OtpType.sms,
-    );
-    final authUser = response.user ?? _supabase.auth.currentUser;
-    if (authUser == null) {
-      throw StateError(
-        'OTP verification did not create an authenticated session.',
-      );
-    }
-    _isDemoMode = false;
-
-    // Check if user profile already exists in public.users table by auth_id or phone_no
-    Map<String, dynamic>? profileRes = await _supabase
-        .from('users')
-        .select()
-        .eq('auth_id', authUser.id)
-        .maybeSingle();
-
-    if (profileRes == null && tenDigits.isNotEmpty) {
-      profileRes = await _supabase
-          .from('users')
-          .select()
-          .or(
-            'phone_no.eq.$phone,phone_no.eq.$tenDigits,phone_no.eq.+$tenDigits,phone_no.eq.+91$tenDigits',
-          )
-          .maybeSingle();
-    }
-
-    if (profileRes != null) {
-      _isDemoMode = false;
-      _currentProfile = FarmerProfile.fromMap(profileRes);
-      _isLoggedIn = true;
-      _needsProfileSetup = false;
-      final fid = _currentProfile?.fid ?? profileRes['fid']?.toString();
-      debugPrint(
-        'Existing user found for phone $tenDigits! Logging directly in: ${_currentProfile?.name} (FID: $fid)',
-      );
-      if (fid != null && fid.isNotEmpty) {
-        await loadUserDataFromSupabase(fid, phone: phone);
-      }
+  Future<void> refreshSuggestions({bool silent = false}) async {
+    if (!silent) {
+      _isLoadingSuggestions = true;
+      _suggestionsError = null;
       notifyListeners();
-      return true; // Phone number already exists -> directly to Home!
+    }
+    try {
+      final rows = await ApiService.getSuggestions();
+      _suggestions = rows.map(SuggestionModel.fromJson).toList();
+      _suggestionsError = null;
+    } catch (e) {
+      _suggestionsError = _messageOf(e);
+      if (silent) debugPrint('Suggestion load failed: $_suggestionsError');
+    } finally {
+      _isLoadingSuggestions = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> refreshSoilReports({bool silent = false}) async {
+    if (!silent) {
+      _isLoadingSoil = true;
+      _soilError = null;
+      notifyListeners();
+    }
+    try {
+      final rows = await ApiService.getSoilReports();
+      final grouped = <String, List<SoilHealthCard>>{};
+      for (final row in rows) {
+        final card = SoilReportMapper.fromBackendRow(row);
+        grouped.putIfAbsent(card.fieldId, () => []).add(card);
+      }
+      _soilHealthCards = grouped;
+      _soilError = null;
+    } catch (e) {
+      _soilError = _messageOf(e);
+      if (silent) debugPrint('Soil load failed: $_soilError');
+    } finally {
+      _isLoadingSoil = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _loadRequests() async {
+    try {
+      final reqRes = await ApiService.getRequests();
+      final items = AppState._itemsFrom(reqRes);
+      _scans = items.map<DroneScan>((m) {
+        final statusStr = (m['status'] ?? 'pending').toString().toLowerCase();
+        final status = switch (statusStr) {
+          'scheduled' => DroneScanStatus.scheduled,
+          'assigned' => DroneScanStatus.droneAssigned,
+          'inprogress' => DroneScanStatus.inProgress,
+          'flightcompleted' => DroneScanStatus.processing,
+          'reportpending' => DroneScanStatus.verification,
+          'reportready' => DroneScanStatus.reportReady,
+          'cancelled' => DroneScanStatus.cancelled,
+          _ => DroneScanStatus.requested,
+        };
+        return DroneScan(
+          id: (m['booking_id'] ?? '').toString(),
+          fieldId: (m['fieldid'] ?? '').toString(),
+          fieldName: m['field_name']?.toString(),
+          scanType: (m['service_type'] ?? 'Crop Health Scan').toString(),
+          date: (m['preferred_date'] ?? '').toString(),
+          time: (m['preferred_time_slot'] ?? '').toString(),
+          operatorName: '-',
+          status: status,
+          verificationStatus: 'PENDING',
+          healthScore: 0,
+        );
+      }).toList();
+    } catch (e) {
+      debugPrint('Requests load failed: $e');
+      _scans = [];
+    }
+  }
+
+  static List<Map<String, dynamic>> _itemsFrom(dynamic res) {
+    if (res is Map && res['items'] is List) {
+      return (res['items'] as List)
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    }
+    if (res is Map && res['data'] is List) {
+      return (res['data'] as List)
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    }
+    if (res is List) {
+      return res
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    }
+    return const [];
+  }
+
+  static String _messageOf(Object e) {
+    if (e is ApiException) return e.message;
+    return e.toString().replaceFirst('Exception: ', '');
+  }
+
+  // -------------------------------------------------------------------------
+  // Diagnostics
+  // -------------------------------------------------------------------------
+
+  Future<void> refreshDiagnostics() async {
+    _isLoadingHealth = true;
+    _healthError = null;
+    notifyListeners();
+    try {
+      final results = await Future.wait([
+        ApiService.health().then<Map<String, dynamic>?>((v) => v).catchError((e) {
+          return null;
+        }),
+        ApiService.healthDatabase().then<Map<String, dynamic>?>((v) => v).catchError((e) {
+          return {
+            'status': 'unreachable',
+            'message': _messageOf(e),
+          };
+        }),
+        ApiService.healthConfig().then<Map<String, dynamic>?>((v) => v).catchError((e) {
+          return null;
+        }),
+      ]);
+      _health = results[0];
+      _dbHealth = results[1];
+      _configHealth = results[2];
+      if (_health == null) {
+        _healthError = _dbHealth?['message']?.toString() ??
+            'Could not reach the backend.';
+      }
+    } finally {
+      _isLoadingHealth = false;
+      notifyListeners();
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Profile
+  // -------------------------------------------------------------------------
+
+  Future<void> updateProfile(FarmerProfile profile) async {
+    final parts = profile.location
+        .split(',')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    final payload = <String, dynamic>{
+      'name': profile.name,
+      'language': profile.preferredLanguage,
+      if (parts.isNotEmpty) 'village': parts[0],
+      if (parts.length > 1) 'district': parts[1],
+      if (parts.length > 2) 'state': parts.sublist(2).join(', '),
+    };
+    final updated = await ApiService.updateMe(payload);
+    _applyUser(updated);
+    await _persistLanguage(profile.preferredLanguage);
+    notifyListeners();
+  }
+
+  Future<void> updateLanguage(String langCode) async {
+    _currentLanguage = langCode;
+    notifyListeners();
+    await _persistLanguage(langCode);
+    if (_isLoggedIn) {
+      try {
+        final updated = await ApiService.updateMe({'language': langCode});
+        if (updated.isNotEmpty) _applyUser(updated);
+      } catch (e) {
+        debugPrint('Language sync failed: $e');
+      }
+    }
+  }
+
+  void setLanguage(String langCode) {
+    unawaited(updateLanguage(langCode));
+  }
+
+  void setRole(String role) {
+    _currentRole = role;
+    notifyListeners();
+  }
+
+  String translate(String key) {
+    return AppLocalizations.translate(key, _currentLanguage);
+  }
+
+  // -------------------------------------------------------------------------
+  // Fields
+  // -------------------------------------------------------------------------
+
+  Future<CropField> addField(CropField field) async {
+    final payload = <String, dynamic>{
+      'name': field.name.trim(),
+      'lat': field.latitude == 0.0 ? null : field.latitude,
+      'long': field.longitude == 0.0 ? null : field.longitude,
+      'area_ha': field.area,
+      if (field.crop.trim().isNotEmpty && field.crop != 'Not set')
+        'crop_type': field.crop.trim(),
+      if (field.sowingDate.trim().isNotEmpty &&
+          DateTime.tryParse(field.sowingDate.trim()) != null)
+        'planting_date': field.sowingDate.trim().substring(0, 10),
+    };
+    final saved = await ApiService.createField(payload);
+    final mapped = _cropFieldFromRow(ApiService.asMap(ApiService.unwrap(saved)));
+    _fields = [mapped, ..._fields.where((f) => f.id != mapped.id)];
+    _fieldsError = null;
+    _addNotification(
+      title: 'Field Saved',
+      description: 'Field "${mapped.name}" was saved to the backend.',
+      isCritical: false,
+    );
+    notifyListeners();
+    return mapped;
+  }
+
+  Future<CropField> editField(CropField updatedField) async {
+    final id = int.tryParse(updatedField.id);
+    if (id == null) {
+      throw const ApiException('This field has an invalid id.', code: 'invalid_id');
+    }
+    final payload = <String, dynamic>{
+      'name': updatedField.name.trim(),
+      'lat': updatedField.latitude == 0.0 ? null : updatedField.latitude,
+      'long': updatedField.longitude == 0.0 ? null : updatedField.longitude,
+      'area_ha': updatedField.area,
+      'crop_type': updatedField.crop.trim(),
+      if (DateTime.tryParse(updatedField.sowingDate.trim()) != null)
+        'planting_date': updatedField.sowingDate.trim().substring(0, 10),
+    };
+    final saved = await ApiService.updateField(id, payload);
+    final mapped = _cropFieldFromRow(ApiService.asMap(ApiService.unwrap(saved)));
+    final idx = _fields.indexWhere((f) => f.id == mapped.id);
+    if (idx != -1) {
+      _fields[idx] = mapped;
     } else {
-      debugPrint(
-        'New phone number $tenDigits detected -> Prompting for details.',
-      );
-      return false; // Phone number is new -> ask for details
+      _fields.insert(0, mapped);
     }
+    await refreshCrops();
+    notifyListeners();
+    return mapped;
   }
 
-  String _formatIndianPhone(String phone) {
-    final digits = phone.replaceAll(RegExp(r'\D'), '');
-    if (digits.length == 12 && digits.startsWith('91')) return '+$digits';
-    return '+91$digits';
-  }
-
-  /// Create or update farmer profile in Supabase `users` table
-  Future<void> saveFarmerProfileToSupabase(FarmerProfile profile) async {
-    final authId = _supabase.auth.currentUser?.id;
-    if (authId == null || authId.isEmpty) {
-      throw StateError(
-        'Verify your phone number before saving your farmer profile.',
-      );
+  Future<void> deleteField(String fieldId) async {
+    final id = int.tryParse(fieldId);
+    if (id == null) {
+      throw const ApiException('This field has an invalid id.', code: 'invalid_id');
     }
-    debugPrint(
-      'Saving farmer profile to Supabase (auth_id: $authId, phone: ${profile.phone})...',
-    );
-
-    final mapData = profile.toMap(authId);
-    late final Map<String, dynamic> savedRow;
-    try {
-      savedRow = await _supabase
-          .from('users')
-          .upsert(mapData, onConflict: 'auth_id')
-          .select()
-          .single();
-    } catch (e) {
-      debugPrint('Error saving farmer profile to Supabase: $e');
-      rethrow;
-    }
-
-    final newFid = savedRow['fid'].toString();
-    _currentProfile = profile.copyWith(fid: newFid);
-    _isLoggedIn = true;
-    _isDemoMode = false;
-    _needsProfileSetup = false;
-    debugPrint(
-      'Successfully saved farmer profile to Supabase users table! FID: $newFid',
-    );
-
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('saved_farmer_fid', newFid);
-      await prefs.setBool('is_demo_mode', false);
-      if (profile.phone.isNotEmpty) {
-        await prefs.setString('saved_farmer_phone', profile.phone);
-      }
-      await _saveLocalProfile(prefs, _currentProfile!);
-    } catch (e) {
-      debugPrint('Error saving session locally: $e');
-    }
-
-    await loadUserDataFromSupabase(newFid, phone: profile.phone);
+    await ApiService.deleteField(id);
+    _fields.removeWhere((f) => f.id == fieldId);
+    _crops.removeWhere((c) => c.fieldId == id);
+    _suggestions.removeWhere((s) => s.fieldId == id);
+    _soilHealthCards.remove(fieldId);
+    _scans.removeWhere((s) => s.fieldId == fieldId);
+    _actions.removeWhere((a) => a.fieldId == fieldId);
     notifyListeners();
   }
 
-  // --- Soil Health Card Management ---
+  // -------------------------------------------------------------------------
+  // Crops
+  // -------------------------------------------------------------------------
 
-  Future<void> _loadSoilHealthCards() async {
-    final fidToUse = currentFid;
-    final loaded = await _shcStorageService.loadCards(fid: fidToUse);
-    if (loaded.isNotEmpty) {
-      _soilHealthCards = loaded;
+  List<CropModel> cropsForField(String fieldId) =>
+      _crops.where((c) => c.fieldId.toString() == fieldId).toList();
+
+  Future<CropModel> addCrop(CropModel crop) async {
+    final res = await ApiService.createCrop(crop.toCreatePayload());
+    final saved = CropModel.fromJson(res);
+    _crops = [saved, ..._crops.where((c) => c.id != saved.id)];
+    _cropsError = null;
+    // Field's crop_type / planting_date may have been kept in sync by backend.
+    await refreshFields(silent: true);
+    notifyListeners();
+    return saved;
+  }
+
+  Future<CropModel> updateCrop(String cropId, Map<String, dynamic> patch) async {
+    final res = await ApiService.updateCrop(cropId, patch);
+    final saved = CropModel.fromJson(res);
+    final idx = _crops.indexWhere((c) => c.id == cropId);
+    if (idx != -1) {
+      _crops[idx] = saved;
+    } else {
+      _crops.insert(0, saved);
+    }
+    await refreshFields(silent: true);
+    notifyListeners();
+    return saved;
+  }
+
+  Future<void> deleteCrop(String cropId) async {
+    await ApiService.deleteCrop(cropId);
+    _crops.removeWhere((c) => c.id == cropId);
+    notifyListeners();
+  }
+
+  // -------------------------------------------------------------------------
+  // Suggestions
+  // -------------------------------------------------------------------------
+
+  Future<int> generateSuggestions() async {
+    final res = await ApiService.generateSuggestions();
+    final created = res['created'];
+    await refreshSuggestions();
+    return created is int ? created : int.tryParse('$created') ?? 0;
+  }
+
+  Future<void> updateSuggestionStatus(String id, String status) async {
+    final updated = await ApiService.updateSuggestion(id, status);
+    final mapped = SuggestionModel.fromJson(updated);
+    final idx = _suggestions.indexWhere((s) => s.id == id);
+    if (idx != -1) {
+      _suggestions[idx] = mapped;
     }
     notifyListeners();
   }
+
+  // -------------------------------------------------------------------------
+  // Soil health cards
+  // -------------------------------------------------------------------------
 
   List<SoilHealthCard> getCardsForField(String fieldId) {
     return _soilHealthCards[fieldId] ?? [];
@@ -768,221 +721,54 @@ class AppState extends ChangeNotifier {
     SoilHealthCard card, {
     String? localFilePath,
   }) async {
-    await _shcStorageService.addCard(
-      _soilHealthCards,
-      fieldId,
-      card,
-      localFilePath: localFilePath,
-      fid: _isDemoMode ? null : currentFid,
-      localOnly: _isDemoMode,
-    );
-
+    final fieldIdInt = int.tryParse(fieldId);
+    if (fieldIdInt == null) {
+      throw const ApiException('This field has an invalid id.', code: 'invalid_id');
+    }
+    final payload = SoilReportMapper.toBackendPayload(fieldIdInt, card);
+    String soilId;
+    final existingId = card.id;
+    if (existingId.isNotEmpty && !existingId.startsWith('shc_')) {
+      // OCR already created an unverified draft row for this card; update it.
+      await ApiService.updateSoil(existingId, payload);
+      soilId = existingId;
+    } else {
+      final created = await ApiService.createSoil(payload);
+      soilId = (created['soil_id'] ?? '').toString();
+    }
+    if (soilId.isEmpty) {
+      throw const ApiException('The backend did not return a soil record id.', code: 'invalid_response');
+    }
+    await ApiService.confirmSoil(soilId);
+    await refreshSoilReports();
     _addNotification(
-      title: 'Soil Health Card Added',
-      description: 'A new Soil Health Card record has been saved and verified.',
+      title: 'Soil Health Card Saved',
+      description: 'A soil report was saved and verified for this field.',
       isCritical: false,
     );
     notifyListeners();
   }
 
   Future<void> updateSoilHealthCard(String fieldId, SoilHealthCard card) async {
-    final fidToUse = currentFid;
-    await _shcStorageService.updateCard(
-      _soilHealthCards,
-      fieldId,
-      card,
-      fid: _isDemoMode ? null : fidToUse,
-      localOnly: _isDemoMode,
-    );
-    notifyListeners();
-  }
-
-  // --- Translation Helper ---
-  String translate(String key) {
-    return AppLocalizations.translate(key, _currentLanguage);
-  }
-
-  void setLanguage(String langCode) async {
-    _currentLanguage = langCode;
-    notifyListeners();
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('app_preferred_language', langCode);
-    } catch (e) {
-      debugPrint('Error saving language preference: $e');
+    if (card.id.isEmpty) {
+      return addSoilHealthCard(fieldId, card);
     }
-  }
-
-  void setRole(String role) {
-    _currentRole = role;
-    notifyListeners();
-  }
-
-  void toggleOfflineMode() {
-    _isOffline = !_isOffline;
-    if (!_isOffline && _offlineActionQueue.isNotEmpty) {
-      for (var action in _offlineActionQueue) {
-        _actions.insert(0, action);
-        _addNotification(
-          title: 'Action Synced Successfully',
-          description:
-              'Your offline action "${action.title} on ${action.zoneName}" has been synchronized with cloud.',
-          isCritical: false,
-        );
-      }
-      _offlineActionQueue.clear();
+    final payload = SoilReportMapper.toUpdatePayload(card);
+    if (!payload.containsKey('fieldid')) {
+      payload['fieldid'] = int.tryParse(fieldId) ?? 0;
     }
-    notifyListeners();
-  }
-
-  /// Create or update farmer profile in Supabase.
-  Future<void> completeOnboarding(
-    FarmerProfile profile, {
-    double? lat,
-    double? lng,
-  }) async {
-    if (_supabase.auth.currentUser == null) {
-      throw StateError(
-        'Your phone number must be verified before registration can be saved.',
-      );
+    await ApiService.updateSoil(card.id, payload);
+    if (card.isVerified) {
+      await ApiService.confirmSoil(card.id);
     }
-    await saveFarmerProfileToSupabase(profile);
+    await refreshSoilReports();
     notifyListeners();
   }
 
-  Future<void> loginDemo(FarmerProfile profile) async {
-    _currentProfile = profile;
-    _isLoggedIn = true;
-    _isDemoMode = true;
-    _currentRole = 'FARMER';
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool('is_demo_mode', true);
-      await _saveLocalProfile(prefs, profile);
-    } catch (e) {
-      debugPrint('Could not persist demo session: $e');
-    }
-    notifyListeners();
-  }
+  // -------------------------------------------------------------------------
+  // Drone scan requests (stored on backend when available)
+  // -------------------------------------------------------------------------
 
-  Future<void> logout() async {
-    try {
-      await _supabase.auth.signOut();
-    } catch (e) {
-      debugPrint('Error signing out from Supabase: $e');
-    }
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove('saved_farmer_fid');
-      await prefs.remove('saved_farmer_phone');
-      await prefs.remove('saved_farmer_profile');
-      await prefs.remove('has_completed_onboarding');
-      await prefs.remove('is_demo_mode');
-    } catch (e) {
-      debugPrint('Error clearing local session: $e');
-    }
-    _isLoggedIn = false;
-    _isDemoMode = false;
-    _currentProfile = null;
-    _fields = [];
-    _scans = [];
-    _soilHealthCards = {};
-    _initializeData();
-    notifyListeners();
-  }
-
-  Future<void> _saveLocalProfile(
-    SharedPreferences prefs,
-    FarmerProfile profile,
-  ) async {
-    await prefs.setBool('has_completed_onboarding', true);
-    await prefs.setString(
-      'saved_farmer_profile',
-      jsonEncode({
-        'fid': profile.fid,
-        'name': profile.name,
-        'phone_no': profile.phone,
-        'email': profile.email,
-        'preferred_language': profile.preferredLanguage,
-        'location': profile.location,
-        'farm_area': profile.farmArea,
-        'area_unit': profile.areaUnit,
-        'main_crop': profile.mainCrop,
-      }),
-    );
-  }
-
-  // --- Profile Management ---
-  void updateProfile(FarmerProfile profile) async {
-    await saveFarmerProfileToSupabase(profile);
-  }
-
-  // --- Field Management ---
-  Future<void> addField(CropField field) async {
-    final fidToUse = currentFid;
-    final userName =
-        _currentProfile?.name ??
-        (field.userName != null && field.userName!.isNotEmpty
-            ? field.userName!
-            : 'Farmer');
-
-    final farmField = FarmField.fromCropField(field).copyWith(
-      id: FieldStorageService.isUuid(field.id) ? field.id : const Uuid().v4(),
-      userName: userName,
-      fieldNumber: field.fieldNumber > 0
-          ? field.fieldNumber
-          : (_fields.length + 1),
-    );
-
-    final saved = await _fieldStorageService.addField(
-      [],
-      farmField,
-      fid: fidToUse,
-      userName: userName,
-    );
-
-    final newCropField = CropField.fromFarmField(saved);
-    _fields.add(newCropField);
-
-    _addNotification(
-      title: 'New Field Registered',
-      description:
-          'Field "${newCropField.name}" (#${newCropField.fieldNumber}) was successfully registered and saved.',
-      isCritical: false,
-    );
-    notifyListeners();
-  }
-
-  void editField(CropField updatedField) async {
-    final idx = _fields.indexWhere((f) => f.id == updatedField.id);
-    if (idx != -1) {
-      _fields[idx] = updatedField;
-
-      final farmField = FarmField.fromCropField(updatedField);
-      final fidToUse = currentFid;
-      final userName =
-          _currentProfile?.name ?? updatedField.userName ?? 'Farmer';
-      await _fieldStorageService.updateField(
-        [],
-        farmField,
-        fid: fidToUse,
-        userName: userName,
-      );
-
-      notifyListeners();
-    }
-  }
-
-  void deleteField(String fieldId) async {
-    _fields.removeWhere((f) => f.id == fieldId);
-    _scans.removeWhere((s) => s.fieldId == fieldId);
-    _actions.removeWhere((a) => a.fieldId == fieldId);
-
-    await _fieldStorageService.deleteField([], fieldId);
-    notifyListeners();
-  }
-
-  // --- Drone Scan Bookings & Lifecycle ---
   Future<void> requestDroneScan({
     required String fieldId,
     required String scanType,
@@ -990,188 +776,61 @@ class AppState extends ChangeNotifier {
     required String time,
     DateTime? bookingDatetime,
   }) async {
-    final fidToUse = currentFid ?? 'demo_farmer_id';
-
-    String? fieldName;
-    try {
-      final field = _fields.firstWhere((f) => f.id == fieldId);
-      fieldName = field.name;
-    } catch (_) {}
-
-    DateTime finalDateTime = bookingDatetime ?? DateTime.now();
-    if (bookingDatetime == null) {
-      try {
-        final parsedDate = DateTime.tryParse(date);
-        if (parsedDate != null) {
-          finalDateTime = parsedDate;
-        }
-      } catch (_) {}
+    final id = int.tryParse(fieldId);
+    if (id == null) {
+      throw const ApiException('Select a valid field before booking a scan.', code: 'invalid_id');
     }
-
-    final newScan = await _bookingService.createBooking(
-      fid: fidToUse,
-      fieldId: fieldId,
-      fieldName: fieldName,
-      scanType: scanType,
-      bookingDatetime: finalDateTime,
-      status: 'Pending',
-    );
-
-    if (newScan != null) {
-      _scans.insert(0, newScan);
-    }
-
-    final displayName = fieldName ?? 'Field';
-
-    _addNotification(
-      title: 'Drone Scan Requested',
-      description:
-          'A $scanType scan has been requested for $displayName on $date.',
-      isCritical: false,
-    );
+    await ApiService.createRequest({
+      'fieldid': id,
+      'preferred_date': date,
+      'preferred_time_slot': time,
+      'service_type': scanType,
+    });
+    await _loadRequests();
     notifyListeners();
   }
 
   Future<bool> cancelDroneScan(String scanId) async {
-    final idx = _scans.indexWhere((scan) => scan.id == scanId);
-    if (idx == -1) return false;
+    // Cancellation is not exposed by the backend yet; report honestly.
+    return false;
+  }
 
-    final scan = _scans[idx];
-    if (!scan.canCancelAt(DateTime.now())) return false;
+  void operatorAcceptScan(String scanId, String operatorName) {}
+  void operatorStartScan(String scanId) {}
+  void operatorCompleteScan(String scanId) {}
+  void adminVerifyReport(String scanId, String verificationStatus, {int? healthScore}) {}
 
-    final fid = scan.fid ?? currentFid ?? 'demo_farmer_id';
-    final cancelled = await _bookingService.cancelBooking(scan, fid);
-    if (!cancelled) return false;
+  // -------------------------------------------------------------------------
+  // Chat history (local UI history for legacy chat screen)
+  // -------------------------------------------------------------------------
 
-    final currentIdx = _scans.indexWhere((item) => item.id == scanId);
-    if (currentIdx == -1 || !_scans[currentIdx].canCancelAt(DateTime.now())) {
-      return false;
-    }
-
-    _scans[currentIdx] = _scans[currentIdx].copyWith(
-      status: DroneScanStatus.cancelled,
-    );
-    _addNotification(
-      title: 'Drone Booking Cancelled',
-      description:
-          'Your ${scan.scanType} booking for ${scan.fieldName ?? 'your field'} has been cancelled.',
-      isCritical: false,
-    );
+  Future<void> addChatMessage(Map<String, dynamic> message) async {
+    _chatHistory.add(message);
     notifyListeners();
-    return true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('sarvam_chat_history', jsonEncode(_chatHistory));
+    } catch (_) {}
   }
 
-  // Operator Actions
-  void operatorAcceptScan(String scanId, String operatorName) async {
-    final idx = _scans.indexWhere((s) => s.id == scanId);
-    if (idx != -1) {
-      _scans[idx] = _scans[idx].copyWith(
-        status: DroneScanStatus.droneAssigned,
-        operatorName: operatorName,
-      );
-
-      await _bookingService.updateBookingStatus(
-        scanId,
-        DroneScanStatus.droneAssigned,
-        operatorName: operatorName,
-      );
-
-      _addNotification(
-        title: 'Drone Pilot Assigned',
-        description: '$operatorName has accepted the scan request.',
-        isCritical: false,
-      );
-      notifyListeners();
-    }
+  Future<void> clearChatHistory() async {
+    _chatHistory.clear();
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('sarvam_chat_history');
+    } catch (_) {}
   }
 
-  void operatorStartScan(String scanId) async {
-    final idx = _scans.indexWhere((s) => s.id == scanId);
-    if (idx != -1) {
-      _scans[idx] = _scans[idx].copyWith(status: DroneScanStatus.inProgress);
+  // -------------------------------------------------------------------------
+  // Local UI helpers
+  // -------------------------------------------------------------------------
 
-      await _bookingService.updateBookingStatus(
-        scanId,
-        DroneScanStatus.inProgress,
-      );
-      notifyListeners();
-    }
+  void toggleOfflineMode() {
+    _isOffline = !_isOffline;
+    notifyListeners();
   }
 
-  void operatorCompleteScan(String scanId) async {
-    final idx = _scans.indexWhere((s) => s.id == scanId);
-    if (idx != -1) {
-      _scans[idx] = _scans[idx].copyWith(status: DroneScanStatus.processing);
-
-      await _bookingService.updateBookingStatus(
-        scanId,
-        DroneScanStatus.processing,
-      );
-
-      Future.delayed(const Duration(seconds: 1), () async {
-        final scanIdx = _scans.indexWhere((s) => s.id == scanId);
-        if (scanIdx != -1) {
-          _scans[scanIdx] = _scans[scanIdx].copyWith(
-            status: DroneScanStatus.aiAnalysis,
-            verificationStatus: 'UNDER REVIEW',
-          );
-
-          await _bookingService.updateBookingStatus(
-            scanId,
-            DroneScanStatus.aiAnalysis,
-            verificationStatus: 'UNDER REVIEW',
-          );
-
-          _addNotification(
-            title: 'Scan AI Processing Complete',
-            description: 'Drone data has been parsed. Report sent to Expert for verification.',
-            isCritical: false,
-          );
-          notifyListeners();
-        }
-      });
-      notifyListeners();
-    }
-  }
-
-  // Expert/Admin Actions
-  void adminVerifyReport(
-    String scanId,
-    String verificationStatus, {
-    int? healthScore,
-  }) async {
-    final idx = _scans.indexWhere((s) => s.id == scanId);
-    if (idx != -1) {
-      final finalHealth = healthScore ?? _scans[idx].healthScore;
-
-      _scans[idx] = _scans[idx].copyWith(
-        status: DroneScanStatus.reportReady,
-        verificationStatus: verificationStatus,
-        healthScore: finalHealth,
-      );
-
-      await _bookingService.updateBookingStatus(
-        scanId,
-        DroneScanStatus.reportReady,
-        verificationStatus: verificationStatus,
-        healthScore: finalHealth,
-      );
-
-      _addNotification(
-        title: 'Field Intelligence Report Ready',
-        description:
-            'Verification complete ($verificationStatus) for scan on ${_scans[idx].date}. Health: $finalHealth/100.',
-        isCritical: true,
-      );
-
-      if (_scans[idx].fieldId == 'field_a') {
-        _applyIrrigationOutcome();
-      }
-      notifyListeners();
-    }
-  }
-
-  // --- Action Tracking ---
   void recordAction({
     required String fieldId,
     required String title,
@@ -1187,376 +846,18 @@ class AppState extends ChangeNotifier {
       title: title,
       category: category,
       zoneName: zoneName,
-      date: '2026-08-26',
+      date: DateTime.now().toIso8601String().substring(0, 10),
       notes: notes,
       isCompleted: true,
       beforeState: beforeState,
       afterState: afterState,
     );
-
     if (_isOffline) {
       _offlineActionQueue.add(newAction);
-      _addNotification(
-        title: 'Action Queued Offline',
-        description:
-            '"$title on $zoneName" recorded offline. Will sync once network returns.',
-        isCritical: false,
-      );
     } else {
       _actions.insert(0, newAction);
-      _addNotification(
-        title: 'Action Logged',
-        description: 'Recorded action: "$title on $zoneName".',
-        isCritical: false,
-      );
     }
     notifyListeners();
-  }
-
-  void _applyIrrigationOutcome() {
-    final hasIrrigatedZone2 = _actions.any(
-      (a) =>
-          a.fieldId == 'field_a' &&
-          a.zoneName == 'Zone 2' &&
-          a.title.contains('Irrigation'),
-    );
-
-    if (hasIrrigatedZone2) {
-      final fieldIdx = _fields.indexWhere((f) => f.id == 'field_a');
-      if (fieldIdx != -1) {
-        final field = _fields[fieldIdx];
-
-        final updatedZones = field.zones.map((z) {
-          if (z.id == 'z2') {
-            return z.copyWith(
-              status: 'Healthy',
-              moisture: 48.0,
-              risk: 'None',
-              aiExplanation: 'Soil moisture improved to 48% after recorded irrigation on 26 Aug.',
-              recommendation: 'Maintain regular watering intervals.',
-            );
-          }
-          return z;
-        }).toList();
-
-        final updatedSensors = field.sensors.map((s) {
-          if (s.sensorName == 'Soil Moisture') {
-            final newHistory = List<double>.from(s.history)..add(48.0);
-            return s.copyWith(
-              currentValue: 48.0,
-              status: 'NORMAL',
-              history: newHistory,
-            );
-          }
-          return s;
-        }).toList();
-
-        _fields[fieldIdx] = field.copyWith(
-          healthScore: 82,
-          prevHealthScore: 78,
-          moistureStatus: 'NORMAL',
-          lastScanDate: '26 Aug (Verified Scan)',
-          activeAlerts: field.activeAlerts
-              .where(
-                (a) => !a.contains('Zone 2') && !a.contains('Soil Moisture'),
-              )
-              .toList(),
-          zones: updatedZones,
-          sensors: updatedSensors,
-        );
-
-        final actionIdx = _actions.indexWhere(
-          (a) =>
-              a.fieldId == 'field_a' &&
-              a.zoneName == 'Zone 2' &&
-              a.title.contains('Irrigation'),
-        );
-        if (actionIdx != -1) {
-          _actions[actionIdx] = _actions[actionIdx].copyWith(
-            afterState: {'Moisture': '48%', 'Stress': 'NORMAL'},
-            notes:
-                '${_actions[actionIdx].notes}\n[System Outcome]: Soil moisture increased to 48%. Growth indicators restored.',
-          );
-        }
-      }
-    }
-  }
-
-  // --- Seed Initial Fallback Datasets ---
-  void _initializeData() {
-    _currentLanguage = 'en';
-    _currentRole = 'FARMER';
-    _isOffline = false;
-    _offlineActionQueue.clear();
-
-    _currentProfile = FarmerProfile(
-      name: 'Demo Farmer',
-      phone: '9876543210',
-      email: 'farmer@agrivyaan.com',
-      preferredLanguage: 'en',
-      location: 'Wardha, Maharashtra',
-      farmArea: 9.7,
-      areaUnit: 'acres',
-      mainCrop: 'Cotton',
-    );
-
-    _fields = [
-      CropField(
-        id: 'field_a',
-        name: 'Field A (Cotton)',
-        crop: 'Cotton',
-        area: 3.2,
-        areaUnit: 'acres',
-        sowingDate: '2026-06-15',
-        cropStage: 'Flowering stage',
-        healthScore: 78,
-        prevHealthScore: 84,
-        lastScanDate: '26 Aug',
-        moistureStatus: 'LOW',
-        activeAlerts: [
-          'Zone 2: Low Soil Moisture Alert',
-          'Early Moisture Warning',
-        ],
-        zones: [
-          Zone(
-            id: 'z1',
-            name: 'Zone 1',
-            status: 'Healthy',
-            moisture: 52.0,
-            temperature: 29.0,
-            risk: 'None',
-            aiExplanation:
-                'Vegetation indicator index is within healthy ranges.',
-            recommendation: 'Maintain present schedule.',
-          ),
-          Zone(
-            id: 'z2',
-            name: 'Zone 2',
-            status: 'Low moisture',
-            moisture: 27.0,
-            temperature: 32.0,
-            risk: 'Moderate',
-            aiExplanation: 'Soil moisture declined from 38% to 27% over the last 48 hours.',
-            recommendation: 'Check irrigation in Zone 2 immediately.',
-          ),
-          Zone(
-            id: 'z3',
-            name: 'Zone 3',
-            status: 'Possible nutrient stress',
-            moisture: 45.0,
-            temperature: 30.0,
-            risk: 'Low',
-            aiExplanation: 'Mild discoloration detected in crop leaves.',
-            recommendation: 'Apply nitrogen-rich fertilizer dose.',
-          ),
-          Zone(
-            id: 'z4',
-            name: 'Zone 4',
-            status: 'Healthy',
-            moisture: 50.0,
-            temperature: 29.0,
-            risk: 'None',
-            aiExplanation: 'Optimal moisture retention levels.',
-            recommendation: 'No action needed.',
-          ),
-        ],
-        sensors: [
-          SensorReading(
-            sensorName: 'Soil Moisture',
-            currentValue: 27.0,
-            minNormal: 35.0,
-            maxNormal: 65.0,
-            unit: '%',
-            status: 'LOW',
-            history: [45.0, 39.0, 33.0, 27.0],
-          ),
-          SensorReading(
-            sensorName: 'Temperature',
-            currentValue: 32.0,
-            minNormal: 20.0,
-            maxNormal: 35.0,
-            unit: '°C',
-            status: 'NORMAL',
-            history: [29.0, 30.0, 31.0, 32.0],
-          ),
-          SensorReading(
-            sensorName: 'Humidity',
-            currentValue: 65.0,
-            minNormal: 50.0,
-            maxNormal: 80.0,
-            unit: '%',
-            status: 'NORMAL',
-            history: [60.0, 62.0, 64.0, 65.0],
-          ),
-        ],
-      ),
-      CropField(
-        id: 'field_b',
-        name: 'Field B (Tomato)',
-        crop: 'Tomato',
-        area: 2.5,
-        areaUnit: 'acres',
-        sowingDate: '2026-07-01',
-        cropStage: 'Vegetative stage',
-        healthScore: 84,
-        prevHealthScore: 85,
-        lastScanDate: '24 Aug',
-        moistureStatus: 'NORMAL',
-        activeAlerts: ['Possible Disease: Early Leaf Blight'],
-        zones: [
-          Zone(
-            id: 'zb1',
-            name: 'Zone 1',
-            status: 'Healthy',
-            moisture: 48.0,
-            temperature: 28.0,
-            risk: 'None',
-            aiExplanation: 'Foliar growth standard.',
-            recommendation: 'None.',
-          ),
-          Zone(
-            id: 'zb2',
-            name: 'Zone 2',
-            status: 'Disease risk',
-            moisture: 45.0,
-            temperature: 28.0,
-            risk: 'Moderate',
-            aiExplanation:
-                'Early signs of brown spots detected in tomato leaf photos.',
-            recommendation: 'Spray copper fungicide in Zone 2.',
-          ),
-          Zone(
-            id: 'zb3',
-            name: 'Zone 3',
-            status: 'Healthy',
-            moisture: 49.0,
-            temperature: 28.0,
-            risk: 'None',
-            aiExplanation: 'Normal conditions.',
-            recommendation: 'None.',
-          ),
-          Zone(
-            id: 'zb4',
-            name: 'Zone 4',
-            status: 'Healthy',
-            moisture: 47.0,
-            temperature: 28.0,
-            risk: 'None',
-            aiExplanation: 'Normal conditions.',
-            recommendation: 'None.',
-          ),
-        ],
-        sensors: [
-          SensorReading(
-            sensorName: 'Soil Moisture',
-            currentValue: 45.0,
-            minNormal: 35.0,
-            maxNormal: 65.0,
-            unit: '%',
-            status: 'NORMAL',
-            history: [48.0, 47.0, 46.0, 45.0],
-          ),
-          SensorReading(
-            sensorName: 'Temperature',
-            currentValue: 28.0,
-            minNormal: 18.0,
-            maxNormal: 32.0,
-            unit: '°C',
-            status: 'NORMAL',
-            history: [27.0, 27.5, 28.0, 28.0],
-          ),
-          SensorReading(
-            sensorName: 'Humidity',
-            currentValue: 72.0,
-            minNormal: 60.0,
-            maxNormal: 90.0,
-            unit: '%',
-            status: 'NORMAL',
-            history: [70.0, 71.0, 72.0, 72.0],
-          ),
-        ],
-      ),
-    ];
-
-    _scans = [
-      DroneScan(
-        id: 'scan_a1',
-        fieldId: 'field_a',
-        scanType: 'Crop Health Scan',
-        date: '2026-08-26',
-        time: '08:30 AM',
-        operatorName: 'Rajesh Kumar',
-        status: DroneScanStatus.reportReady,
-        verificationStatus: 'VERIFIED',
-        healthScore: 78,
-      ),
-      DroneScan(
-        id: 'scan_b1',
-        fieldId: 'field_b',
-        scanType: 'Full Field Analysis',
-        date: '2026-08-24',
-        time: '09:15 AM',
-        operatorName: 'Amit Patil',
-        status: DroneScanStatus.reportReady,
-        verificationStatus: 'VERIFIED',
-        healthScore: 84,
-      ),
-    ];
-
-    _actions = [
-      ActionEntry(
-        id: 'action_p1',
-        fieldId: 'field_b',
-        title: 'Checked Disease Boundary',
-        category: 'Pest',
-        zoneName: 'Zone 2',
-        date: '2026-08-25',
-        notes:
-            'Manually inspected tomato leaf spots. Copper fungicide scheduled.',
-        isCompleted: true,
-      ),
-    ];
-
-    _weatherForecast = [
-      WeatherForecast(
-        dayName: 'Today',
-        date: '26 Aug',
-        temperature: 32.0,
-        rainProbability: 10.0,
-        humidity: 65.0,
-        windSpeed: 8.0,
-        weatherCondition: 'Sunny',
-        sprayingCondition: 'GOOD',
-        aiSummary: 'Excellent spraying window. Low wind speed and minimal precipitation risk.',
-        bestWindow: 'Tomorrow 6:00 AM – 9:00 AM',
-      ),
-      WeatherForecast(
-        dayName: 'Tomorrow',
-        date: '27 Aug',
-        temperature: 28.0,
-        rainProbability: 75.0,
-        humidity: 85.0,
-        windSpeed: 14.0,
-        weatherCondition: 'Rainy',
-        sprayingCondition: 'AVOID',
-        aiSummary: 'Avoid spraying operations today. Heavy rain expected in afternoon.',
-        bestWindow: 'None',
-      ),
-    ];
-
-    _notifications = [
-      NotificationItem(
-        id: 'not_1',
-        title: 'Low Moisture Alert: Field A',
-        description:
-            'Field A soil moisture has fallen below 28%. Action recommended.',
-        time: '2 hours ago',
-        isRead: false,
-        isCritical: true,
-      ),
-    ];
-
-    _soilHealthCards = SoilHealthCardDemoData.demoCards;
   }
 
   void _addNotification({
@@ -1575,7 +876,6 @@ class AppState extends ChangeNotifier {
         isCritical: isCritical,
       ),
     );
-    notifyListeners();
   }
 
   void updateWeatherForecast(List<WeatherForecast> forecast) {
@@ -1584,9 +884,7 @@ class AppState extends ChangeNotifier {
   }
 
   void markNotificationsAsRead() {
-    _notifications = _notifications
-        .map((n) => n.copyWith(isRead: true))
-        .toList();
+    _notifications = _notifications.map((n) => n.copyWith(isRead: true)).toList();
     notifyListeners();
   }
 
@@ -1594,8 +892,8 @@ class AppState extends ChangeNotifier {
     if (!_requestedReportFieldIds.contains(fieldId)) {
       _requestedReportFieldIds.add(fieldId);
       _addNotification(
-        title: 'Report Request Received',
-        description: 'Your request for a detailed crop audit report has been submitted to the admin panel.',
+        title: 'Report Request Noted',
+        description: 'A request for a detailed crop audit report was noted on this device.',
         isCritical: false,
       );
       notifyListeners();
@@ -1615,5 +913,11 @@ class AppStateProvider extends InheritedNotifier<AppState> {
         .dependOnInheritedWidgetOfExactType<AppStateProvider>();
     assert(provider != null, 'No AppStateProvider found in context');
     return provider!.notifier!;
+  }
+
+  static AppState? maybeOf(BuildContext context) {
+    return context
+        .dependOnInheritedWidgetOfExactType<AppStateProvider>()
+        ?.notifier;
   }
 }

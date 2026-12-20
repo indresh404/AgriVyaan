@@ -1,24 +1,25 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'services/supabase_service.dart';
+
+import 'core/config/app_config.dart';
+import 'models/farm_field.dart';
 import 'models/models.dart';
+import 'services/agent_controller.dart';
+import 'services/agent_form_bridge.dart';
 import 'services/app_state.dart';
-import 'screens/auth_screen.dart';
-import 'screens/home_screen.dart';
-import 'screens/fields_screen.dart';
-import 'screens/scans_screen.dart';
-import 'screens/reports_screen.dart';
-import 'screens/stores_screen.dart';
-import 'screens/tools_screen.dart';
-import 'screens/library_screen.dart';
-import 'screens/chat_screen.dart';
+import 'screens/add_field_screen.dart';
 import 'screens/admin_screen.dart';
+import 'screens/agent_screen.dart';
+import 'screens/auth_screen.dart';
+import 'screens/crop_form_screen.dart';
+import 'screens/field_overview_screen.dart';
+import 'screens/fields_screen.dart';
+import 'screens/home_overview_screen.dart';
 import 'screens/operator_screen.dart';
 import 'screens/profile_screen.dart';
-import 'screens/weather_screen.dart';
-import 'screens/dashboard_screen.dart';
-import 'screens/drone_dashboard_screen.dart';
+import 'screens/soil_health_card_upload_screen.dart';
+import 'screens/suggestions_screen.dart';
 import 'utils/app_theme.dart';
 
 class AppBlueColors {
@@ -34,13 +35,13 @@ void main() async {
     await dotenv.load(fileName: ".env");
   } catch (e) {
     debugPrint("Could not load local .env file: $e");
-    await dotenv.load(fileName: ".env.example");
+    try {
+      await dotenv.load(fileName: ".env.example");
+    } catch (e2) {
+      debugPrint("Could not load .env.example either: $e2");
+    }
   }
-  try {
-    await SupabaseService.initialize();
-  } catch (e) {
-    debugPrint("Supabase initialization error: $e");
-  }
+  AppConfig.logStartupDiagnostic();
   runApp(const AgrivyaanApp());
 }
 
@@ -116,8 +117,8 @@ class _StartupGateState extends State<_StartupGate> {
       return const AppShell();
     }
 
-    // A new registration, OTP login, or demo login gets the same one-time
-    // splash before the dashboard is revealed.
+    // A new registration or login gets the same one-time splash before the
+    // dashboard is revealed.
     if (!_wasLoggedIn && appState.isLoggedIn && !_showingLoginSplash) {
       _wasLoggedIn = true;
       _showingLoginSplash = true;
@@ -289,8 +290,57 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
-  int _currentTabIndex = 0;
+  static const int _tabHome = 0;
+  static const int _tabFields = 1;
+  static const int _tabVoice = 2;
+  static const int _tabSuggestions = 3;
+  static const int _tabProfile = 4;
+
+  int _currentTabIndex = _tabHome;
   bool _isSwitchingTab = false;
+
+  late final AgentController _agent;
+  AppState? _appState;
+  bool _wasLoggedIn = false;
+  bool _formRouteOpen = false;
+  bool _agentSheetOpen = false;
+  BuildContext? _sheetContext;
+
+  @override
+  void initState() {
+    super.initState();
+    _agent = AgentController(
+      onUiCommands: _handleUiCommands,
+      onPrefillForm: _handlePrefillForm,
+      onActionCompleted: _handleActionCompleted,
+      languageProvider: () => _appState?.currentLanguage ?? 'en',
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final app = AppStateProvider.of(context);
+    _appState = app;
+    if (!app.isLoggedIn && _wasLoggedIn) {
+      _wasLoggedIn = false;
+      AgentFormBridge.instance.clear('crop');
+      AgentFormBridge.instance.clear('field');
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _agent.resetConversation();
+        }
+      });
+    } else if (app.isLoggedIn) {
+      _wasLoggedIn = true;
+    }
+  }
+
+  @override
+  void dispose() {
+    _agent.dispose();
+    super.dispose();
+  }
 
   void _onSelectTab(int index) {
     if (_currentTabIndex == index) return;
@@ -307,6 +357,220 @@ class _AppShellState extends State<AppShell> {
     });
   }
 
+  // -------------------------------------------------------------------------
+  // Agent -> App UI command handling
+  // -------------------------------------------------------------------------
+
+  Future<void> _handleUiCommands(List<Map<String, dynamic>> commands) async {
+    if (!mounted) return;
+    // If the conversation is open in the modal sheet, close it before acting.
+    if (_agentSheetOpen && _sheetContext != null) {
+      final sheetNav = Navigator.of(_sheetContext!);
+      _sheetContext = null;
+      _agentSheetOpen = false;
+      if (sheetNav.canPop()) sheetNav.pop();
+    }
+
+    for (final cmd in commands) {
+      final type = (cmd['type'] ?? '').toString();
+      if (type != 'navigate') continue;
+      final route = (cmd['route'] ?? '').toString();
+      final paramsRaw = cmd['params'];
+      final params = paramsRaw is Map
+          ? Map<String, dynamic>.from(paramsRaw)
+          : <String, dynamic>{};
+      await _handleNavigation(route, params);
+    }
+  }
+
+  Future<void> _handleNavigation(
+    String route,
+    Map<String, dynamic> params,
+  ) async {
+    if (!mounted) return;
+    final app = _appState;
+    if (app == null) return;
+
+    switch (route) {
+      case 'home':
+        _onSelectTab(_tabHome);
+        return;
+      case 'voice':
+        _onSelectTab(_tabVoice);
+        return;
+      case 'suggestions':
+        _onSelectTab(_tabSuggestions);
+        return;
+      case 'profile':
+        _onSelectTab(_tabProfile);
+        return;
+      case 'fields':
+        _onSelectTab(_tabFields);
+        final fieldId = params['field_id']?.toString();
+        final openSoil = params['open_soil_upload'] == true;
+
+        if (fieldId != null && fieldId.isNotEmpty) {
+          var field = _findField(app, fieldId);
+          if (field == null) {
+            await app.refreshFields(silent: true);
+            if (!mounted) return;
+            field = _findField(app, fieldId);
+          }
+          if (field != null) {
+            if (openSoil) {
+              await _pushSoilUpload(field.id, field.name);
+            } else {
+              await _pushFieldOverview(app, field.id);
+            }
+            return;
+          }
+        }
+        if (openSoil) {
+          if (app.fields.isEmpty) {
+            await app.refreshFields(silent: true);
+            if (!mounted) return;
+          }
+          if (app.fields.isNotEmpty) {
+            final field = app.fields.first;
+            await _pushSoilUpload(field.id, field.name);
+          } else {
+            _snack('Add a field first, then upload a soil health card.');
+          }
+        }
+        return;
+      default:
+        return;
+    }
+  }
+
+  CropField? _findField(AppState app, String fieldId) {
+    for (final f in app.fields) {
+      if (f.id == fieldId) return f;
+    }
+    return null;
+  }
+
+  Future<void> _pushFieldOverview(AppState app, String fieldId) async {
+    final field = _findField(app, fieldId);
+    if (field == null) return;
+    final farmFields = app.fields.map(FarmField.fromCropField).toList();
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => FieldOverviewScreen(
+          field: FarmField.fromCropField(field),
+          fields: farmFields,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pushSoilUpload(String fieldId, String fieldName) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SoilHealthCardUploadScreen(
+          fieldId: fieldId,
+          fieldName: fieldName,
+        ),
+      ),
+    );
+  }
+
+  void _handlePrefillForm(String form) {
+    if (!mounted) return;
+    if (_agentSheetOpen && _sheetContext != null) {
+      final sheetNav = Navigator.of(_sheetContext!);
+      _sheetContext = null;
+      _agentSheetOpen = false;
+      if (sheetNav.canPop()) sheetNav.pop();
+    }
+    if (_formRouteOpen) return;
+    final app = _appState;
+    if (app == null) return;
+
+    if (form == 'crop') {
+      _formRouteOpen = true;
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const CropFormScreen()),
+      ).whenComplete(() {
+        _formRouteOpen = false;
+      });
+    } else if (form == 'field') {
+      _formRouteOpen = true;
+      final farmFields = app.fields.map(FarmField.fromCropField).toList();
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => AddFieldScreen(
+            fields: farmFields,
+            defaultFid: app.currentFid,
+            defaultUserName: app.currentProfile?.name ?? 'Farmer',
+          ),
+        ),
+      ).whenComplete(() {
+        _formRouteOpen = false;
+      });
+    }
+  }
+
+  Future<void> _handleActionCompleted() async {
+    final app = _appState;
+    if (app == null) return;
+    await app.refreshAll();
+  }
+
+  void _snack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  void _openAgentSheet() {
+    if (_agentSheetOpen) return;
+    _agentSheetOpen = true;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) {
+        _sheetContext = sheetCtx;
+        return FractionallySizedBox(
+          heightFactor: 0.88,
+          child: ClipRRect(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+            child: AgentScreen(controller: _agent),
+          ),
+        );
+      },
+    ).whenComplete(() {
+      _sheetContext = null;
+      _agentSheetOpen = false;
+    });
+  }
+
+  Widget _activeContent(AppState appState) {
+    switch (_currentTabIndex) {
+      case _tabHome:
+        return HomeOverviewScreen(
+          onSelectTab: _onSelectTab,
+          onOpenField: (fieldId) => _pushFieldOverview(appState, fieldId),
+        );
+      case _tabFields:
+        return const FieldsScreen();
+      case _tabVoice:
+        return AgentScreen(controller: _agent);
+      case _tabSuggestions:
+        return const SuggestionsScreen();
+      case _tabProfile:
+        return const ProfileScreen();
+      default:
+        return const SizedBox.shrink();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final appState = AppStateProvider.of(context);
@@ -318,50 +582,38 @@ class _AppShellState extends State<AppShell> {
       return const AuthScreen();
     }
 
-    // Determine content based on Active Role
-    Widget activeContent = const SizedBox();
     if (appState.currentRole == 'ADMIN') {
-      activeContent = const AdminScreen();
-    } else if (appState.currentRole == 'OPERATOR') {
-      activeContent = const OperatorScreen();
-    } else {
-      // Farmer Mode
-      switch (_currentTabIndex) {
-        case 0:
-          activeContent = DroneDashboardScreen(
-            onPushScreen: (screen) {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => screen),
-              );
-            },
-          );
-          break;
-        case 1:
-          activeContent = const FieldsScreen();
-          break;
-        case 2:
-          activeContent = const StoresScreen();
-          break;
-        case 3:
-          activeContent = const ProfileScreen();
-          break;
-      }
+      return const AdminScreen();
     }
+    if (appState.currentRole == 'OPERATOR') {
+      return const OperatorScreen();
+    }
+
+    final isFarmer = appState.currentRole == 'FARMER';
+    final activeContent = _activeContent(appState);
 
     return Scaffold(
       appBar: null,
       extendBody: true,
+      floatingActionButton: (isFarmer && _currentTabIndex != _tabVoice)
+          ? FloatingActionButton.extended(
+              heroTag: 'agent_fab',
+              onPressed: _openAgentSheet,
+              backgroundColor: AppBlueColors.primaryBlue,
+              foregroundColor: Colors.white,
+              icon: const Icon(Icons.mic_none_rounded),
+              label: const Text('Ask AI'),
+              tooltip: 'Open Voice AI assistant',
+            )
+          : null,
       body: SafeArea(
         bottom: false,
         child: Row(
           children: [
             // Responsive Sidebar Navigation for Desktop (Blue Theme)
-            if (isDesktop && appState.currentRole == 'FARMER')
+            if (isDesktop && isFarmer)
               NavigationRail(
-                selectedIndex: _currentTabIndex < 2
-                    ? _currentTabIndex
-                    : _currentTabIndex + 1,
+                selectedIndex: _currentTabIndex,
                 indicatorColor: AppBlueColors.softBlueSurface,
                 selectedIconTheme: const IconThemeData(
                   color: AppBlueColors.primaryBlue,
@@ -370,13 +622,7 @@ class _AppShellState extends State<AppShell> {
                   color: AppBlueColors.primaryBlue,
                   fontWeight: FontWeight.bold,
                 ),
-                onDestinationSelected: (idx) {
-                  if (idx == 2) {
-                    _showActionSelectionModal(context, appState);
-                  } else {
-                    _onSelectTab(idx < 2 ? idx : idx - 1);
-                  }
-                },
+                onDestinationSelected: _onSelectTab,
                 extended: width > 1000,
                 leading: Padding(
                   padding: const EdgeInsets.all(16.0),
@@ -412,21 +658,15 @@ class _AppShellState extends State<AppShell> {
                     selectedIcon: const Icon(Icons.landscape),
                     label: Text(appState.translate('fields')),
                   ),
-                  NavigationRailDestination(
-                    icon: const Icon(
-                      Icons.add_circle_outline,
-                      color: AppBlueColors.primaryBlue,
-                    ),
-                    selectedIcon: const Icon(
-                      Icons.add_circle,
-                      color: AppBlueColors.primaryBlue,
-                    ),
-                    label: Text(appState.translate('add_field')),
+                  const NavigationRailDestination(
+                    icon: Icon(Icons.mic_none_rounded),
+                    selectedIcon: Icon(Icons.mic_rounded),
+                    label: Text('Voice AI'),
                   ),
-                  NavigationRailDestination(
-                    icon: const Icon(Icons.assessment_outlined),
-                    selectedIcon: const Icon(Icons.assessment),
-                    label: const Text('Stores'),
+                  const NavigationRailDestination(
+                    icon: Icon(Icons.lightbulb_outline),
+                    selectedIcon: Icon(Icons.lightbulb),
+                    label: Text('Suggestions'),
                   ),
                   NavigationRailDestination(
                     icon: const Icon(Icons.person_outline),
@@ -460,138 +700,73 @@ class _AppShellState extends State<AppShell> {
           ],
         ),
       ),
-      bottomNavigationBar: (!isDesktop && appState.currentRole == 'FARMER')
+      bottomNavigationBar: (!isDesktop && isFarmer)
           ? SafeArea(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  alignment: Alignment.center,
-                  children: [
-                    // Frosted White Glassmorphism Capsule
-                    Container(
-                      height: 68,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(40),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppBlueColors.darkBlue.withValues(
-                              alpha: 0.10,
-                            ),
-                            blurRadius: 20,
-                            offset: const Offset(0, 8),
-                          ),
-                        ],
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                child: Container(
+                  height: 66,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(36),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppBlueColors.darkBlue.withValues(alpha: 0.10),
+                        blurRadius: 20,
+                        offset: const Offset(0, 8),
                       ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(40),
-                        child: BackdropFilter(
-                          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.85),
-                              borderRadius: BorderRadius.circular(40),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.85),
-                                width: 1.5,
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                _buildBottomNavItem(
-                                  context,
-                                  appState,
-                                  0,
-                                  Icons.home_outlined,
-                                  Icons.home_rounded,
-                                  'Home',
-                                ),
-                                _buildBottomNavItem(
-                                  context,
-                                  appState,
-                                  1,
-                                  Icons.eco_outlined,
-                                  Icons.eco_rounded,
-                                  'My Fields',
-                                ),
-                                // Center spacer so items distribute evenly around the mic button
-                                const SizedBox(width: 66),
-                                _buildBottomNavItem(
-                                  context,
-                                  appState,
-                                  2,
-                                  Icons.inventory_2_outlined,
-                                  Icons.inventory_2_rounded,
-                                  'Stores',
-                                ),
-                                _buildBottomNavItem(
-                                  context,
-                                  appState,
-                                  3,
-                                  Icons.person_outline,
-                                  Icons.person_rounded,
-                                  'Profile',
-                                ),
-                              ],
-                            ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(36),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.88),
+                          borderRadius: BorderRadius.circular(36),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.85),
+                            width: 1.5,
                           ),
                         ),
-                      ),
-                    ),
-
-                    // Floating Royal Blue Mic Button
-                    Positioned(
-                      top: -10,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              AppBlueColors.primaryBlue,
-                              AppBlueColors.darkBlue,
-                            ],
-                          ),
-                          border: Border.all(color: Colors.white, width: 3),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppBlueColors.primaryBlue.withValues(
-                                alpha: 0.40,
-                              ),
-                              blurRadius: 16,
-                              offset: const Offset(0, 6),
+                        child: Row(
+                          children: [
+                            _buildBottomNavItem(
+                              _tabHome,
+                              Icons.home_outlined,
+                              Icons.home_rounded,
+                              'Home',
+                            ),
+                            _buildBottomNavItem(
+                              _tabFields,
+                              Icons.eco_outlined,
+                              Icons.eco_rounded,
+                              'Fields',
+                            ),
+                            _buildBottomNavItem(
+                              _tabVoice,
+                              Icons.mic_none_rounded,
+                              Icons.mic_rounded,
+                              'Voice AI',
+                            ),
+                            _buildBottomNavItem(
+                              _tabSuggestions,
+                              Icons.lightbulb_outline,
+                              Icons.lightbulb_rounded,
+                              'Tips',
+                            ),
+                            _buildBottomNavItem(
+                              _tabProfile,
+                              Icons.person_outline,
+                              Icons.person_rounded,
+                              'Profile',
                             ),
                           ],
                         ),
-                        child: Material(
-                          color: Colors.transparent,
-                          shape: const CircleBorder(),
-                          child: InkWell(
-                            customBorder: const CircleBorder(),
-                            onTap: () => Navigator.push(
-                              context,
-                              PageRouteBuilder(
-                                opaque: false,
-                                transitionDuration: Duration.zero,
-                                reverseTransitionDuration: Duration.zero,
-                                pageBuilder: (_, __, ___) => const ChatScreen(),
-                              ),
-                            ),
-                            child: const Padding(
-                              padding: EdgeInsets.all(15),
-                              child: Icon(
-                                Icons.volume_up_rounded,
-                                color: Colors.white,
-                                size: 28,
-                              ),
-                            ),
-                          ),
-                        ),
                       ),
                     ),
-                  ],
+                  ),
                 ),
               ),
             )
@@ -600,20 +775,17 @@ class _AppShellState extends State<AppShell> {
   }
 
   Widget _buildBottomNavItem(
-    BuildContext context,
-    AppState appState,
     int index,
     IconData icon,
     IconData activeIcon,
-    String label, {
-    Color? color,
-  }) {
+    String label,
+  ) {
     final isSelected = _currentTabIndex == index;
-    final activeColor = color ?? AppBlueColors.primaryBlue;
+    const activeColor = AppBlueColors.primaryBlue;
 
     return Expanded(
       child: InkWell(
-        borderRadius: BorderRadius.circular(30),
+        borderRadius: BorderRadius.circular(28),
         onTap: () => _onSelectTab(index),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
@@ -641,92 +813,6 @@ class _AppShellState extends State<AppShell> {
           ),
         ),
       ),
-    );
-  }
-
-  void _showActionSelectionModal(BuildContext context, AppState appState) {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) {
-        return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                appState.translate('add_field'),
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 18,
-                  color: AppBlueColors.darkBlue,
-                ),
-              ),
-              const SizedBox(height: 20),
-              ListTile(
-                leading: Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: const BoxDecoration(
-                    color: AppBlueColors.softBlueSurface,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.landscape,
-                    color: AppBlueColors.primaryBlue,
-                  ),
-                ),
-                title: const Text(
-                  'Register New Field',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-                subtitle: const Text(
-                  'Add a new field, crop, and location details',
-                ),
-                onTap: () {
-                  Navigator.pop(context);
-                  FieldsScreen.showAddFieldDialog(context, appState);
-                },
-              ),
-              const Divider(height: 1),
-              ListTile(
-                leading: Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: const BoxDecoration(
-                    color: AppBlueColors.softBlueSurface,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.flight_takeoff,
-                    color: AppBlueColors.darkBlue,
-                  ),
-                ),
-                title: const Text(
-                  'Book Drone Scan',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-                subtitle: const Text(
-                  'Schedule crop health or soil moisture drone scan',
-                ),
-                onTap: () {
-                  Navigator.pop(context);
-                  ScansScreen.showRequestScanModal(context, appState);
-                },
-              ),
-            ],
-          ),
-        );
-      },
     );
   }
 }

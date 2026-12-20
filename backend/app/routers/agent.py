@@ -1,12 +1,15 @@
-from datetime import datetime, timezone
+import base64
 from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from pydantic import BaseModel, Field, ValidationError
 
+from app.config import get_settings
 from app.db import DB
 from app.deps import AuthUser, get_current_user
 from app.services.agent.pending import create_pending_action, confirm_and_execute
 from app.services.agent.guardrails import check_guardrails
+from app.services.agent.flow import AgentFlowError, execute_action, handle_message
 from app.services.fusion.stage import get_growth_stage
 
 router = APIRouter(prefix="/agent", tags=["agent"])
@@ -98,3 +101,135 @@ def confirm_action(action_id: str, user: AuthUser = Depends(get_current_user)):
     if not result.get("ok"):
         raise HTTPException(status_code=400, detail={"error": {"code": "action_failed", "message": result.get("error", "Could not confirm action")}})
     return result
+
+
+# ---------------------------------------------------------------------------
+# Conversational agent (Flutter Voice AI / assistant overlay)
+# ---------------------------------------------------------------------------
+
+class AgentMessageRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=2000)
+    context: Optional[Dict[str, Any]] = None
+    language: str = Field(default="en", max_length=16)
+    session_id: Optional[str] = None
+
+
+class AgentExecuteRequest(BaseModel):
+    action: str = Field(min_length=1, max_length=64)
+    payload: Dict[str, Any]
+    confirmed: bool = False
+    session_id: Optional[str] = None
+
+
+class AgentSpeakRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=1000)
+    language_code: str = Field(default="en-IN", max_length=16)
+    speaker: str = Field(default="ritu", max_length=32)
+
+
+@router.post("/message")
+def agent_message(payload: AgentMessageRequest, user: AuthUser = Depends(get_current_user)):
+    """Conversational turn. Never writes to the database unless the user confirms."""
+    try:
+        data = handle_message(
+            payload.message,
+            user=user,
+            context=payload.context,
+            language=payload.language,
+        )
+    except AgentFlowError as exc:
+        status = 400
+        raise HTTPException(status_code=status, detail={"error": {"code": exc.code, "message": exc.message}})
+    data["session_id"] = payload.session_id
+    return {"success": True, "data": data}
+
+
+@router.post("/execute")
+def agent_execute(payload: AgentExecuteRequest, user: AuthUser = Depends(get_current_user)):
+    """Execute an allowlisted action after explicit user confirmation."""
+    if not payload.confirmed:
+        raise HTTPException(
+            status_code=400,
+            detail={"error": {"code": "confirmation_required", "message": "Please confirm before saving."}},
+        )
+    try:
+        result = execute_action(payload.action, payload.payload, user)
+    except AgentFlowError as exc:
+        status = 403 if exc.code == "forbidden" else 404 if exc.code == "not_found" else 400
+        raise HTTPException(status_code=status, detail={"error": {"code": exc.code, "message": exc.message}})
+    except ValidationError as exc:
+        errors = []
+        for err in exc.errors():
+            loc = ".".join(str(p) for p in err.get("loc", []))
+            errors.append({"field": loc, "message": str(err.get("msg", "Invalid value"))})
+        raise HTTPException(
+            status_code=422,
+            detail={"error": {"code": "validation_error", "message": "Some fields are missing or invalid.", "details": errors}},
+        )
+    result["session_id"] = payload.session_id
+    return {"success": True, "data": result, "message": result.get("message")}
+
+
+@router.post("/transcribe")
+async def agent_transcribe(
+    file: UploadFile = File(...),
+    language: str = Form(default="unknown"),
+    user: AuthUser = Depends(get_current_user),
+):
+    """Speech-to-text via Sarvam. Returns explicit errors when unavailable."""
+    settings = get_settings()
+    if not settings.sarvam_configured:
+        raise HTTPException(
+            status_code=503,
+            detail={"error": {"code": "voice_not_configured", "message": "SARVAM_API_KEY is not configured on the backend. Type your message instead."}},
+        )
+    audio = await file.read()
+    if not audio:
+        raise HTTPException(status_code=400, detail={"error": {"code": "empty_audio", "message": "Audio file is empty"}})
+    lang = (language or "unknown").strip() or "unknown"
+    try:
+        from app.services.sarvam import stt
+        out = await stt(audio, lang=lang, filename=file.filename or "audio.wav")
+    except Exception as exc:
+        raise HTTPException(
+            status_code=502,
+            detail={"error": {"code": "stt_failed", "message": f"Speech-to-text failed: {exc}"}},
+        )
+    transcript = (out.get("transcript") or "").strip()
+    data = {
+        "transcript": transcript,
+        "language_code": out.get("language_code") or lang,
+    }
+    if not transcript:
+        return {"success": True, "data": data, "message": "No speech was recognised. Please try again or type your message."}
+    return {"success": True, "data": data}
+
+
+@router.post("/speak")
+async def agent_speak(payload: AgentSpeakRequest, user: AuthUser = Depends(get_current_user)):
+    """Text-to-speech via Sarvam. Returns base64 audio for the mobile app."""
+    settings = get_settings()
+    if not settings.sarvam_configured:
+        raise HTTPException(
+            status_code=503,
+            detail={"error": {"code": "voice_not_configured", "message": "SARVAM_API_KEY is not configured on the backend. Showing text instead."}},
+        )
+    try:
+        from app.services.sarvam import tts
+        out = await tts(payload.text, lang=payload.language_code, speaker=payload.speaker)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=502,
+            detail={"error": {"code": "tts_failed", "message": f"Text-to-speech failed: {exc}"}},
+        )
+    audio = out.get("audio_bytes")
+    if not audio:
+        raise HTTPException(status_code=502, detail={"error": {"code": "tts_empty", "message": "No audio was generated."}})
+    return {
+        "success": True,
+        "data": {
+            "audio_base64": base64.b64encode(audio).decode("ascii"),
+            "content_type": out.get("content_type") or "audio/wav",
+            "language": out.get("language") or payload.language_code,
+        },
+    }

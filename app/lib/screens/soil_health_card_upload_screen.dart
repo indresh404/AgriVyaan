@@ -510,7 +510,8 @@ class _SoilHealthCardUploadScreenState extends State<SoilHealthCardUploadScreen>
     }).toList();
     final appState = AppStateProvider.of(context);
     final extractedCard = SoilHealthCard(
-      id: 'shc_${DateTime.now().millisecondsSinceEpoch}',
+      id: _extractionService.lastDraftSoilId ??
+          'shc_${DateTime.now().millisecondsSinceEpoch}',
       fieldId: widget.fieldId,
       farmerName: appState.currentProfile?.name,
       location: appState.currentProfile?.location,

@@ -1,27 +1,127 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../core/config/app_config.dart';
 import '../models/models.dart';
 import '../models/soil_health_card.dart';
+import '../services/api_service.dart';
 import '../services/app_state.dart';
+import 'drone_dashboard_screen.dart';
+import 'library_screen.dart';
 import 'soil_health_card_detail_screen.dart';
 import 'soil_health_card_upload_screen.dart';
-import 'weather_screen.dart';
 import 'tools_screen.dart';
-import 'library_screen.dart';
-import 'chat_screen.dart';
+import 'weather_screen.dart';
 
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
   @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final app = AppStateProvider.maybeOf(context);
+      if (app != null && app.health == null && !app.isLoadingHealth) {
+        app.refreshDiagnostics();
+      }
+    });
+  }
+
+  Future<void> _editProfile(FarmerProfile profile) async {
+    final app = AppStateProvider.of(context);
+    final nameCtrl = TextEditingController(text: profile.name);
+    final locationCtrl = TextEditingController(text: profile.location);
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Edit Profile'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: nameCtrl,
+              decoration: const InputDecoration(labelText: 'Name'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: locationCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Village, District, State',
+                hintText: 'e.g. Wardha, Wardha, Maharashtra',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save')),
+        ],
+      ),
+    );
+    if (saved != true) return;
+    final name = nameCtrl.text.trim();
+    if (name.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Name cannot be empty.')),
+        );
+      }
+      return;
+    }
+    try {
+      await app.updateProfile(
+        profile.copyWith(
+          name: name,
+          location: locationCtrl.text.trim(),
+        ),
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Profile updated.')),
+        );
+      }
+    } catch (e) {
+      final msg = e is ApiException ? e.message : e.toString().replaceFirst('Exception: ', '');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not update profile: $msg')),
+        );
+      }
+    }
+  }
+
+  Future<void> _logout() async {
+    final app = AppStateProvider.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Logout?'),
+        content: const Text('You will need to sign in again to access your saved farm data.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Logout')),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await app.logout();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final appState = AppStateProvider.of(context);
-    final profile = appState.currentProfile;
+    final app = AppStateProvider.of(context);
+    final profile = app.currentProfile;
     final recentCards =
-        appState.soilHealthCards.values.expand((cards) => cards).toList()
+        app.soilHealthCards.values.expand((cards) => cards).toList()
           ..sort((a, b) => b.uploadDate.compareTo(a.uploadDate));
     final recentCard = recentCards.isEmpty ? null : recentCards.first;
+    final totalHa = app.fields.fold<double>(0, (sum, f) => sum + f.area);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F8FC),
@@ -29,212 +129,306 @@ class ProfileScreen extends StatelessWidget {
         backgroundColor: Colors.white,
         foregroundColor: const Color(0xFF12325B),
         elevation: 0,
-        centerTitle: false,
         title: const Text(
-          'Your Account',
-          style: TextStyle(
-            fontWeight: FontWeight.w800,
-            fontSize: 20,
-            color: Color(0xFF12325B),
-          ),
+          'Profile',
+          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 20),
         ),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
           children: [
-            // Profile Card
-            _buildProfileCard(profile),
+            _profileCard(profile, app.currentRole),
             const SizedBox(height: 14),
-
-            // Farm Summary Stats
-            _buildFarmStatsRow(appState, recentCards.length),
+            _statsCard(app, recentCards.length, totalHa),
             const SizedBox(height: 16),
-
-            _buildRecentSoilCard(context, appState, recentCard),
+            _sectionTitle('Backend & Database'),
+            const SizedBox(height: 8),
+            _diagnosticsCard(app),
             const SizedBox(height: 16),
-
-            // Feedback Card
-            _buildFeedbackCard(context),
+            _sectionTitle('Recent Soil Health Card'),
+            const SizedBox(height: 8),
+            _recentSoilCard(context, app, recentCard),
             const SizedBox(height: 16),
-
-            // Share Card
-            _buildShareCard(context),
+            _sectionTitle('Settings'),
+            const SizedBox(height: 8),
+            _settingsCard(app, profile),
             const SizedBox(height: 16),
-
-            // Farmer Tools & Resources Section
-            const Text(
-              'Farmer Tools & Resources',
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 16,
-                color: Color(0xFF12325B),
+            _sectionTitle('Tools & Resources'),
+            const SizedBox(height: 8),
+            _toolsCard(context),
+            const SizedBox(height: 16),
+            _sectionTitle('My Data'),
+            const SizedBox(height: 8),
+            Card(
+              elevation: 0,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'All fields, crops, soil reports and suggestions are stored on the AgriVyaan backend.',
+                        style: TextStyle(fontSize: 13, color: Color(0xFF486581)),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      onPressed: app.refreshAll,
+                      icon: const Icon(Icons.refresh, size: 18),
+                      label: const Text('Sync'),
+                    ),
+                  ],
+                ),
               ),
             ),
-            const SizedBox(height: 10),
-            _buildToolsCard(context),
-
             const SizedBox(height: 20),
-
-            // Settings Section
-            const Text(
-              'My Settings',
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 16,
-                color: Color(0xFF12325B),
+            SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.logout, size: 20),
+                label: const Text('Logout', style: TextStyle(fontWeight: FontWeight.w600)),
+                onPressed: _logout,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.red,
+                  side: const BorderSide(color: Colors.red),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
               ),
             ),
-            const SizedBox(height: 10),
-            _buildSettingsCard(appState, profile),
-            const SizedBox(height: 20),
-
-            // Support Section
-            const Text(
-              'Support',
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 16,
-                color: Color(0xFF12325B),
-              ),
-            ),
-            const SizedBox(height: 10),
-            _buildSupportCard(context),
-
-            const SizedBox(height: 12),
-
-            // Logout Button
-            _buildLogoutButton(appState),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildFarmStatsRow(AppState appState, int reportCount) {
-    final totalAcres = appState.fields.fold<double>(
-      0,
-      (sum, field) => sum + field.area,
-    );
+  Widget _sectionTitle(String text) => Text(
+        text,
+        style: const TextStyle(
+          fontWeight: FontWeight.w800,
+          fontSize: 16,
+          color: Color(0xFF12325B),
+        ),
+      );
+
+  Widget _profileCard(FarmerProfile? profile, String role) {
+    final location = profile?.location.isNotEmpty == true
+        ? profile!.location
+        : 'Location not set';
     return Card(
       elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: Colors.blueGrey.shade100),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 30,
+              backgroundColor: Colors.blue.shade50,
+              child: Icon(Icons.person, color: Colors.blue.shade800, size: 34),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    profile?.name ?? 'Farmer',
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    profile?.phone.isNotEmpty == true
+                        ? profile!.phone
+                        : 'Phone not available',
+                    style: TextStyle(color: Colors.grey.shade700, fontSize: 13),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    location,
+                    style: TextStyle(color: Colors.grey.shade700, fontSize: 12.5),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Role: ${role.toLowerCase()}'
+                    '${profile?.fid != null ? ' · ID ${profile!.fid}' : ''}',
+                    style: TextStyle(color: Colors.grey.shade600, fontSize: 11.5),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              tooltip: 'Edit profile',
+              onPressed: profile == null ? null : () => _editProfile(profile),
+              icon: const Icon(Icons.edit_outlined, color: Color(0xFF0A66FF)),
+            ),
+          ],
+        ),
       ),
-      color: Colors.white,
+    );
+  }
+
+  Widget _statsCard(AppState app, int reportCount, double totalHa) {
+    return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
         child: Row(
           children: [
-            _buildStatItem(
-              Icons.landscape_rounded,
-              '${appState.fields.length}',
-              'Fields',
-            ),
-            _buildStatDivider(),
-            _buildStatItem(
-              Icons.description_outlined,
-              '$reportCount',
-              'Soil Reports',
-            ),
-            _buildStatDivider(),
-            _buildStatItem(
-              Icons.straighten_rounded,
-              totalAcres.toStringAsFixed(1),
-              'Total Acres',
-            ),
+            _statItem(Icons.landscape_rounded, '${app.fields.length}', 'Fields'),
+            _divider(),
+            _statItem(Icons.grass_outlined, '${app.crops.length}', 'Crops'),
+            _divider(),
+            _statItem(Icons.description_outlined, '$reportCount', 'Soil Reports'),
+            _divider(),
+            _statItem(Icons.straighten_rounded, totalHa.toStringAsFixed(1), 'Total Ha'),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildStatDivider() {
-    return Container(
-      width: 1,
-      height: 32,
-      color: Colors.blueGrey.shade100,
-    );
-  }
+  Widget _divider() => Container(width: 1, height: 32, color: Colors.blueGrey.shade100);
 
-  Widget _buildStatItem(IconData icon, String value, String label) {
+  Widget _statItem(IconData icon, String value, String label) {
     return Expanded(
       child: Column(
         children: [
           Icon(icon, size: 20, color: const Color(0xFF0A66FF)),
           const SizedBox(height: 4),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-              color: Color(0xFF12325B),
-            ),
-          ),
+          Text(value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
           Text(
             label,
-            style: TextStyle(
-              fontSize: 11.5,
-              color: Colors.blueGrey.shade600,
-              fontWeight: FontWeight.w600,
-            ),
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 10.5, color: Colors.blueGrey.shade600, fontWeight: FontWeight.w600),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildRecentSoilCard(
-    BuildContext context,
-    AppState appState,
-    SoilHealthCard? card,
-  ) {
-    if (appState.isLoadingAuth) {
-      return const Card(
-        child: Padding(
-          padding: EdgeInsets.all(16),
+  Widget _diagnosticsCard(AppState app) {
+    final health = app.health;
+    final db = app.dbHealth;
+    final config = app.configHealth;
+    final pending = db?['migrations_pending'];
+    final pendingList = pending is List ? pending.join(', ') : null;
+
+    Widget row(String label, String value, {Color? color}) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
+                width: 126,
+                child: Text(label, style: const TextStyle(fontSize: 12.5, color: Color(0xFF627D98))),
               ),
-              SizedBox(width: 12),
-              Text('Loading your latest soil report...'),
+              Expanded(
+                child: Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: color,
+                  ),
+                ),
+              ),
             ],
           ),
-        ),
-      );
-    }
-
-    final matchingFields = card == null
-        ? <CropField>[]
-        : appState.fields.where((item) => item.id == card.fieldId).toList();
-    final field = matchingFields.isEmpty ? null : matchingFields.first;
+        );
 
     return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Connection status',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                if (app.isLoadingHealth)
+                  const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                else
+                  TextButton.icon(
+                    onPressed: app.refreshDiagnostics,
+                    icon: const Icon(Icons.refresh, size: 17),
+                    label: const Text('Refresh'),
+                  ),
+              ],
+            ),
+            row('Backend URL', AppConfig.backendUrl),
+            if (app.healthError != null)
+              row('Status', app.healthError!, color: Colors.red.shade700)
+            else if (health != null)
+              row(
+                'Backend',
+                (health['status'] ?? 'reachable').toString(),
+                color: Colors.green.shade700,
+              )
+            else
+              row('Backend', 'Tap Refresh to check', color: Colors.orange.shade800),
+            if (db != null)
+              row(
+                'Database',
+                '${db['status'] ?? 'unknown'} / ${db['database'] ?? 'unknown'}',
+                color: (db['database'] == 'connected' || db['database'] == true)
+                    ? Colors.green.shade700
+                    : Colors.red.shade700,
+              ),
+            if (db?['message'] != null)
+              row('DB message', db!['message'].toString(), color: Colors.red.shade700),
+            if (pendingList != null && pendingList.isNotEmpty)
+              row('Pending migrations', pendingList, color: Colors.orange.shade800),
+            if (config != null) ...[
+              row('Environment', '${config['env'] ?? config['environment'] ?? 'unknown'}'),
+              row(
+                'Services',
+                [
+                  'db=${config['database_configured'] ?? config['supabase_configured']}',
+                  'llm=${config['llm_configured']}',
+                  'voice=${config['sarvam_configured']}',
+                ].join(', '),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _recentSoilCard(BuildContext context, AppState app, SoilHealthCard? card) {
+    return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Row(
-              children: [
-                Icon(Icons.science_outlined, color: Colors.blue, size: 22),
-                SizedBox(width: 8),
-                Text(
-                  'Recent Soil Health Card',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
             if (card != null) ...[
               Text(
-                field?.name ?? 'Field report',
+                app.fields
+                        .where((f) => f.id == card.fieldId)
+                        .map((f) => f.name)
+                        .firstOrNull ??
+                    'Field report',
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 3),
@@ -253,7 +447,11 @@ class ProfileScreen extends StatelessWidget {
                     MaterialPageRoute(
                       builder: (_) => SoilHealthCardDetailScreen(
                         card: card,
-                        fieldName: field?.name ?? 'Field',
+                        fieldName: app.fields
+                                .where((f) => f.id == card.fieldId)
+                                .map((f) => f.name)
+                                .firstOrNull ??
+                            'Field',
                       ),
                     ),
                   ),
@@ -261,14 +459,13 @@ class ProfileScreen extends StatelessWidget {
                   label: const Text('View record'),
                 ),
               ),
-            ] else if (appState.fields.isNotEmpty) ...[
+            ] else if (app.fields.isNotEmpty) ...[
               const Text('No soil reports have been uploaded yet.'),
-              const SizedBox(height: 8),
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton.icon(
                   onPressed: () {
-                    final firstField = appState.fields.first;
+                    final firstField = app.fields.first;
                     Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -291,378 +488,53 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  // Profile Card
-  Widget _buildProfileCard(FarmerProfile? profile) {
+  Widget _settingsCard(AppState app, FarmerProfile? profile) {
     return Card(
       elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: Colors.grey.shade200),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Padding(
-        padding: const EdgeInsets.all(20.0),
-        child: Row(
-          children: [
-            CircleAvatar(
-              radius: 32,
-              backgroundColor: Colors.blue.shade50,
-              child: Icon(Icons.person, color: Colors.blue.shade800, size: 36),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    profile?.name ?? 'Farmer Rajesh',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 18,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Join AGRI-VYAAN Community',
-                    style: TextStyle(
-                      color: Colors.blue.shade700,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    profile?.phone ?? '9876543210',
-                    style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    profile?.location ?? 'Location not set',
-                    style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${profile?.farmArea ?? 0} ${profile?.areaUnit ?? ''} · ${profile?.mainCrop ?? 'Crop not set'}',
-                    style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  if (profile?.email.isNotEmpty == true) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      profile!.email,
-                    style: TextStyle(
-                      color: Colors.grey.shade600,
-                        fontSize: 12,
-                    ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-                ],
-              ),
-            ),
-            Icon(
-              Icons.arrow_forward_ios,
-              size: 14,
-              color: Colors.grey.shade400,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // Feedback Card
-  Widget _buildFeedbackCard(BuildContext context) {
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: Colors.grey.shade200),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.feedback_outlined,
-                  color: Colors.blue.shade700,
-                  size: 22,
-                ),
-                const SizedBox(width: 10),
-                const Expanded(
-                  child: Text(
-                    'How is your experience with AGRI-VYAAN app?',
-                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Padding(
-              padding: const EdgeInsets.only(left: 32.0),
-              child: Text(
-                "We'd love to hear your thoughts and suggestions.",
-                style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Padding(
-              padding: const EdgeInsets.only(left: 32.0),
-              child: SizedBox(
-                width: double.infinity,
-                child: OutlinedButton(
-                  onPressed: () {
-                    _showFeedbackDialog(context);
-                  },
-                  style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: Colors.blue.shade700),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                  ),
-                  child: Text(
-                    'Give Feedback',
-                    style: TextStyle(
-                      color: Colors.blue.shade700,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // Share Card
-  Widget _buildShareCard(BuildContext context) {
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: Colors.grey.shade200),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.share_outlined,
-                  color: Colors.blue.shade700,
-                  size: 22,
-                ),
-                const SizedBox(width: 10),
-                const Expanded(
-                  child: Text(
-                    'Grow smart together!',
-                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Padding(
-              padding: const EdgeInsets.only(left: 32.0),
-              child: Text(
-                'Share AGRI-VYAAN and help farmers solve their plant problems.',
-                style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Padding(
-              padding: const EdgeInsets.only(left: 32.0),
-              child: SizedBox(
-                width: double.infinity,
-                child: OutlinedButton(
-                  onPressed: () {
-                    _showShareDialog(context);
-                  },
-                  style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: Colors.blue.shade700),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                  ),
-                  child: Text(
-                    'Share AGRI-VYAAN',
-                    style: TextStyle(
-                      color: Colors.blue.shade700,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // Tools Card
-  Widget _buildToolsCard(BuildContext context) {
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: Colors.grey.shade200),
-      ),
-      child: ListView(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        children: [
-          _buildToolTile(
-            icon: Icons.wb_sunny_outlined,
-            iconColor: Colors.orange,
-            title: 'Weather & Spraying Windows',
-            subtitle: 'Check forecasting and spray advisors',
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const WeatherScreen()),
-            ),
-          ),
-          const Divider(height: 1),
-          _buildToolTile(
-            icon: Icons.calculate_outlined,
-            iconColor: Colors.teal,
-            title: 'Farm Calculators',
-            subtitle: 'Fertilizer, seed, irrigation, & cost calculators',
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const ToolsScreen()),
-            ),
-          ),
-          const Divider(height: 1),
-          _buildToolTile(
-            icon: Icons.library_books_outlined,
-            iconColor: Colors.indigo,
-            title: 'Agriculture Library',
-            subtitle: 'Browse crops, pests, and plant diseases',
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => LibraryScreen(
-                  onPushScreen: (screen) => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => screen),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const Divider(height: 1),
-          _buildToolTile(
-            icon: Icons.chat_bubble_outline,
-            iconColor: Colors.blue,
-            title: 'AI Farming Assistant',
-            subtitle: 'Consult with your AI companion',
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const ChatScreen()),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildToolTile({
-    required IconData icon,
-    required Color iconColor,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-  }) {
-    return ListTile(
-      leading: Icon(icon, color: iconColor),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w500)),
-      subtitle: Text(
-        subtitle,
-        style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
-      ),
-      trailing: Icon(
-        Icons.arrow_forward_ios,
-        size: 14,
-        color: Colors.grey.shade400,
-      ),
-      onTap: onTap,
-    );
-  }
-
-  // Settings Card
-  Widget _buildSettingsCard(dynamic appState, dynamic profile) {
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: Colors.grey.shade200),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         child: Column(
           children: [
-            _buildSettingTile(
-              icon: Icons.language,
-              title: 'App Language',
+            ListTile(
+              leading: Icon(Icons.language, color: Colors.blue.shade700, size: 22),
+              title: const Text('App Language', style: TextStyle(fontWeight: FontWeight.w500)),
               trailing: DropdownButton<String>(
-                value: appState.currentLanguage,
+                value: ['en', 'hi', 'mr', 'gu', 'pa', 'kn', 'te'].contains(app.currentLanguage)
+                    ? app.currentLanguage
+                    : 'en',
                 items: const [
                   DropdownMenuItem(value: 'en', child: Text('English')),
-                  DropdownMenuItem(value: 'hi', child: Text('हिंदी (Hindi)')),
-                  DropdownMenuItem(value: 'mr', child: Text('मराठी (Marathi)')),
-                  DropdownMenuItem(
-                    value: 'gu',
-                    child: Text('ગુજરાતી (Gujarati)'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'pa',
-                    child: Text('ਪੰਜਾਬੀ (Punjabi)'),
-                  ),
-                  DropdownMenuItem(value: 'kn', child: Text('ಕನ್ನಡ (Kannada)')),
-                  DropdownMenuItem(value: 'te', child: Text('తెలుగు (Telugu)')),
+                  DropdownMenuItem(value: 'hi', child: Text('हिंदी')),
+                  DropdownMenuItem(value: 'mr', child: Text('मराठी')),
+                  DropdownMenuItem(value: 'gu', child: Text('ગુજરાતી')),
+                  DropdownMenuItem(value: 'pa', child: Text('ਪੰਜਾਬੀ')),
+                  DropdownMenuItem(value: 'kn', child: Text('ಕನ್ನಡ')),
+                  DropdownMenuItem(value: 'te', child: Text('తెలుగు')),
                 ],
                 onChanged: (lang) {
-                  if (lang != null) appState.setLanguage(lang);
+                  if (lang != null) app.setLanguage(lang);
                 },
                 underline: const SizedBox(),
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
             ),
             const Divider(height: 1),
-            _buildSettingTile(
-              icon: Icons.straighten,
-              title: 'Preferred Units',
-              trailing: Text(
-                profile?.areaUnit.toUpperCase() ?? 'ACRES',
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black87,
-                ),
+            ListTile(
+              leading: Icon(Icons.straighten, color: Colors.blue.shade700, size: 22),
+              title: const Text('Preferred Units', style: TextStyle(fontWeight: FontWeight.w500)),
+              trailing: const Text(
+                'HECTARES',
+                style: TextStyle(fontWeight: FontWeight.bold, color: Colors.black87),
               ),
             ),
             const Divider(height: 1),
-            _buildSettingTile(
-              icon: Icons.volume_up,
-              title: 'Sarvam Voice Replies',
-              trailing: Text(
-                'ON',
-                style: TextStyle(
-                  color: Colors.blue.shade700,
-                  fontWeight: FontWeight.bold,
-                ),
+            const ListTile(
+              leading: Icon(Icons.record_voice_over_outlined, color: Color(0xFF0A66FF), size: 22),
+              title: Text('Voice replies', style: TextStyle(fontWeight: FontWeight.w500)),
+              subtitle: Text(
+                'Toggle voice replies using the speaker icon in the Voice AI tab.',
+                style: TextStyle(fontSize: 12),
               ),
             ),
           ],
@@ -671,169 +543,74 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildSettingTile({
-    required IconData icon,
-    required String title,
-    required Widget trailing,
-  }) {
-    return ListTile(
-      leading: Icon(icon, color: Colors.blue.shade700, size: 22),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w500)),
-      trailing: trailing,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-    );
-  }
-
-  // Support Card
-  Widget _buildSupportCard(BuildContext context) {
+  Widget _toolsCard(BuildContext context) {
     return Card(
       elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: Colors.grey.shade200),
-      ),
-      child: ListView(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Column(
         children: [
-          ListTile(
-            leading: Icon(Icons.help_outline, color: Colors.blue.shade700),
-            title: const Text(
-              'Help & Support',
-              style: TextStyle(fontWeight: FontWeight.w500),
-            ),
-            trailing: Icon(
-              Icons.arrow_forward_ios,
-              size: 14,
-              color: Colors.grey.shade400,
-            ),
-            onTap: () => _showHelpDialog(context),
+          _toolTile(
+            context,
+            Icons.wb_sunny_outlined,
+            Colors.orange,
+            'Weather & Spraying Windows',
+            'Open weather screen',
+            const WeatherScreen(),
           ),
           const Divider(height: 1),
-          ListTile(
-            leading: Icon(Icons.info_outline, color: Colors.blue.shade700),
-            title: const Text(
-              'AGRI-VYAAN v1.0.0',
-              style: TextStyle(fontWeight: FontWeight.w500),
-            ),
-            trailing: Icon(
-              Icons.arrow_forward_ios,
-              size: 14,
-              color: Colors.grey.shade400,
-            ),
-            onTap: () {},
+          _toolTile(
+            context,
+            Icons.calculate_outlined,
+            Colors.teal,
+            'Farm Calculators',
+            'Fertilizer, seed, irrigation & cost calculators',
+            const ToolsScreen(),
           ),
-        ],
-      ),
-    );
-  }
-
-  // Logout Button
-  Widget _buildLogoutButton(dynamic appState) {
-    return SizedBox(
-      width: double.infinity,
-      height: 50,
-      child: OutlinedButton.icon(
-        icon: const Icon(Icons.logout, size: 20),
-        label: const Text(
-          'Logout Session',
-          style: TextStyle(fontWeight: FontWeight.w600),
-        ),
-        onPressed: appState.logout,
-        style: OutlinedButton.styleFrom(
-          foregroundColor: Colors.red,
-          side: const BorderSide(color: Colors.red),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
-      ),
-    );
-  }
-
-  // Feedback Dialog
-  void _showFeedbackDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Send Feedback'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('We value your feedback!'),
-            const SizedBox(height: 16),
-            TextField(
-              maxLines: 4,
-              decoration: InputDecoration(
-                hintText: 'Share your thoughts...',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
+          const Divider(height: 1),
+          _toolTile(
+            context,
+            Icons.library_books_outlined,
+            Colors.indigo,
+            'Agriculture Library',
+            'Browse crops, pests and plant diseases',
+            LibraryScreen(
+              onPushScreen: (screen) => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => screen),
               ),
             ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
           ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.blue.shade700,
-            ),
-            child: const Text('Submit'),
+          const Divider(height: 1),
+          _toolTile(
+            context,
+            Icons.flight_takeoff_rounded,
+            Colors.blue,
+            'Drone Dashboard',
+            'View drone models and book scans',
+            const DroneDashboardScreen(),
           ),
         ],
       ),
     );
   }
 
-  // Share Dialog
-  void _showShareDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Share AGRI-VYAAN'),
-        content: const Text(
-          'Share AGRI-VYAAN with your fellow farmers and help them grow better crops!',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.blue.shade700,
-            ),
-            child: const Text('Share Now'),
-          ),
-        ],
+  Widget _toolTile(
+    BuildContext context,
+    IconData icon,
+    Color color,
+    String title,
+    String subtitle,
+    Widget destination,
+  ) {
+    return ListTile(
+      leading: Icon(icon, color: color),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w500)),
+      subtitle: Text(subtitle, style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
+      trailing: Icon(Icons.arrow_forward_ios, size: 14, color: Colors.grey.shade400),
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => destination),
       ),
-    );
-  }
-
-  // Help Dialog
-  void _showHelpDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: const Text('AGRI-VYAAN Support'),
-          content: const Text(
-            'For assistance, contact support at support@agrivyaan.com or call 1800-123-4567.\n\nOur agronomy experts are available 24/7.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Close'),
-            ),
-          ],
-        );
-      },
     );
   }
 }

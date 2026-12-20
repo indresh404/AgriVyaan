@@ -55,6 +55,34 @@ uvicorn app.main:app --reload --port 8000
 
 Required env vars: `JWT_SECRET` (32+ chars), `SUPABASE_URL`, `SUPABASE_SECRET_KEY`.
 
+Apply SQL migrations in the Supabase SQL editor in order: `migrations/001_initial_schema.sql`, then `migrations/002_crops_suggestions.sql` (adds `crops` and `suggestions` tables and soil image/analysis columns). Without migration 002, `/v1/crops`, `/v1/suggestions` and agent crop writes return 503 `migration_required`; fields, auth, profile and soil continue to work.
+
+Bind on all interfaces so the Flutter app on the same Wi-Fi can reach the backend:
+
+```bash
+uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
+
+Health endpoints (not wrapped in `/v1`): `/health`, `/health/database`, `/health/config`. On Render (`render.yaml`), `PORT` is provided automatically.
+
+### Agent endpoints used by the Flutter Voice AI tab
+
+```bash
+# Stateless multi-turn chat: send back `context` from the previous response
+curl -X POST $BASE/../v1/agent/message -H "Authorization: Bearer <TOKEN>" -H "Content-Type: application/json" \
+  -d '{"message":"add crop","context":null,"language":"en"}'
+
+# Confirmed write (allowlisted: create_field, create_crop, update_crop)
+curl -X POST $BASE/../v1/agent/execute -H "Authorization: Bearer <TOKEN>" -H "Content-Type: application/json" \
+  -d '{"action":"create_crop","payload":{"field_id":1,"crop_name":"wheat"},"confirmed":true}'
+
+# TTS (base64 MP3) and upload-audio STT
+curl -X POST $BASE/../v1/agent/speak -H "Authorization: Bearer <TOKEN>" -H "Content-Type: application/json" -d '{"text":"Hello","language_code":"en-IN"}'
+curl -X POST $BASE/../v1/agent/transcribe -H "Authorization: Bearer <TOKEN>" -F "file=@question.wav" -F "language=en"
+```
+
+`/v1/agent/message` never writes unless the user explicitly confirms in the message flow; `/v1/agent/execute` requires `confirmed:true`.
+
 ## Run tests
 
 ```bash

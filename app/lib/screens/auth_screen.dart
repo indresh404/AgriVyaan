@@ -64,15 +64,6 @@ class _AuthScreenState extends State<AuthScreen> {
     });
   }
 
-  Future<void> _skip() async {
-    setState(() => _loading = true);
-    try {
-      await AppStateProvider.of(context).skipToApp();
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
   Future<void> _detectLocation() async {
     setState(() { _gettingLocation = true; _error = null; });
     try {
@@ -205,8 +196,6 @@ class _AuthScreenState extends State<AuthScreen> {
                       if (_step > 0)
                         IconButton(onPressed: _loading ? null : _back, icon: const Icon(Icons.arrow_back_rounded))
                       else const SizedBox(width: 48),
-                      const Spacer(),
-                      TextButton(onPressed: _loading ? null : _skip, child: const Text('Skip')),
                     ],
                   ),
                 ),

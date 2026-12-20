@@ -11,15 +11,23 @@ class SoilHealthCardExtractionService {
   static const MethodChannel _androidPdfChannel =
       MethodChannel('com.example.app/downloads');
 
+  /// Backend `soil_id` of the unverified draft created by `/soil/ocr` for the
+  /// most recent upload, if any. Used so review updates the draft instead of
+  /// inserting a duplicate row.
+  String? lastDraftSoilId;
+
   Future<Map<String, double?>> extractValues(
     String filePath, {
     required bool isPdf,
     int? fieldIdForBackend,
   }) async {
+    lastDraftSoilId = null;
     // 1) Try backend OCR first (saves draft in DB when fieldId is provided)
     if (fieldIdForBackend != null) {
       try {
         final res = await ApiService.uploadSoilOcr(fieldid: fieldIdForBackend, file: File(filePath));
+        final draftId = (res['soil_id'] ?? '').toString();
+        if (draftId.isNotEmpty) lastDraftSoilId = draftId;
         final mapped = _fromBackend(res);
         if (mapped.values.any((v) => v != null)) {
           return mapped;

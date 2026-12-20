@@ -182,6 +182,52 @@ The farmer receives an easy-to-understand, voice-explained report, takes recomme
 
 ---
 
+## 📱 Farmer Flutter App + FastAPI Backend
+
+The active farmer app lives in `app/` (Flutter) and talks **only** to the FastAPI backend in `backend/`. The backend holds the Supabase service-role key server-side; the Flutter app never contains Supabase or provider secrets.
+
+### 1. Database migrations (Supabase SQL editor)
+
+Run, in order:
+
+1. `backend/migrations/001_initial_schema.sql` (existing `users`, `fields`, `soil_health`, ...)
+2. `backend/migrations/002_crops_suggestions.sql` (required for crops, suggestions and the voice agent's crop writes)
+
+Until migration 002 is applied, `/v1/crops`, `/v1/suggestions` and crop writes return HTTP 503 `migration_required` (shown honestly in the app as "unavailable" rather than fake data).
+
+### 2. Backend
+
+```bash
+cd backend
+python -m venv .venv
+# Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+copy .env.example .env   # fill JWT_SECRET, SUPABASE_URL, SUPABASE_SECRET_KEY, SARVAM_API_KEY
+uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
+
+Health checks: `GET /health`, `GET /health/database`, `GET /health/config`, docs at `/docs`.
+
+### 3. Flutter app configuration
+
+Copy `app/.env.example` to `app/.env` and set the backend URL (no device IPs are hardcoded in Dart):
+
+```dotenv
+APP_ENV=development
+BACKEND_URL=http://<your-laptop-lan-ip>:8000/v1   # Android emulator: http://10.0.2.2:8000/v1
+PRODUCTION_BACKEND_URL=https://<service>.onrender.com/v1
+USE_PRODUCTION_BACKEND=false
+API_TIMEOUT_SECONDS=30
+```
+
+The app has five farmer tabs — **Home, My Fields, Voice AI, Suggestions, Profile** — plus a persistent floating **Ask AI** button. All fields, crops, soil reports, suggestions and profile edits are loaded from and saved to the backend. Voice input uses on-device speech recognition; replies are shown as text and can be spoken through the backend `/agent/speak` endpoint.
+
+### Secrets
+
+`.env` files are git-ignored at the repository root and in `backend/`. Never commit real keys. If keys were ever exposed (chat, screenshot, commit), rotate them in Supabase, Sarvam and Google AI Studio immediately.
+
+---
+
 ## 📂 Project Structure
 
 ```

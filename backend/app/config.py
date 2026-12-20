@@ -1,13 +1,15 @@
-﻿"""Application configuration. Reads environment variables and fails fast if required ones are missing.
+﻿"""Application configuration.
 
-All pipeline thresholds live here as STARTING VALUES that must be calibrated on real aerial images.
+Reads environment variables (and backend/.env in development). Optional
+services (Supabase, AI, voice) are validated at the point of use so the
+service can start and serve /health even when a provider is not configured.
 """
 from __future__ import annotations
 
 from functools import lru_cache
 from typing import List
 
-from pydantic import Field, field_validator
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -20,20 +22,33 @@ class Settings(BaseSettings):
     )
 
     # --- Environment ---
-    env: str = Field(default="development", alias="ENV")
+    app_env: str = Field(
+        default="development",
+        validation_alias=AliasChoices("APP_ENV", "ENV"),
+    )
+    host: str = Field(default="0.0.0.0", alias="HOST")
     port: int = Field(default=8000, alias="PORT")
     cors_origins: str = Field(default="http://localhost:3000", alias="CORS_ORIGINS")
+    request_timeout_seconds: int = Field(default=30, alias="REQUEST_TIMEOUT_SECONDS")
 
-    # --- Auth (required) ---
+    # --- Auth (required unless running health check only) ---
     jwt_secret: str = Field(alias="JWT_SECRET")
     jwt_access_minutes: int = Field(default=60, alias="JWT_ACCESS_MINUTES")
     jwt_refresh_days: int = Field(default=30, alias="JWT_REFRESH_DAYS")
     otp_provider: str = Field(default="none", alias="OTP_PROVIDER")  # none|twilio|supabase
 
-    # --- Supabase (required for runtime) ---
-    supabase_url: str = Field(alias="SUPABASE_URL")
-    supabase_secret_key: str = Field(alias="SUPABASE_SECRET_KEY")
-    supabase_publishable_key: str = Field(default="", alias="SUPABASE_PUBLISHABLE_KEY")
+    # --- Supabase (server-side only) ---
+    supabase_url: str = Field(default="", alias="SUPABASE_URL")
+    supabase_secret_key: str = Field(
+        default="",
+        validation_alias=AliasChoices(
+            "SUPABASE_SECRET_KEY", "SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_KEY"
+        ),
+    )
+    supabase_publishable_key: str = Field(
+        default="",
+        validation_alias=AliasChoices("SUPABASE_PUBLISHABLE_KEY", "SUPABASE_ANON_KEY"),
+    )
     supabase_jwks_url: str = Field(default="", alias="SUPABASE_JWKS_URL")
 
     # --- AI services (optional depending on feature) ---
@@ -99,8 +114,33 @@ class Settings(BaseSettings):
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
     @property
+    def env(self) -> str:
+        return self.app_env
+
+    @property
     def is_production(self) -> bool:
-        return self.env.lower() == "production"
+        return self.app_env.lower() == "production"
+
+    @property
+    def supabase_configured(self) -> bool:
+        url = (self.supabase_url or "").strip()
+        key = (self.supabase_secret_key or "").strip()
+        if not url or not key:
+            return False
+        bad = ("placeholder", "your-project", "replace-with-real", "example.supabase.co")
+        return not any(b in url.lower() for b in bad) and not any(
+            b in key.lower() for b in ("placeholder", "replace-with-real", "your-service-role-key")
+        )
+
+    @property
+    def llm_configured(self) -> bool:
+        if self.llm_provider == "sarvam":
+            return bool(self.sarvam_api_key.strip())
+        return bool(self.google_api_key.strip())
+
+    @property
+    def sarvam_configured(self) -> bool:
+        return bool(self.sarvam_api_key.strip())
 
 
 @lru_cache(maxsize=1)

@@ -545,7 +545,7 @@ class _SoilHealthCardReviewScreenState
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error saving: $e'),
+            content: Text('Could not save soil report: $e'),
             backgroundColor: AppTheme.error,
           ),
         );
