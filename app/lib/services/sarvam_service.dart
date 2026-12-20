@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/models.dart';
 
@@ -22,17 +23,24 @@ class SarvamService {
 
   String get _backendBaseUrl {
     final configured = dotenv.isInitialized
-        ? dotenv.env['SARVAM_BACKEND_URL']?.trim()
+        ? (dotenv.env['BACKEND_URL']?.trim() ?? dotenv.env['SARVAM_BACKEND_URL']?.trim())
         : null;
     if (configured != null && configured.isNotEmpty) {
       return configured.replaceFirst(RegExp(r'/+$'), '');
     }
-    return defaultTargetPlatform == TargetPlatform.android
-        ? 'http://10.0.2.2:8000'
-        : 'http://127.0.0.1:8000';
+    return 'https://agrivyaan.onrender.com/v1';
   }
 
   Uri _endpoint(String path) => Uri.parse('$_backendBaseUrl$path');
+
+  Future<String?> _getToken() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getString('access_token');
+    } catch (_) {
+      return null;
+    }
+  }
 
   SarvamApiException _apiError(http.Response response) {
     try {
@@ -83,11 +91,11 @@ class SarvamService {
     }
   }
 
-  /// Text-to-Speech (TTS) directly via Sarvam AI or configured backend.
+  /// Text-to-Speech (TTS) via AgriVyaan backend (Sarvam key stays on server).
   Future<Uint8List?> textToSpeech({
     required String text,
     required String languageCode,
-    String speaker = 'ritu',
+    String speaker = 'anushka',
   }) async {
     final sarvamLang = getSarvamLangCode(languageCode);
     final cleanText = text.replaceAll(RegExp(r'[\*\#\_]'), '').trim();
@@ -96,42 +104,14 @@ class SarvamService {
         : cleanText;
     if (truncated.isEmpty) return null;
 
-    final apiKey = _apiKey;
-    if (apiKey != null) {
-      final response = await http
-          .post(
-            Uri.parse('https://api.sarvam.ai/text-to-speech'),
-            headers: {
-              'api-subscription-key': apiKey,
-              'Content-Type': 'application/json',
-            },
-            body: jsonEncode({
-              'inputs': [truncated],
-              'target_language_code': sarvamLang,
-              'speaker': speaker,
-              'pitch': 0,
-              'pace': 1.0,
-              'loudness': 1.5,
-              'speech_sample_rate': 8000,
-              'enable_preprocessing': true,
-              'model': 'bulbul:v3',
-            }),
-          )
-          .timeout(const Duration(seconds: 25));
-
-      if (response.statusCode != 200) throw _apiError(response);
-      final data = jsonDecode(response.body);
-      final audios = data is Map ? data['audios'] : null;
-      if (audios is! List || audios.isEmpty || audios.first is! String) {
-        throw const SarvamApiException('Sarvam returned no speech audio.');
-      }
-      return base64Decode(audios.first as String);
-    }
-
+    final token = await _getToken();
     final response = await http
         .post(
-          _endpoint('/api/tts'),
-          headers: {'Content-Type': 'application/json'},
+          _endpoint('/agent/tts'),
+          headers: {
+            'Content-Type': 'application/json',
+            if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+          },
           body: jsonEncode({
             'text': truncated,
             'language_code': sarvamLang,
@@ -144,7 +124,7 @@ class SarvamService {
     final data = jsonDecode(response.body);
     final audio = data is Map ? data['audio_base64'] : null;
     if (audio is! String || audio.isEmpty) {
-      throw const SarvamApiException('Sarvam returned no speech audio.');
+      throw const SarvamApiException('No speech audio returned.');
     }
     return base64Decode(audio);
   }

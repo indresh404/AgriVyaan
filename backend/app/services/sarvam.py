@@ -47,7 +47,14 @@ async def _post_with_retry(path: str, *, headers: Dict[str, str], data: Any = No
             if attempt < 2:
                 await asyncio.sleep(0.5 * (2 ** attempt))
                 continue
-    raise RuntimeError(f"Sarvam request failed: {type(last_exc).__name__}")
+    detail = getattr(last_exc, 'response', None)
+    status = getattr(detail, 'status_code', None)
+    body = ''
+    try:
+        body = (detail.text[:200] if detail is not None and hasattr(detail, 'text') else '')
+    except Exception:
+        body = ''
+    raise RuntimeError(f"Sarvam request failed: {type(last_exc).__name__} {status or ''} {body}".strip())
 
 
 async def stt(audio_bytes: bytes, lang: str = "unknown", filename: str = "audio.wav") -> Dict[str, Any]:
@@ -60,16 +67,30 @@ async def stt(audio_bytes: bytes, lang: str = "unknown", filename: str = "audio.
     return {"transcript": out.get("transcript") or "", "language_code": out.get("language_code") or lang, "raw": out}
 
 
-async def tts(text: str, lang: str = "hi-IN", speaker: str = "anushka") -> Dict[str, Any]:
+async def tts(text: str, lang: str = "en-IN", speaker: str = "ritu") -> Dict[str, Any]:
     """Text-to-speech. Returns audio bytes when available."""
     headers = _headers_json()
-    body = {"inputs": [text[:1500]], "target_language_code": lang, "speaker": speaker, "model": "bulbul:v2"}
+    # Normalize language code (accept 'en' or 'en-IN')
+    lang_code = lang if "-" in lang else {
+        "en": "en-IN", "hi": "hi-IN", "mr": "mr-IN", "gu": "gu-IN",
+        "pa": "pa-IN", "ta": "ta-IN", "te": "te-IN", "kn": "kn-IN",
+        "bn": "bn-IN", "ml": "ml-IN", "or": "od-IN",
+    }.get(lang.lower(), "en-IN")
+    body = {
+        "inputs": [text[:500]],
+        "target_language_code": lang_code,
+        "speaker": speaker,
+        "model": "bulbul:v3",
+        "pace": 1.0,
+        "speech_sample_rate": 22050,
+        "enable_preprocessing": True,
+    }
     resp = await _post_with_retry("/text-to-speech", headers=headers, json_body=body)
     out = resp.json()
     audios = out.get("audios") or []
     audio_b64 = audios[0] if audios else None
     audio_bytes = base64.b64decode(audio_b64) if audio_b64 else None
-    return {"audio_bytes": audio_bytes, "language": lang, "raw": out}
+    return {"audio_bytes": audio_bytes, "language": lang_code, "content_type": "audio/wav", "raw": out}
 
 
 async def translate(text: str, src: str, tgt: str) -> str:

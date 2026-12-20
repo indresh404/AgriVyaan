@@ -1,8 +1,33 @@
+import base64
+
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from pydantic import BaseModel, Field
 
 from app.deps import AuthUser, get_current_user
 
 router = APIRouter(prefix="/agent", tags=["voice"])
+
+
+class TTSRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=1000)
+    language_code: str = "en-IN"
+    speaker: str = "ritu"
+
+
+@router.post("/tts")
+async def agent_tts(payload: TTSRequest):
+    """Return TTS audio as base64 (so mobile app can play it)."""
+    try:
+        from app.services.sarvam import tts
+        out = await tts(payload.text, lang=payload.language_code)
+        audio = out.get("audio_bytes")
+        if not audio:
+            raise HTTPException(status_code=502, detail={"error": {"code": "tts_empty", "message": "No audio generated"}})
+        return {"audio_base64": base64.b64encode(audio).decode("ascii"), "content_type": out.get("content_type") or "audio/wav"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=502, detail={"error": {"code": "tts_failed", "message": str(e)}})
 
 
 @router.post("/voice")

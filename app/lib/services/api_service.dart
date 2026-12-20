@@ -9,6 +9,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Backend API client for AgriVyaan.
 /// App should call the backend only (no direct Supabase).
 class ApiService {
+  static Future<void> warmUp() async {
+    try {
+      final root = baseUrl.replaceFirst(RegExp(r'/v1/?$'), '');
+      await http.get(Uri.parse('$root/health')).timeout(const Duration(seconds: 4));
+    } catch (_) {}
+  }
+
   static const _accessKey = 'av_access_token';
   static const _refreshKey = 'av_refresh_token';
 

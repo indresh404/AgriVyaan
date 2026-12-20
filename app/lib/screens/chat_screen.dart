@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
 import 'package:audioplayers/audioplayers.dart';
@@ -61,6 +62,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
 
   List<String> _allWords = [];
   int _visibleWordCount = 0;
+  Timer? _revealTimer;
 
   bool _isSpeakerOn = true;
   bool _isAiSpeaking = false;
@@ -159,6 +161,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
   @override
   void dispose() {
     _speechRequestId++;
+    _revealTimer?.cancel();
     _audioPlayer.dispose();
     _wheelController.dispose();
     _revealController.dispose();
@@ -167,18 +170,41 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     super.dispose();
   }
 
+  String _shortReply(String text) {
+    final cleaned = text.trim();
+    if (cleaned.isEmpty) return cleaned;
+    // Keep replies short: max 3 lines/sentences.
+    final lines = cleaned
+        .split(RegExp(r'\n+'))
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .take(3)
+        .toList();
+    if (lines.isNotEmpty) return lines.join('\n');
+    return cleaned;
+  }
+
   Future<void> _playSpeech(String text, String languageCode) async {
-    final trimmedText = text.trim();
+    final trimmedText = _shortReply(text);
     if (trimmedText.isEmpty) return;
 
     final requestId = ++_speechRequestId;
     final words = trimmedText.split(RegExp(r'\s+'));
+    _revealTimer?.cancel();
     setState(() {
       _currentSpeechText = trimmedText;
       _allWords = words;
-      _visibleWordCount = words.length;
+      _visibleWordCount = words.isEmpty ? 0 : 1;
       _isLoadingSpeech = true;
       _isAiSpeaking = false;
+    });
+    // Reveal text one chunk at a time (not whole paragraph at once).
+    _revealTimer = Timer.periodic(const Duration(milliseconds: 350), (t) {
+      if (!mounted || requestId != _speechRequestId) { t.cancel(); return; }
+      setState(() {
+        _visibleWordCount = (_visibleWordCount + 3).clamp(0, _allWords.length);
+      });
+      if (_visibleWordCount >= _allWords.length) t.cancel();
     });
 
     try {

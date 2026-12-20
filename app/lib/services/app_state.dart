@@ -232,63 +232,69 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _loadBackendData() async {
-    try {
-      final fieldsRes = await ApiService.getFields();
-      final items = (fieldsRes is Map && fieldsRes['items'] is List) ? fieldsRes['items'] as List : <dynamic>[];
-      _fields = items.map<CropField>((f) {
-        final m = Map<String, dynamic>.from(f as Map);
-        return CropField(
-          id: (m['fieldid'] ?? '').toString(),
-          name: (m['name'] ?? 'Field').toString(),
-          crop: (m['crop_type'] ?? 'Potato').toString(),
-          area: (m['area_ha'] is num) ? (m['area_ha'] as num).toDouble() : 0.0,
-          areaUnit: 'hectares',
-          sowingDate: (m['planting_date'] ?? '-').toString(),
-          cropStage: 'Vegetative',
-          healthScore: 0,
-          prevHealthScore: 0,
-          lastScanDate: '-',
-          moistureStatus: 'NORMAL',
-          zones: const [],
-          sensors: const [],
-          activeAlerts: const [],
-          location: [m['lat'], m['long']].where((e) => e != null).map((e) => e.toString()).join(', '),
-        );
-      }).toList();
-    } catch (e) {
-      debugPrint('Backend field load failed: $e');
-    }
-    try {
-      final reqRes = await ApiService.getRequests();
-      final items = (reqRes is Map && reqRes['items'] is List) ? reqRes['items'] as List : <dynamic>[];
-      _scans = items.map<DroneScan>((r) {
-        final m = Map<String, dynamic>.from(r as Map);
-        final statusStr = (m['status'] ?? 'Pending').toString().toLowerCase();
-        final status = switch (statusStr) {
-          'scheduled' => DroneScanStatus.scheduled,
-          'inprogress' => DroneScanStatus.inProgress,
-          'flightcompleted' => DroneScanStatus.processing,
-          'reportpending' => DroneScanStatus.verification,
-          'reportready' => DroneScanStatus.reportReady,
-          'cancelled' => DroneScanStatus.cancelled,
-          _ => DroneScanStatus.requested,
-        };
-        return DroneScan(
-          id: (m['booking_id'] ?? '').toString(),
-          fieldId: (m['fieldid'] ?? '').toString(),
-          fieldName: (m['field_name'] ?? 'Field').toString(),
-          scanType: (m['service_type'] ?? 'Crop Health Scan').toString(),
-          date: (m['preferred_date'] ?? '').toString(),
-          time: (m['preferred_time_slot'] ?? '').toString(),
-          operatorName: '-',
-          status: status,
-          verificationStatus: 'PENDING',
-          healthScore: 0,
-        );
-      }).toList();
-    } catch (e) {
-      debugPrint('Backend requests load failed: $e');
-    }
+    await Future.wait([
+      () async {
+        try {
+          final fieldsRes = await ApiService.getFields();
+          final items = (fieldsRes is Map && fieldsRes['items'] is List) ? fieldsRes['items'] as List : <dynamic>[];
+          _fields = items.map<CropField>((f) {
+            final m = Map<String, dynamic>.from(f as Map);
+            return CropField(
+              id: (m['fieldid'] ?? '').toString(),
+              name: (m['name'] ?? 'Field').toString(),
+              crop: (m['crop_type'] ?? 'Potato').toString(),
+              area: (m['area_ha'] is num) ? (m['area_ha'] as num).toDouble() : 0.0,
+              areaUnit: 'hectares',
+              sowingDate: (m['planting_date'] ?? '-').toString(),
+              cropStage: 'Vegetative',
+              healthScore: 0,
+              prevHealthScore: 0,
+              lastScanDate: '-',
+              moistureStatus: 'NORMAL',
+              zones: const [],
+              sensors: const [],
+              activeAlerts: const [],
+              location: [m['lat'], m['long']].where((e) => e != null).map((e) => e.toString()).join(', '),
+            );
+          }).toList();
+        } catch (e) {
+          debugPrint('Backend field load failed: $e');
+        }
+      }(),
+      () async {
+        try {
+          final reqRes = await ApiService.getRequests();
+          final items = (reqRes is Map && reqRes['items'] is List) ? reqRes['items'] as List : <dynamic>[];
+          _scans = items.map<DroneScan>((r) {
+            final m = Map<String, dynamic>.from(r as Map);
+            final statusStr = (m['status'] ?? 'Pending').toString().toLowerCase();
+            final status = switch (statusStr) {
+              'scheduled' => DroneScanStatus.scheduled,
+              'inprogress' => DroneScanStatus.inProgress,
+              'flightcompleted' => DroneScanStatus.processing,
+              'reportpending' => DroneScanStatus.verification,
+              'reportready' => DroneScanStatus.reportReady,
+              'cancelled' => DroneScanStatus.cancelled,
+              _ => DroneScanStatus.requested,
+            };
+            return DroneScan(
+              id: (m['booking_id'] ?? '').toString(),
+              fieldId: (m['fieldid'] ?? '').toString(),
+              fieldName: (m['field_name'] ?? 'Field').toString(),
+              scanType: (m['service_type'] ?? 'Crop Health Scan').toString(),
+              date: (m['preferred_date'] ?? '').toString(),
+              time: (m['preferred_time_slot'] ?? '').toString(),
+              operatorName: '-',
+              status: status,
+              verificationStatus: 'PENDING',
+              healthScore: 0,
+            );
+          }).toList();
+        } catch (e) {
+          debugPrint('Backend requests load failed: $e');
+        }
+      }(),
+    ]);
     notifyListeners();
   }
 
