@@ -55,7 +55,7 @@ uvicorn app.main:app --reload --port 8000
 
 Required env vars: `JWT_SECRET` (32+ chars), `SUPABASE_URL`, `SUPABASE_SECRET_KEY`.
 
-Apply SQL migrations in the Supabase SQL editor in order: `migrations/001_initial_schema.sql`, then `migrations/002_crops_suggestions.sql` (adds `crops` and `suggestions` tables and soil image/analysis columns). Without migration 002, `/v1/crops`, `/v1/suggestions` and agent crop writes return 503 `migration_required`; fields, auth, profile and soil continue to work.
+Apply the complete schema in the Supabase SQL editor: run `migrations/000_full_schema.sql` (single idempotent file with all tables — users, fields, soil_health, bookings, scans, crop_memory, reports, pending_actions, crops, suggestions — plus RLS and storage buckets, no demo seed rows). For an existing database you can also run `migrations/001_schema.sql` then `migrations/002_crops_suggestions.sql`. Without the crops/suggestions tables, `/v1/crops`, `/v1/suggestions` and agent crop writes return 503 `migration_required`; fields, auth, profile and soil continue to work.
 
 Bind on all interfaces so the Flutter app on the same Wi-Fi can reach the backend:
 

@@ -1,9 +1,9 @@
-import 'package:flutter_test/flutter_test.dart';
+﻿import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:app/models/backend_models.dart';
+import 'package:app/services/api_service.dart';
 import 'package:app/models/soil_health_card.dart';
 import 'package:app/services/app_state.dart';
-import 'package:app/services/soil_health_card_demo_data.dart';
-import 'package:app/services/soil_health_card_storage_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -130,119 +130,81 @@ void main() {
     });
   });
 
-  group('SoilHealthCardDemoData', () {
-    test('provides demo records for demo_field_a', () {
-      final cards = SoilHealthCardDemoData.demoCards['demo_field_a'];
-      expect(cards, isNotNull);
-      expect(cards!.length, 3);
+  group('SoilReportMapper', () {
+    test('maps backend soil row into a SoilHealthCard', () {
+      final card = SoilReportMapper.fromBackendRow({
+        'soil_id': 'soil-123',
+        'fieldid': 5,
+        'ph': 6.8,
+        'nitrogen': 210,
+        'is_verified': true,
+        'created_at': '2026-02-01T10:00:00Z',
+        'field_name': 'North Plot',
+      });
 
-      final current = cards.firstWhere((c) => c.isCurrent);
-      expect(current.cardNumber, 'SHC-MH-2026-048721');
-      expect(current.isVerified, isTrue);
-
-      final ph = current.getNutrient('pH');
-      expect(ph, isNotNull);
-      expect(ph!.value, 7.4);
-
-      final n = current.getNutrient('Available Nitrogen (N)');
-      expect(n, isNotNull);
-      expect(n!.value, 248.0);
-    });
-  });
-
-  group('SoilHealthCardStorageService', () {
-    setUp(() {
-      SharedPreferences.setMockInitialValues({});
+      expect(card.id, 'soil-123');
+      expect(card.fieldId, '5');
+      expect(card.isVerified, isTrue);
+      expect(card.isCurrent, isTrue);
+      expect(card.location, 'North Plot');
+      expect(card.getNutrient('pH')?.value, 6.8);
+      expect(card.getNutrient('Nitrogen (N)')?.value, 210.0);
     });
 
-    test('saves and loads cards correctly', () async {
-      final service = SoilHealthCardStorageService();
-
+    test('builds backend payload only from present nutrient readings', () {
       final card = SoilHealthCard(
-        id: 'storage-1',
-        fieldId: 'field_b',
-        uploadDate: DateTime.now(),
-        isCurrent: true,
+        id: 'c1',
+        fieldId: '5',
+        uploadDate: DateTime(2026, 2, 1),
+        nutrients: const [
+          SoilNutrientReading(
+            name: 'pH',
+            value: 7.1,
+            unit: '',
+            status: NutrientStatus.normal,
+            category: NutrientCategory.soilProperty,
+          ),
+        ],
       );
 
-      await service.addCard({}, 'field_b', card);
-      final loaded = await service.loadCards();
-
-      expect(loaded.containsKey('field_b'), isTrue);
-      expect(loaded['field_b']!.length, 1);
-      expect(loaded['field_b']!.first.id, 'storage-1');
-      expect(loaded['field_b']!.first.isCurrent, isTrue);
+      final payload = SoilReportMapper.toBackendPayload(5, card);
+      expect(payload['fieldid'], 5);
+      expect(payload['ph'], 7.1);
+      expect(payload.containsKey('nitrogen'), isFalse);
     });
   });
 
-  group('AppState Soil Health Card integration', () {
+  group('AppState backend-only behavior', () {
     setUp(() {
       SharedPreferences.setMockInitialValues({});
     });
 
-    test('initializes with demo cards and handles adding new card', () async {
+    test('starts logged out with no demo or seeded data', () {
       final appState = AppState();
 
-      // Field A should have demo cards
-      final fieldACards = appState.getCardsForField('demo_field_a');
-      expect(fieldACards.length, 3);
-
-      final currentFieldA = appState.getCurrentCardForField('demo_field_a');
-      expect(currentFieldA, isNotNull);
-      expect(currentFieldA!.cardNumber, 'SHC-MH-2026-048721');
-
-      // Field B should have no cards initially
-      final fieldBCards = appState.getCardsForField('field_b');
-      expect(fieldBCards.isEmpty, isTrue);
-      expect(appState.getCurrentCardForField('field_b'), isNull);
-
-      // Add a card to Field B
-      final newCard = SoilHealthCard(
-        id: 'new-b-1',
-        fieldId: 'field_b',
-        cardNumber: 'SHC-NEW-B',
-        uploadDate: DateTime.now(),
-        isVerified: true,
-      );
-
-      await appState.addSoilHealthCard('field_b', newCard);
-
-      final updatedBCards = appState.getCardsForField('field_b');
-      expect(updatedBCards.length, 1);
-      expect(updatedBCards.first.cardNumber, 'SHC-NEW-B');
-      expect(updatedBCards.first.isCurrent, isTrue);
-
-      final currentB = appState.getCurrentCardForField('field_b');
-      expect(currentB, isNotNull);
-      expect(currentB!.id, 'new-b-1');
+      expect(appState.isLoggedIn, isFalse);
+      expect(appState.isDemoMode, isFalse);
+      expect(appState.fields, isEmpty);
+      expect(appState.crops, isEmpty);
+      expect(appState.suggestions, isEmpty);
+      expect(appState.soilHealthCards, isEmpty);
+      expect(appState.getCardsForField('demo_field_a'), isEmpty);
+      expect(appState.getCurrentCardForField('demo_field_a'), isNull);
     });
 
-    test('adding a second card sets previous current to false', () async {
+    test('rejects soil save for an invalid field id instead of faking a save', () async {
       final appState = AppState();
-
-      final card1 = SoilHealthCard(
-        id: 'c1',
-        fieldId: 'field_c',
-        uploadDate: DateTime(2025, 1, 1),
+      final card = SoilHealthCard(
+        id: 'local-1',
+        fieldId: 'field_b',
+        uploadDate: DateTime.now(),
       );
-      await appState.addSoilHealthCard('field_c', card1);
 
-      final card2 = SoilHealthCard(
-        id: 'c2',
-        fieldId: 'field_c',
-        uploadDate: DateTime(2026, 1, 1),
+      await expectLater(
+        appState.addSoilHealthCard('field_b', card),
+        throwsA(isA<ApiException>()),
       );
-      await appState.addSoilHealthCard('field_c', card2);
-
-      final cards = appState.getCardsForField('field_c');
-      expect(cards.length, 2);
-      expect(cards[0].id, 'c2');
-      expect(cards[0].isCurrent, isTrue);
-      expect(cards[1].id, 'c1');
-      expect(cards[1].isCurrent, isFalse);
-
-      final current = appState.getCurrentCardForField('field_c');
-      expect(current!.id, 'c2');
+      expect(appState.getCardsForField('field_b'), isEmpty);
     });
   });
 }

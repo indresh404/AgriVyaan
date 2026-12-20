@@ -276,7 +276,7 @@ class FarmField {
       final alertsList = (c.activeAlerts as List?)?.map((a) => FieldProblem(
         title: a as String,
         severity: 'Medium',
-        description: a as String,
+        description: a,
       )).toList() ?? [];
 
       return FarmField(

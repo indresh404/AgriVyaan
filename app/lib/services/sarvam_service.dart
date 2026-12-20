@@ -5,6 +5,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/config/app_config.dart';
 import '../models/models.dart';
 
 class SarvamApiException implements Exception {
@@ -28,7 +29,8 @@ class SarvamService {
     if (configured != null && configured.isNotEmpty) {
       return configured.replaceFirst(RegExp(r'/+$'), '');
     }
-    return 'https://agrivyaan.onrender.com/v1';
+    if (AppConfig.hasValidBackendUrl) return AppConfig.backendUrl;
+    return '';
   }
 
   Uri _endpoint(String path) => Uri.parse('$_backendBaseUrl$path');

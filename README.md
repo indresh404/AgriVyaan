@@ -188,10 +188,11 @@ The active farmer app lives in `app/` (Flutter) and talks **only** to the FastAP
 
 ### 1. Database migrations (Supabase SQL editor)
 
-Run, in order:
+For a fresh project, run the single complete file:
 
-1. `backend/migrations/001_initial_schema.sql` (existing `users`, `fields`, `soil_health`, ...)
-2. `backend/migrations/002_crops_suggestions.sql` (required for crops, suggestions and the voice agent's crop writes)
+1. `backend/migrations/000_full_schema.sql` — creates **every** table, index, RLS rule and storage bucket in one go (idempotent, no demo rows).
+
+(For incremental upgrades of an existing database the original split files `001_schema.sql` and `002_crops_suggestions.sql` are still available; `000_full_schema.sql` contains both.)
 
 Until migration 002 is applied, `/v1/crops`, `/v1/suggestions` and crop writes return HTTP 503 `migration_required` (shown honestly in the app as "unavailable" rather than fake data).
 
@@ -221,6 +222,13 @@ API_TIMEOUT_SECONDS=30
 ```
 
 The app has five farmer tabs — **Home, My Fields, Voice AI, Suggestions, Profile** — plus a persistent floating **Ask AI** button. All fields, crops, soil reports, suggestions and profile edits are loaded from and saved to the backend. Voice input uses on-device speech recognition; replies are shown as text and can be spoken through the backend `/agent/speak` endpoint.
+
+When the laptop's LAN IP changes, update `app/.env` automatically (prefers the Wi-Fi adapter, or pass `-Ip` for Ethernet):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\set-backend-ip.ps1
+# or: powershell -ExecutionPolicy Bypass -File .\set-backend-ip.ps1 -Ip 192.168.1.26
+```
 
 ### Secrets
 
