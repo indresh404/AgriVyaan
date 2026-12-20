@@ -30,6 +30,7 @@ htmlcov/
 # Flutter / build outputs
 **/build/
 **/.dart_tool/
+**/.kotlin/
 app/android/app/debug/
 app/android/app/profile/
 app/android/app/release/
