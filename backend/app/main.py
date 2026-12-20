@@ -83,6 +83,15 @@ def create_app() -> FastAPI:
             content={"error": {"code": "internal_error", "message": "An unexpected error occurred"}},
         )
 
+    @app.get("/")
+    def root():
+        return {
+            "status": "ok",
+            "service": "agrivyaan-backend",
+            "health": "/health",
+            "api": "/v1",
+        }
+
     @app.get("/health")
     def health():
         return {"status": "ok", "service": "agrivyaan-backend"}
