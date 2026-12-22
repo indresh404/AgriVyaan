@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 import 'dart:ui';
+
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
+
 import '../models/models.dart';
 import '../services/api_service.dart';
 import '../services/app_shell_controller.dart';
@@ -32,10 +34,10 @@ class ChatScreen extends StatefulWidget {
 }
 
 class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
-  static const Color _bgDeepDark = Color(0xFF010D00);
-  static const Color _bgMidDark = Color(0xFF031800);
-  static const Color _glowGreenLight = Color(0xFF4ADE80);
-  static const Color _glowGreenMid = Color(0xFF15803D);
+  static const Color _bgDeepDark = Color(0xFF04101F);
+  static const Color _bgMidDark = Color(0xFF0B1F3A);
+  static const Color _glowGreenLight = Color(0xFF60A5FA);
+  static const Color _glowGreenMid = Color(0xFF1D4ED8);
 
   late final AnimationController _revealController;
   late final Animation<double> _revealAnimation;
@@ -56,6 +58,10 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
   String _newFieldCrop = '';
   double _newFieldArea = 2.0;
   String _newFieldLocation = '';
+
+  String _addCropStep = 'idle';
+  String _newCropName = '';
+  String _newCropPlotName = '';
 
   late final FixedExtentScrollController _wheelController;
   final AudioPlayer _audioPlayer = AudioPlayer();
@@ -93,20 +99,16 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
   static const Map<String, String> _welcomePrompts = {
     'English':
         'Hello! I can help with your crops, soil health, or drone scans.',
-    'Hindi':
-        'नमस्ते! मैं आपकी फसल, मिट्टी और ड्रोन स्कैन में मदद कर सकता हूँ।',
+    'Hindi': 'नमस्ते! मैं आपकी फसल, मिट्टी और ड्रोन स्कैन में मदद कर सकता हूँ।',
     'Marathi':
         'नमस्कार! मी तुमचे पीक, माती आणि ड्रोन स्कॅन याबद्दल मदत करू शकतो.',
     'Gujarati':
         'નમસ્તે! હું તમારા પાક, જમીન અને ડ્રોન સ્કેનમાં મદદ કરી શકું છું.',
-    'Punjabi':
-        'ਸਤ ਸ੍ਰੀ ਅਕਾਲ! ਮੈਂ ਤੁਹਾਡੀ ਫ਼ਸਲ, ਮਿੱਟੀ ਅਤੇ ਡਰੋਨ ਸਕੈਨ ਵਿੱਚ ਮਦਦ ਕਰ ਸਕਦਾ ਹਾਂ।',
-    'Tamil':
-        'வணக்கம்! உங்கள் பயிர், மண் வளம் மற்றும் ட்ரோன் ஸ்கேன் குறித்து உதவுகிறேன்.',
+    'Punjabi': 'ਸਤ ਸ੍ਰੀ ਅਕਾਲ! ਮੈਂ ਤੁਹਾਡੀ ਫ਼ਸਲ, ਮਿੱਟੀ ਅਤੇ ਡਰੋਨ ਸਕੈਨ ਵਿੱਚ ਮਦਦ ਕਰ ਸਕਦਾ ਹਾਂ।',
+    'Tamil': 'வணக்கம்! உங்கள் பயிர், மண் வளம் மற்றும் ட்ரோன் ஸ்கேன் குறித்து உதவுகிறேன்.',
     'Telugu':
         'నమస్కారం! మీ పంటలు, నేల ఆరోగ్యం, డ్రోన్ స్కాన్‌లలో సహాయం చేస్తాను.',
-    'Kannada':
-        'ನಮಸ್ಕಾರ! ನಿಮ್ಮ ಬೆಳೆ, ಮಣ್ಣು ಮತ್ತು ಡ್ರೋನ್ ಸ್ಕ್ಯಾನ್ ಕುರಿತು ಸಹಾಯ ಮಾಡುತ್ತೇನೆ.',
+    'Kannada': 'ನಮಸ್ಕಾರ! ನಿಮ್ಮ ಬೆಳೆ, ಮಣ್ಣು ಮತ್ತು ಡ್ರೋನ್ ಸ್ಕ್ಯಾನ್ ಕುರಿತು ಸಹಾಯ ಮಾಡುತ್ತೇನೆ.',
   };
 
   @override
@@ -126,8 +128,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
 
     _revealController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 720
-      ),
+      duration: const Duration(milliseconds: 720),
       reverseDuration: const Duration(milliseconds: 480),
     );
     _revealAnimation = CurvedAnimation(
@@ -190,10 +191,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     try {
       await _audioPlayer.stop();
       final audio = await _sarvamService
-          .textToSpeech(
-            text: trimmedText,
-            languageCode: languageCode,
-          )
+          .textToSpeech(text: trimmedText, languageCode: languageCode)
           .timeout(const Duration(seconds: 30));
       if (!mounted || requestId != _speechRequestId) return;
       if (audio == null || audio.isEmpty) {
@@ -414,6 +412,12 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       orElse: () => _languages.first,
     );
 
+    // Crop adding is handled locally first so it never asks for a field and
+    // still works when the backend is slow or offline.
+    if (await _handleLocalCropVoice(spokenText, appState, language)) {
+      return;
+    }
+
     final localNav = _detectLocalNavigation(spokenText);
     if (localNav != null) {
       await _speakEnglish('Opening .', language);
@@ -445,12 +449,16 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       // Network/config failures fall back to the old offline helper. Real
       // backend rejections (e.g. missing migration, validation) are spoken so
       // the farmer knows the action was not saved.
-      final canFallback = e.isNetwork ||
+      final canFallback =
+          e.isNetwork ||
           e.statusCode == null ||
           e.statusCode == 404 ||
           e.statusCode == 405;
       if (!canFallback) {
-        await _speakEnglish('I could not complete that. ${e.message}', language);
+        await _speakEnglish(
+          'I could not complete that. ${e.message}',
+          language,
+        );
         return;
       }
     } catch (_) {
@@ -462,6 +470,182 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     }
 
     await _handleLegacyLocalInput(spokenText, appState, language);
+  }
+
+  bool _isCropPhrase(String s) {
+    final lower = s.toLowerCase().trim();
+    if (lower.isEmpty) return false;
+    if (lower.contains('crop health') ||
+        lower.contains('my crop') ||
+        lower.contains('water map')) {
+      return false;
+    }
+    if (lower.contains('field') ||
+        lower.contains('plot') ||
+        lower.contains('farm')) {
+      return false;
+    }
+    final hasVerb = RegExp(
+      r'\b(add|create|new|record|register|sow|sowed|sown|plant|planted)\b',
+    ).hasMatch(lower);
+    if (!hasVerb) return false;
+    final hasCropWord = RegExp(r'\bcrop\b|\bfasal\b|\bfasl\b').hasMatch(lower);
+    final hasCropName = RegExp(
+      r'\b(wheat|rice|paddy|maize|corn|cotton|soybean|soya|sugarcane|potato|tomato|onion|gram|chickpea|lentil|mustard|groundnut|peanut|bajra|jowar|barley|millet|banana|mango|grapes|turmeric|chilli|chili|okra|brinjal|cabbage|cauliflower|beans|pea|peas|sesame|castor|sunflower|jute|tea|coffee|rubber|ginger)\b',
+    ).hasMatch(lower);
+    return hasCropWord || hasCropName;
+  }
+
+  String _cleanVoiceCropName(String text) {
+    var value = text.trim();
+    value = value.replaceFirst(
+      RegExp(
+        r'^(?:it is|it\x27s|its|the crop is|crop is|i grow|growing|we grow|add|create|new|please)\s+',
+        caseSensitive: false,
+      ),
+      '',
+    );
+    value = value.replaceFirst(RegExp(r'\s+crop$', caseSensitive: false), '');
+    value = value.replaceAll(RegExp(r'[^A-Za-z ]'), ' ').trim();
+    if (value.isEmpty) return '';
+    final lower = value.toLowerCase();
+    if (const {
+      'crop',
+      'a',
+      'an',
+      'the',
+      'new',
+      'skip',
+      'cancel',
+      'yes',
+      'no',
+    }.contains(lower)) {
+      return '';
+    }
+    return value
+        .split(RegExp(r'\s+'))
+        .map(
+          (w) => w.isEmpty
+              ? w
+              : '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}',
+        )
+        .join(' ');
+  }
+
+  String? _extractVoiceCropName(String text) {
+    final patterns = <RegExp>[
+      RegExp(
+        r'\b(?:add|create|new|record|register)\s+(?:a\s+|an\s+|new\s+)?crop\s+(?:of\s+|named\s+|called\s+)?([A-Za-z][A-Za-z ]{1,40})',
+        caseSensitive: false,
+      ),
+      RegExp(
+        r'\b(?:add|create|sow|sowed|sown|plant|planted|record|register)\s+(?:a\s+|an\s+|new\s+)?([A-Za-z][A-Za-z ]{1,40}?)\s+crop\b',
+        caseSensitive: false,
+      ),
+      RegExp(
+        r'\b(?:add|sow|sowed|sown|plant|planted)\s+(?:a\s+|an\s+|new\s+)?(wheat|rice|paddy|maize|corn|cotton|soybean|soya|sugarcane|potato|tomato|onion|gram|chickpea|lentil|mustard|groundnut|peanut|bajra|jowar|barley|millet|banana|mango|grapes|turmeric|chilli|chili|okra|brinjal|cabbage|cauliflower|beans|pea|peas|sesame|castor|sunflower|jute|tea|coffee|rubber|ginger)\b',
+        caseSensitive: false,
+      ),
+    ];
+    for (final pattern in patterns) {
+      final match = pattern.firstMatch(text);
+      if (match == null) continue;
+      var raw = match.group(1) ?? '';
+      raw = raw.replaceFirst(
+        RegExp(
+          r'\s+(?:in|to|on|for|at|today|now|tomorrow|please)$',
+          caseSensitive: false,
+        ),
+        '',
+      );
+      final cleaned = _cleanVoiceCropName(raw);
+      if (cleaned.isNotEmpty) return cleaned;
+    }
+    return null;
+  }
+
+  Future<void> _saveVoiceCrop(
+    String crop,
+    AppState appState,
+    LanguageOption language,
+  ) async {
+    final title = _cleanVoiceCropName(crop);
+    if (title.isEmpty) {
+      await _speakEnglish(
+        'Please tell me the crop name. For example wheat, rice or potato.',
+        language,
+      );
+      return;
+    }
+    final plotName = '$title plot';
+    final today = DateTime.now().toIso8601String().split('T').first;
+    try {
+      await appState.addField(
+        CropField(
+          id: '',
+          name: plotName,
+          fieldNumber: appState.fields.length + 1,
+          userName: appState.currentProfile?.name,
+          crop: title,
+          area: 0.404686,
+          areaUnit: 'hectares',
+          sowingDate: today,
+          cropStage: 'Germination',
+          healthScore: 72,
+          prevHealthScore: 70,
+          lastScanDate: today,
+          moistureStatus: 'NORMAL',
+          zones: const [],
+          sensors: const [],
+          activeAlerts: const [],
+          location: null,
+        ),
+      );
+      _addCropStep = 'idle';
+      await _speakEnglish('$title crop added to $plotName.', language);
+    } catch (e) {
+      await _speakEnglish(
+        'I could not save $title crop. ${e.toString().replaceFirst("Exception: ", "")}',
+        language,
+      );
+    }
+  }
+
+  Future<bool> _handleLocalCropVoice(
+    String spokenText,
+    AppState appState,
+    LanguageOption language,
+  ) async {
+    final lower = spokenText.toLowerCase().trim();
+    if (_addCropStep == 'ask_crop') {
+      if (lower == 'cancel' || lower == 'stop' || lower == 'no') {
+        _addCropStep = 'idle';
+        await _speakEnglish('Crop adding cancelled.', language);
+        return true;
+      }
+      final crop = _cleanVoiceCropName(spokenText);
+      if (crop.isEmpty) {
+        await _speakEnglish(
+          'Please tell me the crop name. For example wheat, rice or potato.',
+          language,
+        );
+        return true;
+      }
+      await _saveVoiceCrop(crop, appState, language);
+      return true;
+    }
+    if (!_isCropPhrase(spokenText)) return false;
+    final extracted = _extractVoiceCropName(spokenText);
+    if (extracted != null) {
+      await _saveVoiceCrop(extracted, appState, language);
+      return true;
+    }
+    _addCropStep = 'ask_crop';
+    await _speakEnglish(
+      'Which crop do you want to add? For example wheat, rice, potato or tomato.',
+      language,
+    );
+    return true;
   }
 
   Future<Map<String, dynamic>?> _requestAgentReply(
@@ -508,7 +692,9 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     String originalMessage = '',
   }) async {
     final intent = (data['intent'] ?? '').toString();
-    final rawReply = (data['reply'] ?? data['reply_text'] ?? '').toString().trim();
+    final rawReply = (data['reply'] ?? data['reply_text'] ?? '')
+        .toString()
+        .trim();
     final commands = _extractAgentCommands(data);
     final requiresConfirmation = data['requires_confirmation'] == true;
     final confirmation = data['confirmation'];
@@ -531,13 +717,19 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
           final execData = ApiService.asMap(res['data']);
           _agentContext = null;
           await _refreshAgentData(appState);
-          final msg = (execData['message'] ?? res['message'] ?? rawReply).toString();
-          final moved = await _navigateFromAgent(_extractAgentCommands(execData.isNotEmpty ? execData : data));
+          final msg = (execData['message'] ?? res['message'] ?? rawReply)
+              .toString();
+          final moved = await _navigateFromAgent(
+            _extractAgentCommands(execData.isNotEmpty ? execData : data),
+          );
           if (moved) return;
           await _speakEnglish(msg.isEmpty ? 'Saved.' : msg, language);
           return;
         } catch (e) {
-          await _speakEnglish('I could not save that. ${e.toString().replaceFirst("Exception: ", "")}', language);
+          await _speakEnglish(
+            'I could not save that. ${e.toString().replaceFirst("Exception: ", "")}',
+            language,
+          );
           return;
         }
       }
@@ -546,8 +738,8 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     final reply = rawReply.isEmpty ? 'Done.' : rawReply;
     final hasResult = data['result'] != null;
     final writeIntents = {'CREATE_FIELD', 'CREATE_CROP', 'UPDATE_CROP'};
-    final completedWrite = hasResult ||
-        (writeIntents.contains(intent) && !requiresConfirmation);
+    final completedWrite =
+        hasResult || (writeIntents.contains(intent) && !requiresConfirmation);
 
     if (completedWrite) {
       await _refreshAgentData(appState);
@@ -570,9 +762,27 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     if (action != 'create_field' && action != 'create_crop') return false;
     final lower = originalMessage.toLowerCase();
     const triggers = [
-      'add', 'create', 'new', 'register', 'make', 'banao', 'bana', 'jodo',
-      'जोड़', 'बना', 'बनाओ', 'नया', 'नई', 'शेत', 'खेत', 'plot', 'field',
-      'crop', 'fasal', 'फसल', 'पीक',
+      'add',
+      'create',
+      'new',
+      'register',
+      'make',
+      'banao',
+      'bana',
+      'jodo',
+      'जोड़',
+      'बना',
+      'बनाओ',
+      'नया',
+      'नई',
+      'शेत',
+      'खेत',
+      'plot',
+      'field',
+      'crop',
+      'fasal',
+      'फसल',
+      'पीक',
     ];
     return triggers.any((t) => lower.contains(t));
   }
@@ -605,17 +815,56 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
   _LocalNav? _detectLocalNavigation(String text) {
     final s = text.toLowerCase().trim();
     bool hasAny(List<String> words) => words.any((w) => s.contains(w));
-    final isNav = hasAny(['open', 'go to', 'show', 'take me', 'navigate', 'खोल', 'दिखा', 'जा', 'खुले']);
-    final direct = hasAny(['home', 'dashboard', 'profile', 'my fields', 'crop health', 'my crop', 'water map']);
+    final isNav = hasAny([
+      'open',
+      'go to',
+      'show',
+      'take me',
+      'navigate',
+      'खोल',
+      'दिखा',
+      'जा',
+      'खुले',
+    ]);
+    final direct = hasAny([
+      'home',
+      'dashboard',
+      'profile',
+      'my fields',
+      'crop health',
+      'my crop',
+      'water map',
+    ]);
     if (!isNav && !direct) return null;
-    if (hasAny(['crop health', 'my crop', 'crop', 'suggestion', 'water map', 'health map', 'फसल', 'पीक'])) {
-      if (hasAny(['add', 'create', 'new', 'register', 'जोड़', 'बना', 'नया', 'लगा', 'बो'])) return null;
+    if (hasAny([
+      'crop health',
+      'my crop',
+      'crop',
+      'suggestion',
+      'water map',
+      'health map',
+      'फसल',
+      'पीक',
+    ])) {
+      if (hasAny([
+        'add',
+        'create',
+        'new',
+        'register',
+        'जोड़',
+        'बना',
+        'नया',
+        'लगा',
+        'बो',
+      ]))
+        return null;
       return const _LocalNav(2, 'Crop Health');
     }
     if (hasAny(['my field', 'fields', 'field', 'खेत', 'शेत'])) {
       // avoid catching "add field" as navigation
-      if (hasAny(['add', 'create', 'new', 'register', 'जोड़', 'बना', 'नया'])) return null;
-      return const _LocalNav(1, 'My Fields');
+      if (hasAny(['add', 'create', 'new', 'register', 'जोड़', 'बना', 'नया']))
+        return null;
+      return const _LocalNav(1, 'Add Crop');
     }
     if (hasAny(['profile', 'account', 'setting', 'प्रोफाइल'])) {
       return const _LocalNav(3, 'Profile');
@@ -663,7 +912,10 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     return text;
   }
 
-  Future<void> _speakEnglish(String replyEnglish, LanguageOption language) async {
+  Future<void> _speakEnglish(
+    String replyEnglish,
+    LanguageOption language,
+  ) async {
     final localized = await _translateReply(replyEnglish, language.code);
     await _playSpeech(localized, language.code);
   }
@@ -676,7 +928,46 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     final lower = spokenText.toLowerCase();
     String replyEnglish = '';
 
-    if (_addFieldStep == 'idle' &&
+    if (_addCropStep == 'idle' &&
+        _addFieldStep == 'idle' &&
+        _bookingStep == 'idle' &&
+        (lower.contains('add crop') ||
+            lower.contains('add a crop') ||
+            lower.contains('new crop') ||
+            lower.contains('create crop') ||
+            lower.contains('crop add') ||
+            lower.contains('register crop'))) {
+      _addCropStep = 'ask_crop';
+      replyEnglish = 'Which crop do you want to add? For example wheat, rice, potato or tomato.';
+    } else if (_addCropStep == 'ask_crop') {
+      _newCropName = _cleanVoiceCropName(spokenText);
+      _newCropPlotName = _newCropName.isEmpty
+          ? 'Crop plot'
+          : '$_newCropName plot';
+      final newField = CropField(
+        id: '',
+        name: _newCropPlotName,
+        fieldNumber: appState.fields.length + 1,
+        userName: appState.currentProfile?.name,
+        crop: _newCropName,
+        area: 0.404686,
+        areaUnit: 'hectares',
+        sowingDate: DateTime.now().toIso8601String().split('T').first,
+        cropStage: 'Germination',
+        healthScore: 72,
+        prevHealthScore: 70,
+        lastScanDate: DateTime.now().toIso8601String().split('T').first,
+        moistureStatus: 'NORMAL',
+        zones: const [],
+        sensors: const [],
+        activeAlerts: const [],
+        location: null,
+      );
+      await appState.addField(newField);
+      replyEnglish =
+          'Crop $_newCropName has been added to $_newCropPlotName successfully!';
+      _addCropStep = 'idle';
+    } else if (_addFieldStep == 'idle' &&
         _bookingStep == 'idle' &&
         (lower.contains('add field') ||
             lower.contains('add a field') ||
@@ -699,8 +990,9 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       replyEnglish = 'What is the area of $_newFieldName in acres?';
     } else if (_addFieldStep == 'ask_area') {
       final numMatch = RegExp(r'(\d+(?:\.\d+)?)').firstMatch(spokenText);
-      _newFieldArea =
-          numMatch != null ? (double.tryParse(numMatch.group(1)!) ?? 2.0) : 2.0;
+      _newFieldArea = numMatch != null
+          ? (double.tryParse(numMatch.group(1)!) ?? 2.0)
+          : 2.0;
       _addFieldStep = 'ask_location';
       replyEnglish = 'What is the location or village name for $_newFieldName?';
     } else if (_addFieldStep == 'ask_location') {
@@ -789,10 +1081,12 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
           lower.contains('हां') ||
           lower.contains('होय') ||
           lower.contains('ठीक')) {
-        final fieldName =
-            _bookingFieldName.isNotEmpty ? _bookingFieldName : 'your field';
+        final fieldName = _bookingFieldName.isNotEmpty
+            ? _bookingFieldName
+            : 'your field';
         final now = DateTime.now();
-        final bookingDt = lower.contains('tomorrow') ||
+        final bookingDt =
+            lower.contains('tomorrow') ||
                 _bookingDate.toLowerCase().contains('tomorrow') ||
                 _bookingDate.contains('कल')
             ? now.add(const Duration(days: 1))
@@ -818,7 +1112,8 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
         lower.contains('soil report') ||
         lower.contains('मिट्टी') ||
         lower.contains('मृदा')) {
-      final targetField = _matchField(spokenText, appState.fields) ??
+      final targetField =
+          _matchField(spokenText, appState.fields) ??
           (appState.fields.isNotEmpty ? appState.fields.first : null);
       final cards = targetField != null
           ? appState.getCardsForField(targetField.id)
@@ -846,8 +1141,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
         lower.contains('स्टोर') ||
         lower.contains('खाद') ||
         lower.contains('बीज')) {
-      replyEnglish =
-          'Nearby agricultural stores on the Stores map: 1. Agri Input Store for Seeds and Fertilizer. 2. Farm Supply Center for Tools and Irrigation. 3. Village Krushi Seva Kendra for Crop protection and Seeds.';
+      replyEnglish = 'Nearby agricultural stores on the Stores map: 1. Agri Input Store for Seeds and Fertilizer. 2. Farm Supply Center for Tools and Irrigation. 3. Village Krushi Seva Kendra for Crop protection and Seeds.';
     } else if (lower.contains('report') ||
         lower.contains('wrong') ||
         lower.contains('problem') ||
@@ -857,11 +1151,11 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
         lower.contains('समस्या') ||
         lower.contains('रिपोर्ट') ||
         lower.contains('सुझाव')) {
-      final targetField = _matchField(spokenText, appState.fields) ??
+      final targetField =
+          _matchField(spokenText, appState.fields) ??
           (appState.fields.isNotEmpty ? appState.fields.first : null);
       if (targetField == null) {
-        replyEnglish =
-            'You do not have any fields added yet. Say "add field" to register your first field.';
+        replyEnglish = 'You do not have any fields added yet. Say "add field" to register your first field.';
       } else {
         final problemZones = targetField.zones
             .where((z) => z.risk.toLowerCase() != 'none')
@@ -887,10 +1181,9 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
 
   Widget _buildQuickActions() {
     final items = const [
-      ('Open Crop', 'open crop health'),
-      ('My Fields', 'open my fields'),
-      ('Add Field', 'add field'),
+      ('Crop Health', 'open crop health'),
       ('Add Crop', 'add crop'),
+      ('Book Drone', 'book drone'),
       ('Profile', 'open profile'),
     ];
     return Wrap(
@@ -900,11 +1193,14 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       children: [
         for (final item in items)
           ActionChip(
-            label: Text(item., style: const TextStyle(color: Colors.white, fontSize: 12)),
+            label: Text(
+              item.$1,
+              style: const TextStyle(color: Colors.white, fontSize: 12),
+            ),
             backgroundColor: Colors.white.withValues(alpha: 0.10),
             side: BorderSide(color: Colors.white.withValues(alpha: 0.20)),
             onPressed: () async {
-              await _handleUserVoiceInput(item.);
+              await _handleUserVoiceInput(item.$2);
             },
           ),
       ],
@@ -932,7 +1228,9 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
           .where((t) => t.isNotEmpty && t != 'field' && t != 'feild')
           .toList();
       for (final token in tokens) {
-        final pattern = RegExp(r'(?:^|\s)' + RegExp.escape(token) + r'(?:$|\s)');
+        final pattern = RegExp(
+          r'(?:^|\s)' + RegExp.escape(token) + r'(?:$|\s)',
+        );
         if (pattern.hasMatch(lower)) {
           return f;
         }
@@ -987,7 +1285,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                       colors: [
                         _bgMidDark,
                         _bgDeepDark,
-                        const Color(0xFF000700),
+                        const Color(0xFF020814),
                       ],
                       stops: const [0.0, 0.58, 1.0],
                     ),
@@ -995,7 +1293,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                 ),
               ),
 
-              // 2. Smooth Gemini-style bottom light-green radial glow
+              // 2. Smooth Gemini-style bottom blue radial glow
               Positioned.fill(
                 child: AnimatedBuilder(
                   animation: _glowController,
@@ -1008,8 +1306,8 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                     final baseOpacity = !_isSpeakerOn
                         ? 0.10
                         : _isAiSpeaking
-                            ? (0.50 + 0.14 * pulse)
-                            : (0.35 + 0.08 * pulse);
+                        ? (0.50 + 0.14 * pulse)
+                        : (0.35 + 0.08 * pulse);
 
                     return IgnorePointer(
                       child: Stack(
@@ -1025,9 +1323,11 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                                   radius: 1.15 + 0.10 * pulse,
                                   colors: [
                                     _glowGreenLight.withValues(
-                                        alpha: baseOpacity),
+                                      alpha: baseOpacity,
+                                    ),
                                     _glowGreenMid.withValues(
-                                        alpha: baseOpacity * 0.55),
+                                      alpha: baseOpacity * 0.55,
+                                    ),
                                     Colors.transparent,
                                   ],
                                   stops: const [0.0, 0.48, 1.0],
@@ -1035,7 +1335,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                               ),
                             ),
                           ),
-                          // Secondary counter-drifting mint lobe
+                          // Secondary counter-drifting light-blue lobe
                           Align(
                             alignment: Alignment.bottomCenter,
                             child: Container(
@@ -1045,10 +1345,11 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                                   center: Alignment(driftX2, 1.22),
                                   radius: 0.95,
                                   colors: [
-                                    const Color(0xFF86EFAC).withValues(
-                                        alpha: baseOpacity * 0.75),
+                                    const Color(0xFF93C5FD)
+                                        .withValues(alpha: baseOpacity * 0.75),
                                     _glowGreenLight.withValues(
-                                        alpha: baseOpacity * 0.35),
+                                      alpha: baseOpacity * 0.35,
+                                    ),
                                     Colors.transparent,
                                   ],
                                   stops: const [0.0, 0.45, 1.0],
@@ -1067,7 +1368,8 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                                   end: Alignment.topCenter,
                                   colors: [
                                     _glowGreenLight.withValues(
-                                        alpha: baseOpacity * 0.65),
+                                      alpha: baseOpacity * 0.65,
+                                    ),
                                     Colors.transparent,
                                   ],
                                 ),
@@ -1084,8 +1386,10 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
               // 3. Minimal Foreground Voice UI
               SafeArea(
                 child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 12,
+                  ),
                   child: Column(
                     children: [
                       // TOP BAR: Language trigger (left) & Close X (right)
@@ -1108,8 +1412,10 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                               return FadeTransition(
                                 opacity: animation,
                                 child: ScaleTransition(
-                                  scale: Tween<double>(begin: 0.92, end: 1.0)
-                                      .animate(animation),
+                                  scale: Tween<double>(
+                                    begin: 0.92,
+                                    end: 1.0,
+                                  ).animate(animation),
                                   child: child,
                                 ),
                               );
@@ -1119,7 +1425,8 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                                 : Padding(
                                     key: const ValueKey('voice_transcript'),
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 14),
+                                      horizontal: 14,
+                                    ),
                                     child: Column(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
@@ -1213,8 +1520,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                     final item = _languages[index];
                     final isSelected = index == _focusedLanguageIndex;
                     final distance = (index - _focusedLanguageIndex).abs();
-                    final opacity =
-                        (1.0 - (distance * 0.30)).clamp(0.20, 1.0);
+                    final opacity = (1.0 - (distance * 0.30)).clamp(0.20, 1.0);
 
                     return GestureDetector(
                       behavior: HitTestBehavior.opaque,
@@ -1251,7 +1557,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                                   item.name,
                                   style: TextStyle(
                                     color: isSelected
-                                        ? const Color(0xFF86EFAC)
+                                        ? const Color(0xFF93C5FD)
                                         : Colors.white30,
                                     fontSize: 13,
                                     fontWeight: FontWeight.w500,
@@ -1279,10 +1585,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
               gradient: const LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [
-                  Color(0xFF4ADE80),
-                  Color(0xFF16A34A),
-                ],
+                colors: [Color(0xFF60A5FA), Color(0xFF2563EB)],
               ),
               border: Border.all(
                 color: Colors.white.withValues(alpha: 0.55),
@@ -1384,9 +1687,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
               height: 42,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.14),
-                ),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
               ),
               child: const Icon(
                 Icons.close_rounded,
@@ -1498,123 +1799,126 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
               Stack(
                 alignment: Alignment.center,
                 children: [
-              Transform.scale(
-                scale: ringScale,
-                child: Container(
-                  width: 84,
-                  height: 84,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: (_isAiSpeaking ? Colors.white : _glowGreenLight)
-                        .withValues(alpha: _isSpeakerOn ? 0.12 : 0.04),
+                  Transform.scale(
+                    scale: ringScale,
+                    child: Container(
+                      width: 84,
+                      height: 84,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: (_isAiSpeaking ? Colors.white : _glowGreenLight)
+                            .withValues(alpha: _isSpeakerOn ? 0.12 : 0.04),
+                      ),
+                    ),
+                  ),
+                  ClipOval(
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 260),
+                        curve: Curves.easeOutBack,
+                        width: 74,
+                        height: 74,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: _isAiSpeaking
+                                ? [
+                                    Colors.white.withValues(alpha: 0.95),
+                                    Colors.white.withValues(alpha: 0.82),
+                                  ]
+                                : [
+                                    _glowGreenLight.withValues(alpha: 0.92),
+                                    const Color(0xFF2563EB),
+                                  ],
+                          ),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.65),
+                            width: 1.6,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color:
+                                  (_isAiSpeaking
+                                          ? Colors.white
+                                          : _glowGreenLight)
+                                      .withValues(alpha: 0.32),
+                              blurRadius: 18,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
+                        ),
+                        child: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 220),
+                          transitionBuilder: (child, anim) => ScaleTransition(
+                            scale: anim,
+                            child: FadeTransition(opacity: anim, child: child),
+                          ),
+                          child: _isLoadingSpeech
+                              ? const SizedBox(
+                                  key: ValueKey('loading_speech'),
+                                  width: 28,
+                                  height: 28,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.5,
+                                    color: _bgDeepDark,
+                                  ),
+                                )
+                              : _isAiSpeaking
+                              ? const Icon(
+                                  Icons.stop_rounded,
+                                  key: ValueKey('stop_ai'),
+                                  color: _bgDeepDark,
+                                  size: 32,
+                                )
+                              : const Icon(
+                                  Icons.volume_up_rounded,
+                                  key: ValueKey('play_voice'),
+                                  color: _bgDeepDark,
+                                  size: 31,
+                                ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.28),
                   ),
                 ),
-              ),
-              ClipOval(
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 260),
-                    curve: Curves.easeOutBack,
-                    width: 74,
-                    height: 74,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: _isAiSpeaking
-                            ? [
-                                Colors.white.withValues(alpha: 0.95),
-                                Colors.white.withValues(alpha: 0.82),
-                              ]
-                            : [
-                                _glowGreenLight.withValues(alpha: 0.92),
-                                const Color(0xFF16A34A),
-                              ],
-                      ),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.65),
-                        width: 1.6,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: (_isAiSpeaking
-                                  ? Colors.white
-                                  : _glowGreenLight)
-                              .withValues(alpha: 0.32),
-                          blurRadius: 18,
-                          offset: const Offset(0, 6),
-                        ),
-                      ],
-                    ),
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 220),
-                      transitionBuilder: (child, anim) => ScaleTransition(
-                        scale: anim,
-                        child: FadeTransition(opacity: anim, child: child),
-                      ),
-                      child: _isLoadingSpeech
-                          ? const SizedBox(
-                              key: ValueKey('loading_speech'),
-                              width: 28,
-                              height: 28,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.5,
-                                color: _bgDeepDark,
-                              ),
-                            )
-                          : _isAiSpeaking
-                          ? const Icon(
-                              Icons.stop_rounded,
-                              key: ValueKey('stop_ai'),
-                              color: _bgDeepDark,
-                              size: 32,
-                            )
-                          : const Icon(
-                              Icons.volume_up_rounded,
-                              key: ValueKey('play_voice'),
-                              color: _bgDeepDark,
-                              size: 31,
-                            ),
-                    ),
+                child: Text(
+                  _isListening
+                      ? 'Stop Listening'
+                      : _isLoadingSpeech
+                      ? 'Loading...'
+                      : _isAiSpeaking
+                      ? 'Stop Speaking'
+                      : 'Start Speaking',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.28),
-              ),
-            ),
-            child: Text(
-              _isListening
-                  ? 'Stop Listening'
-                  : _isLoadingSpeech
-                      ? 'Loading...'
-                      : _isAiSpeaking
-                          ? 'Stop Speaking'
-                          : 'Start Speaking',
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+        );
       },
     );
   }
-
 }
 
 class BottomCircleRevealClipper extends CustomClipper<Path> {
@@ -1630,9 +1934,7 @@ class BottomCircleRevealClipper extends CustomClipper<Path> {
     final currentRadius = maxRadius * progress;
 
     return Path()
-      ..addOval(
-        Rect.fromCircle(center: center, radius: currentRadius),
-      );
+      ..addOval(Rect.fromCircle(center: center, radius: currentRadius));
   }
 
   @override

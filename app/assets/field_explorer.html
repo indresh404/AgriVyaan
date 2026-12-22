@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>AgriVyaan Field Explorer</title>
+  <link rel="stylesheet" href="/maplibre-gl.css">
+  <script src="/maplibre-gl.js"></script>
+  <style>
+    html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: #0b1b2b; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
+    .maplibregl-ctrl-attrib { font-size: 9px; }
+    .maplibregl-ctrl-bottom-right { margin-bottom: 8px; }
+
+    .field-label {
+      background: rgba(8, 25, 40, 0.82);
+      color: #d9f6ff;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .2px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(0, 229, 255, .55);
+      white-space: nowrap;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(0,0,0,.35);
+    }
+    .corner-label {
+      background: rgba(255,255,255,.92);
+      color: #103247;
+      font-size: 9px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 999px;
+      border: 2px solid #00c2e0;
+      cursor: pointer;
+    }
+    .node-marker {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: pointer;
+      transform: translateY(-3px);
+    }
+    .node-dot {
+      width: 24px;
+      height: 24px;
+      border-radius: 50% 50% 50% 6px;
+      border: 2px solid #ffffff;
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 800;
+      box-shadow: 0 2px 6px rgba(0,0,0,.45);
+      transform: rotate(-45deg);
+    }
+    .node-dot span { transform: rotate(45deg); }
+    .node-name {
+      margin-top: 2px;
+      max-width: 92px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 9px;
+      font-weight: 700;
+      color: #ffffff;
+      background: rgba(8, 25, 40, .78);
+      padding: 1px 5px;
+      border-radius: 6px;
+    }
+    .user-marker { position: relative; width: 30px; height: 30px; }
+    .user-arrow {
+      position: absolute; inset: 0; display: grid; place-items: center;
+      color: #00e5ff; font-size: 22px; text-shadow: 0 0 5px #000;
+      transition: transform .15s linear;
+    }
+    .user-dot {
+      position: absolute; left: 9px; top: 9px; width: 12px; height: 12px;
+      border-radius: 50%; background: #0a84ff; border: 2px solid #fff;
+      box-shadow: 0 0 0 6px rgba(10,132,255,.25);
+    }
+    .dest-marker {
+      width: 26px; height: 26px; border-radius: 50%;
+      background: #ffd54f; color: #4a3200;
+      display: grid; place-items: center; font-size: 14px; font-weight: 800;
+      border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.5);
+    }
+    #hint {
+      position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
+      background: rgba(8,25,40,.86); color: #e6f7ff; padding: 6px 12px;
+      border-radius: 999px; font-size: 11px; font-weight: 600;
+      border: 1px solid rgba(0,229,255,.4); display: none; z-index: 5;
+      pointer-events: none; white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+<div id="map"></div>
+<div id="hint">Tap the map to place the point</div>
+<script>
+(function () {
+  const post = (payload) => {
+    try { ExplorerBridge.postMessage(JSON.stringify(payload)); } catch (_) {}
+  };
+
+  const state = {
+    fields: [],
+    nodes: [],
+    layers: {
+      boundary: true, corners: true, nodes: true,
+      suspicious: true, water: true, healthy: true, custom: true, labels: true
+    },
+    base: 'satellite',
+    editing: false,
+    fieldMarkers: [],
+    cornerMarkers: [],
+    nodeMarkers: [],
+    destination: null,
+    user: null,
+    map: null
+  };
+
+  const map = new maplibregl.Map({
+    container: 'map',
+    style: '/style.json',
+    center: [82.1837, 25.9517],
+    zoom: 17,
+    pitch: 0,
+    bearing: 0,
+    antialias: true,
+    attributionControl: false,
+    dragRotate: false,
+    pitchWithRotate: false,
+    touchPitch: false
+  });
+  state.map = map;
+
+  map.addControl(new maplibregl.NavigationControl({ showCompass: true, visualizePitch: false }), 'top-right');
+  map.addControl(new maplibregl.ScaleControl({ maxWidth: 90, unit: 'metric' }), 'bottom-left');
+  map.addControl(new maplibregl.AttributionControl({
+    compact: true,
+    customAttribution: 'Imagery © Esri, Maxar, Earthstar Geographics · MapLibre'
+  }), 'bottom-right');
+  map.doubleClickZoom.disable();
+
+  const emptyFC = { type: 'FeatureCollection', features: [] };
+
+  function ensureSources() {
+    if (!map.getSource('fields')) {
+      map.addSource('fields', { type: 'geojson', data: emptyFC });
+      map.addLayer({
+        id: 'fields-fill', type: 'fill', source: 'fields',
+        paint: { 'fill-color': '#00c2ff', 'fill-opacity': 0.22 }
+      });
+      map.addLayer({
+        id: 'fields-line', type: 'line', source: 'fields',
+        paint: { 'line-color': '#00e5ff', 'line-width': 3.4, 'line-opacity': 1 }
+      });
+    }
+    if (!map.getSource('node-areas')) {
+      map.addSource('node-areas', { type: 'geojson', data: emptyFC });
+      const areaLayers = [
+        ['areas-suspicious', 'suspicious'],
+        ['areas-water', 'water'],
+        ['areas-healthy', 'healthy'],
+        ['areas-custom', 'custom']
+      ];
+      areaLayers.forEach(([id, group]) => {
+        map.addLayer({
+          id: id, type: 'fill', source: 'node-areas',
+          filter: ['==', ['get', 'group'], group],
+          paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.30 }
+        });
+        map.addLayer({
+          id: id + '-line', type: 'line', source: 'node-areas',
+          filter: ['==', ['get', 'group'], group],
+          paint: { 'line-color': ['get', 'color'], 'line-width': 1.6, 'line-opacity': 0.85 }
+        });
+      });
+    }
+    if (!map.getSource('route')) {
+      map.addSource('route', { type: 'geojson', data: emptyFC });
+      map.addLayer({
+        id: 'route-line', type: 'line', source: 'route',
+        paint: { 'line-color': '#ffd54f', 'line-width': 3, 'line-dasharray': [2, 1.4] }
+      });
+    }
+    if (!map.getSource('accuracy')) {
+      map.addSource('accuracy', { type: 'geojson', data: emptyFC });
+      map.addLayer({
+        id: 'accuracy-fill', type: 'fill', source: 'accuracy',
+        paint: { 'fill-color': '#0a84ff', 'fill-opacity': 0.14 }
+      });
+    }
+  }
+
+  function circlePolygon(lng, lat, radiusM, steps) {
+    const points = [];
+    const distX = radiusM / (111320 * Math.cos(lat * Math.PI / 180));
+    const distY = radiusM / 110540;
+    for (let i = 0; i <= steps; i++) {
+      const theta = (i / steps) * Math.PI * 2;
+      points.push([lng + distX * Math.cos(theta), lat + distY * Math.sin(theta)]);
+    }
+    return { type: 'Polygon', coordinates: [points] };
+  }
+
+  function setLayerVisibility() {
+    const L = state.layers;
+    const set = (id, visible) => {
+      if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none');
+    };
+    set('fields-fill', L.boundary);
+    set('fields-line', L.boundary);
+    ['suspicious', 'water', 'healthy', 'custom'].forEach((group) => {
+      const visible = L[group];
+      set('areas-' + group, visible);
+      set('areas-' + group + '-line', visible);
+    });
+    state.fieldMarkers.forEach((entry) => {
+      entry.el.style.display = L.labels ? 'block' : 'none';
+    });
+    state.cornerMarkers.forEach((entry) => {
+      entry.el.style.display = L.corners ? 'block' : 'none';
+    });
+    state.nodeMarkers.forEach((entry) => {
+      const group = entry.group;
+      const areaEnabled = group === 'healthy' || group === 'custom' ? L[group] : L[group];
+      entry.el.style.display = (L.nodes && areaEnabled) ? 'flex' : 'none';
+    });
+  }
+
+  function addFieldLabels() {
+    state.fieldMarkers.forEach((entry) => entry.marker.remove());
+    state.fieldMarkers = [];
+    state.fields.forEach((field) => {
+      if (!field.centroid) return;
+      const el = document.createElement('div');
+      el.className = 'field-label';
+      el.textContent = field.name + ' · ' + field.acres.toFixed(2) + ' ac';
+      el.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        post({ type: 'fieldTap', id: field.id });
+      });
+      const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' })
+        .setLngLat([field.centroid.lng, field.centroid.lat])
+        .addTo(map);
+      state.fieldMarkers.push({ el: el, marker: marker, id: field.id });
+    });
+  }
+
+  function addCornerMarkers() {
+    state.cornerMarkers.forEach((entry) => entry.marker.remove());
+    state.cornerMarkers = [];
+    state.fields.forEach((field) => {
+      (field.corners || []).forEach((corner, index) => {
+        const el = document.createElement('div');
+        el.className = 'corner-label';
+        el.textContent = corner.name || ('C' + (index + 1));
+        el.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          post({
+            type: 'cornerTap', fieldId: field.id, index: index,
+            name: corner.name || ('Corner ' + (index + 1)),
+            lat: corner.position.lat, lng: corner.position.lng
+          });
+        });
+        const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
+          .setLngLat([corner.position.lng, corner.position.lat])
+          .addTo(map);
+        state.cornerMarkers.push({ el: el, marker: marker });
+      });
+    });
+  }
+
+  function nodeSymbol(category) {
+    switch (category) {
+      case 'disease': return 'D';
+      case 'pest': return 'P';
+      case 'lowVegetation': return 'L';
+      case 'suspicious': return '!';
+      case 'water': return 'W';
+      case 'healthy': return '✓';
+      default: return '•';
+    }
+  }
+
+  function addNodeMarkers() {
+    state.nodeMarkers.forEach((entry) => entry.marker.remove());
+    state.nodeMarkers = [];
+    const areaFeatures = [];
+    state.nodes.forEach((node) => {
+      const el = document.createElement('div');
+      el.className = 'node-marker';
+      el.innerHTML =
+        '<div class="node-dot" style="background:' + node.color + '"><span>' +
+        nodeSymbol(node.category) + '</span></div>' +
+        '<div class="node-name">' + escapeHtml(node.name) + '</div>';
+      el.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        post({ type: 'nodeTap', id: node.id });
+      });
+      const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' })
+        .setLngLat([node.lng, node.lat])
+        .addTo(map);
+      state.nodeMarkers.push({ el: el, marker: marker, group: node.group, id: node.id });
+
+      if (node.isArea) {
+        areaFeatures.push({
+          type: 'Feature',
+          properties: { id: node.id, group: node.group, color: node.color },
+          geometry: circlePolygon(node.lng, node.lat, node.radius || 8, 40)
+        });
+      }
+    });
+    const source = map.getSource('node-areas');
+    if (source) source.setData({ type: 'FeatureCollection', features: areaFeatures });
+    setLayerVisibility();
+  }
+
+  function escapeHtml(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function setDestination(lat, lng, name) {
+    state.destination = { lat: lat, lng: lng, name: name || 'Destination' };
+    let el = document.getElementById('dest-marker-el');
+    if (!state.destMarker) {
+      el = document.createElement('div');
+      el.className = 'dest-marker';
+      el.textContent = '★';
+      state.destMarker = new maplibregl.Marker({ element: el, anchor: 'center' })
+        .setLngLat([lng, lat])
+        .addTo(map);
+    } else {
+      state.destMarker.setLngLat([lng, lat]);
+    }
+    updateRoute();
+  }
+
+  function clearDestination() {
+    state.destination = null;
+    if (state.destMarker) { state.destMarker.remove(); state.destMarker = null; }
+    const source = map.getSource('route');
+    if (source) source.setData(emptyFC);
+  }
+
+  function updateRoute() {
+    const source = map.getSource('route');
+    if (!source) return;
+    if (!state.destination || !state.user) { source.setData(emptyFC); return; }
+    source.setData({
+      type: 'FeatureCollection',
+      features: [{
+        type: 'Feature', properties: {},
+        geometry: {
+          type: 'LineString',
+          coordinates: [
+            [state.user.lng, state.user.lat],
+            [state.destination.lng, state.destination.lat]
+          ]
+        }
+      }]
+    });
+  }
+
+  function setUser(lat, lng, accuracy, heading) {
+    state.user = { lat: lat, lng: lng };
+    if (!state.userMarker) {
+      const el = document.createElement('div');
+      el.className = 'user-marker';
+      el.innerHTML = '<div class="user-arrow" id="user-arrow">➤</div><div class="user-dot"></div>';
+      state.userMarker = new maplibregl.Marker({ element: el, anchor: 'center' })
+        .setLngLat([lng, lat])
+        .addTo(map);
+      state.userArrow = el.querySelector('#user-arrow');
+    } else {
+      state.userMarker.setLngLat([lng, lat]);
+    }
+    if (state.userArrow && heading != null && !isNaN(heading)) {
+      state.userArrow.style.transform = 'rotate(' + heading + 'deg)';
+    }
+    const accSource = map.getSource('accuracy');
+    if (accSource) {
+      const radius = Math.max(3, Number(accuracy) || 0);
+      accSource.setData({
+        type: 'FeatureCollection',
+        features: [{
+          type: 'Feature', properties: {},
+          geometry: circlePolygon(lng, lat, radius, 36)
+        }]
+      });
+    }
+    updateRoute();
+  }
+
+  function fitField(fieldId) {
+    const field = state.fields.find((f) => f.id === fieldId) || state.fields[0];
+    if (!field) return;
+    const bounds = new maplibregl.LngLatBounds();
+    (field.boundary || []).forEach((p) => bounds.extend([p.lng, p.lat]));
+    (field.corners || []).forEach((c) => bounds.extend([c.position.lng, c.position.lat]));
+    if (!bounds.isEmpty()) {
+      const sw = bounds.getSouthWest();
+      const ne = bounds.getNorthEast();
+      const latPad = Math.max((ne.lat - sw.lat) * 0.12, 0.0003);
+      const lngPad = Math.max((ne.lng - sw.lng) * 0.12, 0.0003);
+      map.setMaxBounds([
+        [sw.lng - lngPad, sw.lat - latPad],
+        [ne.lng + lngPad, ne.lat + latPad]
+      ]);
+      map.fitBounds(bounds, { padding: { top: 74, bottom: 170, left: 38, right: 38 }, duration: 700, maxZoom: 19 });
+    }
+  }
+
+  function fieldGeoJson(fields) {
+    return {
+      type: 'FeatureCollection',
+      features: fields.map((field) => {
+        const coords = field.boundary.map((p) => [p.lng, p.lat]);
+        if (coords.length > 0) coords.push(coords[0]);
+        return {
+          type: 'Feature',
+          properties: { id: field.id, name: field.name },
+          geometry: { type: 'Polygon', coordinates: [coords] }
+        };
+      }).filter((f) => f.geometry.coordinates[0].length > 3)
+    };
+  }
+
+  window.explorerApi = {
+    setFields(fields) {
+      state.fields = fields || [];
+      const source = map.getSource('fields');
+      if (source) source.setData(fieldGeoJson(state.fields));
+      addFieldLabels();
+      addCornerMarkers();
+      setLayerVisibility();
+    },
+    setNodes(nodes) {
+      state.nodes = nodes || [];
+      addNodeMarkers();
+    },
+    setUser,
+    setDestination,
+    clearDestination,
+    setLayer(key, visible) {
+      state.layers[key] = visible;
+      setLayerVisibility();
+    },
+    setBase(mode) {
+      state.base = mode;
+      const sat = mode === 'satellite' ? 'visible' : 'none';
+      const osm = mode === 'streets' ? 'visible' : 'none';
+      if (map.getLayer('sat')) map.setLayoutProperty('sat', 'visibility', sat);
+      if (map.getLayer('labels')) map.setLayoutProperty('labels', 'visibility', sat);
+      if (map.getLayer('osm')) map.setLayoutProperty('osm', 'visibility', osm);
+    },
+    fitField,
+    zoomTo(lat, lng, zoom) {
+      map.flyTo({ center: [lng, lat], zoom: zoom || 18, duration: 650 });
+    },
+    setEditing(enabled) {
+      state.editing = !!enabled;
+      map.getCanvas().style.cursor = enabled ? 'crosshair' : '';
+      const hint = document.getElementById('hint');
+      hint.style.display = enabled ? 'block' : 'none';
+    },
+    setLabels(show) {
+      state.layers.labels = show;
+      setLayerVisibility();
+    },
+    getView() {
+      const c = map.getCenter();
+      return { lat: c.lat, lng: c.lng, zoom: map.getZoom() };
+    }
+  };
+
+  map.on('load', () => {
+    ensureSources();
+    post({ type: 'ready' });
+  });
+  map.on('error', (e) => {
+    // Tile download failures are normal when offline; the boundary and field
+    // notes still render on the dark base layer. Only report a fatal map error.
+    if (e && (e.sourceId || e.tile)) return;
+    if (e && e.error) post({ type: 'mapError', message: String(e.error.message || e.error) });
+  });
+  map.on('click', (e) => {
+    post({ type: 'mapTap', lat: e.lngLat.lat, lng: e.lngLat.lng });
+  });
+  map.on('moveend', () => {
+    const c = map.getCenter();
+    post({ type: 'viewChanged', lat: c.lat, lng: c.lng, zoom: map.getZoom() });
+  });
+  window.addEventListener('resize', () => map.resize());
+})();
+</script>
+</body>
+</html>

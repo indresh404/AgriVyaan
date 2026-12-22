@@ -127,7 +127,6 @@ MONTHS = {
 }
 
 CROP_FLOW = [
-    ("field_id", True),
     ("crop_name", True),
     ("variety", False),
     ("sowing_date", False),
@@ -585,10 +584,10 @@ def _ask_slot(intent: str, slot: str, slots: dict, fields: List[dict], crops: Li
             ctx = _fresh_context()
             commands.append({"type": "navigate", "route": "fields"})
             return _response(
-                reply="You do not have any fields saved yet. Please add a field first from the My Fields tab, then ask me again.",
+                reply="You do not have any plots saved yet. Add a crop from the Add Crop tab, then ask me again.",
                 intent=intent, context=ctx, ui_commands=commands,
             )
-        question = f"Which field is this for?{_list_fields_text(fields)} Reply with the field name or number."
+        question = f"Which plot is this for?{_list_fields_text(fields)} Reply with the plot name or number."
     elif slot == "crop_name":
         question = "What crop are you growing? For example: wheat, rice, maize, potato or tomato."
     elif slot == "variety":
@@ -637,9 +636,9 @@ def _build_confirmation(intent: str, slots: dict, fields: List[dict], context: d
 
     if intent == "CREATE_CROP":
         field = next((f for f in fields if str(f.get("fieldid")) == str(slots.get("field_id"))), None)
-        fname = field.get("name") if field else f"field {slots.get('field_id')}"
+        fname = field.get("name") if field else None
         payload = {
-            "field_id": int(slots["field_id"]),
+            "field_id": int(field["fieldid"]) if field else None,
             "crop_name": slots["crop_name"],
             "variety": slots.get("variety"),
             "sowing_date": slots.get("sowing_date"),
@@ -650,7 +649,7 @@ def _build_confirmation(intent: str, slots: dict, fields: List[dict], context: d
         parts = [f"add crop '{payload['crop_name']}'"]
         if payload.get("variety"):
             parts[0] += f" ({payload['variety']})"
-        parts.append(f"to {fname}")
+        parts.append(f"to {fname}" if fname else f"to a new plot '{payload['crop_name']} plot'")
         if payload.get("sowing_date"):
             parts.append(f"sown {_format_date_human(payload.get('sowing_date'))}")
         if payload.get("expected_harvest_date"):
@@ -901,7 +900,7 @@ def _apply_answer(slot: str, message: str, slots: dict, fields: List[dict], crop
     if slot == "crop_name":
         cleaned = re.sub(
             r"^(?:it is|it's|its|the crop is|crop is|grow|growing|i grow|i am growing|i'm growing|we grow)\s+",
-            "", s, flags=re.IGNORECASE,
+            "", text, flags=re.IGNORECASE,
         ).strip(" .!?,")
         if not cleaned or _is_skip(message) or len(cleaned) > 100:
             return False, "Please tell me the crop name, for example wheat, rice or potato."
@@ -1068,6 +1067,29 @@ def execute_action(action: str, payload: Dict[str, Any], user: AuthUser) -> dict
         }
 
     if action == "create_crop":
+        payload = dict(payload)
+        new_plot_name: Optional[str] = None
+        if not payload.get("field_id"):
+            # Direct crop adding: no field question. Create a simple plot for
+            # this crop automatically, matching the Add Crop tab behaviour.
+            crop_label = str(payload.get("crop_name") or "").strip() or "Crop"
+            new_plot_name = f"{crop_label} plot"
+            field_row = {
+                "fid": user.fid,
+                "name": new_plot_name,
+                "lat": None,
+                "long": None,
+                "area_ha": 1.0,
+                "crop_type": crop_label,
+                "variety": payload.get("variety"),
+                "planting_date": payload.get("sowing_date"),
+                "boundary_geojson": None,
+                "h3_index": None,
+            }
+            field_res = DB().table("fields").insert(field_row).execute()
+            if not field_res.data:
+                raise AgentFlowError("Failed to create a plot for the crop.", "db_error")
+            payload["field_id"] = field_res.data[0].get("fieldid")
         data = CropCreate(**payload)
         field = assert_farmer_owns_field(user, data.field_id)
         row = {
@@ -1143,7 +1165,11 @@ def execute_action(action: str, payload: Dict[str, Any], user: AuthUser) -> dict
         return {
             "action": action,
             "data": created,
-            "message": f"Crop '{created.get('crop_name')}' saved to {field.get('name') or 'your field'}.",
+            "message": (
+                f"Crop '{created.get('crop_name')}' added to new plot '{new_plot_name}'."
+                if new_plot_name
+                else f"Crop '{created.get('crop_name')}' saved to {field.get('name') or 'your field'}."
+            ),
             "ui_command": {"type": "navigate", "route": "fields", "params": {"field_id": data.field_id}},
         }
 
@@ -1396,10 +1422,10 @@ def _handle_navigate(msg: str, extra: dict) -> dict:
             break
     if not chosen:
         return _response(
-            reply="Which screen should I open? You can say Home, My Fields, Voice AI, Suggestions or Profile.",
+            reply="Which screen should I open? You can say Home, Add Crop, Voice AI, Crop Health or Profile.",
             intent="NAVIGATE_TO_SCREEN", context=_fresh_context(), extra=extra,
         )
-    labels = {"home": "Home", "fields": "My Fields", "voice": "Voice AI", "suggestions": "Crop Health", "profile": "Profile"}
+    labels = {"home": "Home", "fields": "Add Crop", "voice": "Voice AI", "suggestions": "Crop Health", "profile": "Profile"}
     return _response(
         reply=f"Opening {labels[chosen]}.",
         intent="NAVIGATE_TO_SCREEN",
@@ -1412,7 +1438,7 @@ def _handle_navigate(msg: str, extra: dict) -> dict:
 def _handle_view_fields(user: AuthUser, extra: dict) -> dict:
     fields = _get_user_fields(user)
     if not fields:
-        reply = "You have no fields saved yet. Say 'add field' and I can create one with you."
+        reply = "You have no plots saved yet. Say 'add crop' and I can create one with you."
     else:
         lines = [f"{i + 1}. {f.get('name') or 'Unnamed'} (ID {f.get('fieldid')})" + (f" - {f.get('area_ha')} ha" if f.get("area_ha") not in (None, "") else "") for i, f in enumerate(fields)]
         reply = f"You have {len(fields)} field(s): " + "; ".join(lines) + "."

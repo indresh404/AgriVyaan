@@ -50,9 +50,9 @@ class _DroneDashboardScreenState extends State<DroneDashboardScreen> {
     });
   }
 
-  void _onBookService() {
+  void _onBookService(AppState appState) {
     HapticFeedback.mediumImpact();
-    _pushScreen(const ScansScreen());
+    ScansScreen.showRequestScanModal(context, appState);
   }
 
   void _pushScreen(Widget target) {
@@ -216,11 +216,9 @@ class _DroneDashboardScreenState extends State<DroneDashboardScreen> {
                           const SizedBox(height: 20),
 
                           _PrimaryGlassCta(
-                            label: 'Next: Book Service',
-                            onTap: _onBookService,
+                            label: 'Book a drone service',
+                            onTap: () => _onBookService(appState),
                           ),
-                          const SizedBox(height: 16),
-                          _buildSoilHealthCard(appState),
                         ],
                       ),
                     ),

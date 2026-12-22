@@ -1,4 +1,4 @@
-﻿import 'package:audioplayers/audioplayers.dart';
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 
 import '../models/backend_models.dart';
@@ -6,7 +6,7 @@ import '../models/models.dart';
 import '../services/app_shell_controller.dart';
 import '../services/app_state.dart';
 import '../services/sarvam_service.dart';
-import 'ai_insights_screen.dart';
+import 'field_explorer_screen.dart';
 
 class CropHealthScreen extends StatefulWidget {
   const CropHealthScreen({super.key});
@@ -63,18 +63,32 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F8F2),
+      backgroundColor: const Color(0xFFF5F8FF),
       appBar: AppBar(
         backgroundColor: Colors.white,
-        foregroundColor: const Color(0xFF163A24),
+        foregroundColor: const Color(0xFF0B1F3A),
         elevation: 0,
-        title: const Text('My Crop', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: const Text(
+          'Crop Health',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
         actions: [
-          IconButton(tooltip: 'AI insights', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AiInsightsScreen())), icon: const Icon(Icons.auto_graph_rounded)),
+          IconButton(
+            tooltip: 'Selected crop map',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const FieldExplorerScreen()),
+            ),
+            icon: const Icon(Icons.map_outlined),
+          ),
           IconButton(
             tooltip: 'Explain by voice',
-            onPressed: selected == null ? null : () => _explainByVoice(selected!, appState),
-            icon: Icon(_speaking ? Icons.stop_circle_outlined : Icons.volume_up_outlined),
+            onPressed: selected == null
+                ? null
+                : () => _explainByVoice(selected!, appState),
+            icon: Icon(
+              _speaking ? Icons.stop_circle_outlined : Icons.volume_up_outlined,
+            ),
           ),
           IconButton(
             tooltip: 'Refresh',
@@ -88,10 +102,11 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
           children: [
-            _buildIntroCard(appState),
-            const SizedBox(height: 12),
             if (appState.isLoadingData && fields.isEmpty)
-              const Padding(padding: EdgeInsets.symmetric(vertical: 40), child: Center(child: CircularProgressIndicator()))
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 40),
+                child: Center(child: CircularProgressIndicator()),
+              )
             else if (selected == null)
               _buildNoFieldCard(context)
             else ...[
@@ -103,8 +118,6 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
               const SizedBox(height: 12),
               _buildMapCard(selected),
               const SizedBox(height: 12),
-              _buildActionsCard(selected),
-              const SizedBox(height: 12),
               _buildSuggestionsCard(context, selected, appState),
             ],
           ],
@@ -113,82 +126,166 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
     );
   }
 
-  Widget _buildIntroCard(AppState appState) {
-    final name = appState.currentProfile?.name ?? 'Farmer';
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [Color(0xFF1E6F43), Color(0xFF4CAF50)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Namaste, $name', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 6),
-            const Text('Check crop health, see 2D field map, know where to water/spray, and hear suggestions.', style: TextStyle(color: Color(0xFFEAF7EE), height: 1.35)),
-          ]),
-        ),
-        const SizedBox(width: 12),
-        Container(width: 54, height: 54, decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(16)), child: const Icon(Icons.spa_rounded, color: Colors.white, size: 30)),
-      ]),
-    );
-  }
-
   Widget _buildNoFieldCard(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFDCE8D8))),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('No field added yet', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF163A24))),
-        const SizedBox(height: 8),
-        const Text('Add your field in My Fields, or use voice: "Add field North Plot with wheat in 2 acres".', style: TextStyle(color: Color(0xFF4F6658), height: 1.4)),
-        const SizedBox(height: 14),
-        ElevatedButton.icon(onPressed: () => AppShellController.tabIndex.value = 1, icon: const Icon(Icons.add_location_alt_outlined), label: const Text('Go to My Fields'), style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1E6F43), foregroundColor: Colors.white)),
-      ]),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFDBE7F8)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'No crop added yet',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF0B1F3A),
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Add your crop in the Add Crop tab.',
+            style: TextStyle(color: Color(0xFF5B6B82), height: 1.4),
+          ),
+          const SizedBox(height: 14),
+          ElevatedButton.icon(
+            onPressed: () => AppShellController.tabIndex.value = 1,
+            icon: const Icon(Icons.add_location_alt_outlined),
+            label: const Text('Go to Add Crop'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF0A66FF),
+              foregroundColor: Colors.white,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   Widget _buildFieldSelector(List<CropField> fields, CropField selected) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFDCE8D8))),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFDBE7F8)),
+      ),
       child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(value: selected.id, isExpanded: true, icon: const Icon(Icons.keyboard_arrow_down_rounded), items: fields.map((f) => DropdownMenuItem(value: f.id, child: Text(f.name, overflow: TextOverflow.ellipsis))).toList(), onChanged: (v) => setState(() => _selectedFieldId = v)),
+        child: DropdownButton<String>(
+          value: selected.id,
+          isExpanded: true,
+          icon: const Icon(Icons.keyboard_arrow_down_rounded),
+          items: fields
+              .map(
+                (f) => DropdownMenuItem(
+                  value: f.id,
+                  child: Text(f.name, overflow: TextOverflow.ellipsis),
+                ),
+              )
+              .toList(),
+          onChanged: (v) => setState(() => _selectedFieldId = v),
+        ),
       ),
     );
   }
 
   Widget _buildCropSummaryCard(CropField field, AppState appState) {
     final crop = _cropForField(appState, field);
-    final cropName = (crop?.cropName.isNotEmpty == true ? crop!.cropName : (field.crop.isNotEmpty ? field.crop : 'No crop added'));
+    final cropName = (crop?.cropName.isNotEmpty == true
+        ? crop!.cropName
+        : (field.crop.isNotEmpty ? field.crop : 'No crop added'));
     final variety = crop?.variety;
     final stage = crop?.growthStage ?? field.cropStage;
     final sowing = crop?.sowingDate ?? field.sowingDate;
     final days = _daysSince(sowing);
     final health = field.healthScore;
-    final healthLabel = health >= 75 ? 'Good' : health >= 50 ? 'Watch' : 'Needs action';
-    final healthColor = health >= 75 ? const Color(0xFF2E7D32) : health >= 50 ? const Color(0xFFF9A825) : const Color(0xFFD84315);
+    final healthLabel = health >= 75
+        ? 'Good'
+        : health >= 50
+        ? 'Watch'
+        : 'Needs action';
+    final healthColor = health >= 75
+        ? const Color(0xFF0A66FF)
+        : health >= 50
+        ? const Color(0xFFF9A825)
+        : const Color(0xFFD84315);
     return _card(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Current crop', style: TextStyle(color: Color(0xFF5E7266), fontSize: 12, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 4),
-            Text(variety != null && variety.isNotEmpty ? '$cropName ($variety)' : cropName, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Color(0xFF163A24))),
-          ])),
-          _statusChip(healthLabel, healthColor, health >= 75 ? Icons.check_circle : health >= 50 ? Icons.visibility : Icons.warning_amber_rounded),
-        ]),
-        const SizedBox(height: 14),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          _metricChip(Icons.square_foot, 'Area', '${field.area.toStringAsFixed(field.area % 1 == 0 ? 0 : 1)} ${field.areaUnit}'),
-          _metricChip(Icons.grass, 'Stage', stage.isEmpty ? 'Not set' : stage),
-          _metricChip(Icons.calendar_today, 'Sowing', sowing.isEmpty ? 'Not set' : sowing),
-          _metricChip(Icons.timelapse, 'Days', days == null ? 'Unknown' : '$days days'),
-          _metricChip(Icons.favorite, 'Health', '$health / 100'),
-          _metricChip(Icons.water_drop, 'Moisture', field.moistureStatus),
-        ]),
-      ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Current crop',
+                      style: TextStyle(
+                        color: Color(0xFF5B6B82),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      variety != null && variety.isNotEmpty
+                          ? '$cropName ($variety)'
+                          : cropName,
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF0B1F3A),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              _statusChip(
+                healthLabel,
+                healthColor,
+                health >= 75
+                    ? Icons.check_circle
+                    : health >= 50
+                    ? Icons.visibility
+                    : Icons.warning_amber_rounded,
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _metricChip(
+                Icons.square_foot,
+                'Area',
+                '${field.area.toStringAsFixed(field.area % 1 == 0 ? 0 : 1)} ${field.areaUnit}',
+              ),
+              _metricChip(
+                Icons.grass,
+                'Stage',
+                stage.isEmpty ? 'Not set' : stage,
+              ),
+              _metricChip(
+                Icons.calendar_today,
+                'Sowing',
+                sowing.isEmpty ? 'Not set' : sowing,
+              ),
+              _metricChip(
+                Icons.timelapse,
+                'Days',
+                days == null ? 'Unknown' : '$days days',
+              ),
+              _metricChip(Icons.favorite, 'Health', '$health / 100'),
+              _metricChip(Icons.water_drop, 'Moisture', field.moistureStatus),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -206,82 +303,217 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
           return Icons.water_drop_outlined;
       }
     }
+
     return _card(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Row(children: [Icon(Icons.touch_app_outlined, color: Color(0xFF1E6F43)), SizedBox(width: 8), Expanded(child: Text('Current soil condition', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF163A24))))]),
-        const SizedBox(height: 6),
-        const Text('Tap the current field condition. The map and suggestions update automatically.', style: TextStyle(color: Color(0xFF5E7266))),
-        const SizedBox(height: 12),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final option in options)
-            ChoiceChip(
-              avatar: Icon(iconFor(option), size: 18, color: _soilCondition == option ? Colors.white : const Color(0xFF1E6F43)),
-              label: Text(option),
-              selected: _soilCondition == option,
-              selectedColor: const Color(0xFF1E6F43),
-              labelStyle: TextStyle(color: _soilCondition == option ? Colors.white : const Color(0xFF163A24), fontWeight: FontWeight.w600),
-              onSelected: (_) => setState(() => _soilCondition = option),
-            ),
-        ]),
-      ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.touch_app_outlined, color: Color(0xFF0A66FF)),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Current soil condition',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF0B1F3A),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Tap the current field condition. The map and suggestions update automatically.',
+            style: TextStyle(color: Color(0xFF5B6B82)),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final option in options)
+                ChoiceChip(
+                  avatar: Icon(
+                    iconFor(option),
+                    size: 18,
+                    color: _soilCondition == option
+                        ? Colors.white
+                        : const Color(0xFF0A66FF),
+                  ),
+                  label: Text(option),
+                  selected: _soilCondition == option,
+                  selectedColor: const Color(0xFF0A66FF),
+                  labelStyle: TextStyle(
+                    color: _soilCondition == option
+                        ? Colors.white
+                        : const Color(0xFF0B1F3A),
+                    fontWeight: FontWeight.w600,
+                  ),
+                  onSelected: (_) => setState(() => _soilCondition = option),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
   Widget _buildMapCard(CropField field) {
     final zones = _zonesForDisplay(field);
-    final waterZones = zones.where((z) => z.action == ZoneAction.water).toList();
+    final waterZones = zones
+        .where((z) => z.action == ZoneAction.water)
+        .toList();
     final pestZones = zones.where((z) => z.action == ZoneAction.spray).toList();
     return _card(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Row(children: [Icon(Icons.grid_on_rounded, color: Color(0xFF1E6F43)), SizedBox(width: 8), Expanded(child: Text('2D field map', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF163A24))))]),
-        const SizedBox(height: 6),
-        Text(
-          waterZones.isEmpty && pestZones.isEmpty
-              ? 'Field looks stable. Keep monitoring.'
-              : '${waterZones.length} zone(s) need water, ${pestZones.length} zone(s) need pest/Pest/Check.',
-          style: const TextStyle(color: Color(0xFF5E7266), height: 1.35),
-        ),
-        const SizedBox(height: 14),
-        AspectRatio(
-          aspectRatio: 1,
-          child: Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: const Color(0xFF7B5A44), borderRadius: BorderRadius.circular(16)),
-            child: GridView.builder(
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 8, crossAxisSpacing: 8, childAspectRatio: 1.05),
-              itemCount: zones.length,
-              itemBuilder: (context, i) => _zoneCell(zones[i]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.grid_on_rounded, color: Color(0xFF0A66FF)),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Selected crop map',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF0B1F3A),
+                  ),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const FieldExplorerScreen(),
+                  ),
+                ),
+                icon: const Icon(Icons.open_in_full_rounded, size: 16),
+                label: const Text('Open map'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            waterZones.isEmpty && pestZones.isEmpty
+                ? 'Field looks stable. Keep monitoring.'
+                : '${waterZones.length} zone(s) need water, ${pestZones.length} zone(s) need pest check.',
+            style: const TextStyle(color: Color(0xFF5B6B82), height: 1.35),
+          ),
+          const SizedBox(height: 14),
+          AspectRatio(
+            aspectRatio: 1.35,
+            child: Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0B1F3A),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: GridView.builder(
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  childAspectRatio: 1.05,
+                ),
+                itemCount: zones.length,
+                itemBuilder: (context, i) => _zoneCell(zones[i]),
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 12),
-        const Wrap(spacing: 10, runSpacing: 8, children: [
-          _LegendDot(color: Color(0xFFD84315), label: 'Water now'),
-          _LegendDot(color: Color(0xFFF9A825), label: 'Pest/Pest/Check'),
-          _LegendDot(color: Color(0xFF43A047), label: 'Healthy'),
-          _LegendDot(color: Color(0xFF1E88E5), label: 'Too wet/drain'),
-        ]),
-        const SizedBox(height: 12),
-        ...zones.map(_zoneTile),
-      ]),
+          const SizedBox(height: 12),
+          const Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            children: [
+              _LegendDot(color: Color(0xFFD84315), label: 'Water now'),
+              _LegendDot(color: Color(0xFFF9A825), label: 'Pest/Check'),
+              _LegendDot(color: Color(0xFF43A047), label: 'Healthy'),
+              _LegendDot(color: Color(0xFF1E88E5), label: 'Too wet/drain'),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ...zones.map(_zoneTile),
+        ],
+      ),
     );
   }
 
   Widget _zoneCell(_ZoneView z) {
     final color = z.color;
-    final icon = z.action == ZoneAction.water ? Icons.water_drop : z.action == ZoneAction.spray ? Icons.bug_report : z.action == ZoneAction.drain ? Icons.waves : Icons.check_circle;
+    final icon = z.action == ZoneAction.water
+        ? Icons.water_drop
+        : z.action == ZoneAction.spray
+        ? Icons.bug_report
+        : z.action == ZoneAction.drain
+        ? Icons.waves
+        : Icons.check_circle;
     return Container(
       decoration: BoxDecoration(
-        gradient: LinearGradient(colors: [color.withValues(alpha: 0.95), color.withValues(alpha: 0.70)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+        gradient: LinearGradient(
+          colors: [
+            color.withValues(alpha: 0.95),
+            color.withValues(alpha: 0.70),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.75), width: 1.2),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.75),
+          width: 1.2,
+        ),
       ),
-      child: Stack(children: [
-        Positioned(left: 8, top: 8, child: Text(z.name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12))),
-        Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(icon, color: Colors.white, size: 28), const SizedBox(height: 4), Text(z.actionLabel, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 11))])),
-        Positioned(right: 8, bottom: 8, child: Text('${z.moisture.round()}%', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700))),
-      ]),
+      child: Stack(
+        children: [
+          Positioned(
+            left: 8,
+            top: 8,
+            child: Text(
+              z.name,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w800,
+                fontSize: 12,
+              ),
+            ),
+          ),
+          Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, color: Colors.white, size: 28),
+                const SizedBox(height: 4),
+                Text(
+                  z.actionLabel,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Positioned(
+            right: 8,
+            bottom: 8,
+            child: Text(
+              '${z.moisture.round()}%',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -290,105 +522,264 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(12), border: Border.all(color: color.withValues(alpha: 0.25))),
-      child: Row(children: [
-        Icon(z.action == ZoneAction.water ? Icons.water_drop : z.action == ZoneAction.spray ? Icons.bug_report : z.action == ZoneAction.drain ? Icons.waves : Icons.eco, color: color, size: 20),
-        const SizedBox(width: 10),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(z.name, style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF163A24))), Text(z.message, style: const TextStyle(fontSize: 12, color: Color(0xFF5E7266)))])),
-        Text('${z.moisture.round()}%', style: TextStyle(fontWeight: FontWeight.w800, color: color)),
-      ]),
-    );
-  }
-
-  Widget _buildActionsCard(CropField field) {
-    final zones = _zonesForDisplay(field);
-    final water = zones.where((z) => z.action == ZoneAction.water).map((z) => z.name).join(', ');
-    final spray = zones.where((z) => z.action == ZoneAction.spray).map((z) => z.name).join(', ');
-    final drain = zones.where((z) => z.action == ZoneAction.drain).map((z) => z.name).join(', ');
-    return _card(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Row(children: [Icon(Icons.checklist_rounded, color: Color(0xFF1E6F43)), SizedBox(width: 8), Expanded(child: Text('What to do now', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF163A24))))]),
-        const SizedBox(height: 10),
-        _actionRow(Icons.water_drop, const Color(0xFFD84315), 'Water', water.isEmpty ? 'No water-stress zone right now.' : 'Irrigate: $water.'),
-        _actionRow(Icons.bug_report, const Color(0xFFF9A825), 'Pest/Spray', spray.isEmpty ? 'No spray zone marked now. Scout leaves before spraying.' : 'Check/spray only: $spray.'),
-        _actionRow(Icons.waves, const Color(0xFF1E88E5), 'Drainage', drain.isEmpty ? 'No waterlogging zone.' : 'Improve drainage: $drain.'),
-        _actionRow(Icons.volume_up, const Color(0xFF2E7D32), 'Voice', 'Tap speaker icon to hear full field explanation.'),
-      ]),
-    );
-  }
-
-  Widget _actionRow(IconData icon, Color color, String title, String text) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(icon, color: color, size: 20),
-        const SizedBox(width: 10),
-        Expanded(child: RichText(text: TextSpan(style: const TextStyle(color: Color(0xFF4F6658), height: 1.35, fontSize: 13), children: [TextSpan(text: '$title: ', style: TextStyle(color: color, fontWeight: FontWeight.w800)), TextSpan(text: text)]))),
-      ]),
-    );
-  }
-
-  Widget _buildSuggestionsCard(BuildContext context, CropField field, AppState appState) {
-    final suggestions = appState.suggestions.where((s) => s.status == 'open' && (s.fieldId == null || s.fieldId.toString() == field.id)).toList();
-    final derived = _derivedSuggestions(field, appState);
-    final items = [...derived, ...suggestions.map((s) => _DerivedSuggestion(title: s.title, detail: s.description, priority: s.priority, icon: Icons.tips_and_updates_outlined))];
-    return _card(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          const Icon(Icons.lightbulb_outline, color: Color(0xFFF9A825)),
-          const SizedBox(width: 8),
-          const Expanded(child: Text('Suggestions', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF163A24)))),
-          TextButton(
-            onPressed: () async {
-              try {
-                final count = await appState.generateSuggestions();
-                if (!context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(count > 0 ? '$count new suggestion(s) created.' : 'Suggestions updated.')));
-              } catch (e) {
-                if (!context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not generate suggestions: $e')));
-              }
-            },
-            child: const Text('Refresh'),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            z.action == ZoneAction.water
+                ? Icons.water_drop
+                : z.action == ZoneAction.spray
+                ? Icons.bug_report
+                : z.action == ZoneAction.drain
+                ? Icons.waves
+                : Icons.eco,
+            color: color,
+            size: 20,
           ),
-        ]),
-        const SizedBox(height: 4),
-        const Text('Simple next steps for this crop. Tap speaker to hear explanation.', style: TextStyle(color: Color(0xFF5E7266))),
-        const SizedBox(height: 12),
-        if (items.isEmpty)
-          const Text('No suggestions right now. Add a crop and soil report for better advice.', style: TextStyle(color: Color(0xFF5E7266)))
-        else
-          ...items.take(6).map((s) => _suggestionTile(s)),
-      ]),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  z.name,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF0B1F3A),
+                  ),
+                ),
+                Text(
+                  z.message,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFF5B6B82),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Text(
+            '${z.moisture.round()}%',
+            style: TextStyle(fontWeight: FontWeight.w800, color: color),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSuggestionsCard(
+    BuildContext context,
+    CropField field,
+    AppState appState,
+  ) {
+    final suggestions = appState.suggestions
+        .where(
+          (s) =>
+              s.status == 'open' &&
+              (s.fieldId == null || s.fieldId.toString() == field.id),
+        )
+        .toList();
+    final derived = _derivedSuggestions(field, appState);
+    final items = [
+      ...derived,
+      ...suggestions.map(
+        (s) => _DerivedSuggestion(
+          title: s.title,
+          detail: s.description,
+          priority: s.priority,
+          icon: Icons.tips_and_updates_outlined,
+        ),
+      ),
+    ];
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.lightbulb_outline, color: Color(0xFFF9A825)),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Suggestions',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF0B1F3A),
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: () async {
+                  try {
+                    final count = await appState.generateSuggestions();
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          count > 0
+                              ? '$count new suggestion(s) created.'
+                              : 'Suggestions updated.',
+                        ),
+                      ),
+                    );
+                  } catch (e) {
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Could not generate suggestions: $e'),
+                      ),
+                    );
+                  }
+                },
+                child: const Text('Refresh'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Simple next steps for this crop. Tap speaker to hear explanation.',
+            style: TextStyle(color: Color(0xFF5B6B82)),
+          ),
+          const SizedBox(height: 12),
+          if (items.isEmpty)
+            const Text(
+              'No suggestions right now. Add a crop and soil report for better advice.',
+              style: TextStyle(color: Color(0xFF5B6B82)),
+            )
+          else
+            ...items.take(6).map((s) => _suggestionTile(s)),
+        ],
+      ),
     );
   }
 
   Widget _suggestionTile(_DerivedSuggestion s) {
-    final color = s.priority == 'high' ? const Color(0xFFD84315) : s.priority == 'medium' ? const Color(0xFFF9A825) : const Color(0xFF2E7D32);
+    final color = s.priority == 'high'
+        ? const Color(0xFFD84315)
+        : s.priority == 'medium'
+        ? const Color(0xFFF9A825)
+        : const Color(0xFF0A66FF);
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.05), borderRadius: BorderRadius.circular(14), border: Border.all(color: color.withValues(alpha: 0.18))),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(s.icon, color: color, size: 20),
-        const SizedBox(width: 10),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(s.title, style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF163A24))), const SizedBox(height: 3), Text(s.detail, style: const TextStyle(fontSize: 12, color: Color(0xFF5E7266), height: 1.35))])),
-        const SizedBox(width: 8),
-        Text(s.priority.toUpperCase(), style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: color)),
-      ]),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withValues(alpha: 0.18)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(s.icon, color: color, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  s.title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF0B1F3A),
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  s.detail,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFF5B6B82),
+                    height: 1.35,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            s.priority.toUpperCase(),
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              color: color,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
-  Widget _card({required Widget child}) => Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFDCE8D8))), child: child);
+  Widget _card({required Widget child}) => Container(
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: const Color(0xFFDBE7F8)),
+    ),
+    child: child,
+  );
 
-  Widget _statusChip(String label, Color color, IconData icon) => Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 16, color: color), const SizedBox(width: 4), Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 12))]));
+  Widget _statusChip(String label, Color color, IconData icon) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 16, color: color),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: TextStyle(
+            color: color,
+            fontWeight: FontWeight.w700,
+            fontSize: 12,
+          ),
+        ),
+      ],
+    ),
+  );
 
-  Widget _metricChip(IconData icon, String label, String value) => Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8), decoration: BoxDecoration(color: const Color(0xFFF6FAF5), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFE3ECE0))), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 15, color: const Color(0xFF2E7D32)), const SizedBox(width: 6), Text('$label: ', style: const TextStyle(fontSize: 12, color: Color(0xFF5E7266))), Text(value, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF163A24)))]));
+  Widget _metricChip(IconData icon, String label, String value) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+    decoration: BoxDecoration(
+      color: const Color(0xFFF5F8FF),
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: const Color(0xFFDBE7F8)),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 15, color: const Color(0xFF0A66FF)),
+        const SizedBox(width: 6),
+        Text(
+          '$label: ',
+          style: const TextStyle(fontSize: 12, color: Color(0xFF5B6B82)),
+        ),
+        Text(
+          value,
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF0B1F3A),
+          ),
+        ),
+      ],
+    ),
+  );
 
   CropModel? _cropForField(AppState appState, CropField field) {
     final fieldId = int.tryParse(field.id);
     for (final crop in appState.crops) {
-      if (crop.status == 'active' && fieldId != null && crop.fieldId == fieldId) return crop;
+      if (crop.status == 'active' && fieldId != null && crop.fieldId == fieldId)
+        return crop;
     }
     for (final crop in appState.crops) {
       if (fieldId != null && crop.fieldId == fieldId) return crop;
@@ -404,7 +795,11 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
   }
 
   List<_ZoneView> _zonesForDisplay(CropField field) {
-    final base = field.moistureStatus.toUpperCase() == 'LOW' ? 28.0 : field.moistureStatus.toUpperCase() == 'HIGH' ? 68.0 : 46.0;
+    final base = field.moistureStatus.toUpperCase() == 'LOW'
+        ? 28.0
+        : field.moistureStatus.toUpperCase() == 'HIGH'
+        ? 68.0
+        : 46.0;
     final names = ['North zone', 'East zone', 'South zone', 'West zone'];
     final moistures = [base - 10, base + 8, base - 2, base + 14];
     return List.generate(4, (i) {
@@ -412,43 +807,139 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
       var action = ZoneAction.ok;
       var msg = 'Condition looks okay. Monitor regularly.';
       if (_soilCondition == 'Dry Soil' || _soilCondition == 'Slight Wet Soil') {
-        if (m < 35) { action = ZoneAction.water; msg = 'Low moisture. Add water to this zone first.'; }
-        else if (m < 45) { action = ZoneAction.watch; msg = 'Moisture is dropping. Check irrigation soon.'; }
-
+        if (m < 35) {
+          action = ZoneAction.water;
+          msg = 'Low moisture. Add water to this zone first.';
+        } else if (m < 45) {
+          action = ZoneAction.watch;
+          msg = 'Moisture is dropping. Check irrigation soon.';
+        }
       } else {
         // Wet Soil
-        if (m > 75) { action = ZoneAction.drain; msg = 'High moisture. Avoid watering this zone.'; }
-        else if (i == 1) { action = ZoneAction.spray; msg = 'Warm/wet area. Scout for pest or disease before spraying.'; }
+        if (m > 75) {
+          action = ZoneAction.drain;
+          msg = 'High moisture. Avoid watering this zone.';
+        } else if (i == 1) {
+          action = ZoneAction.spray;
+          msg = 'Warm/wet area. Scout for pest or disease before spraying.';
+        }
       }
       // Use existing field zone signals when available.
       if (field.zones.isNotEmpty && i < field.zones.length) {
         final z = field.zones[i];
         final status = z.status.toLowerCase();
-        if (status.contains('pest') || status.contains('disease') || status.contains('blight')) { action = ZoneAction.spray; msg = z.recommendation.isNotEmpty ? z.recommendation : 'Scout this zone and consult operator before spray.'; }
-        else if (status.contains('water') || status.contains('moisture') || z.moisture < 35) { action = ZoneAction.water; msg = z.recommendation.isNotEmpty ? z.recommendation : 'Water this zone first.'; }
+        if (status.contains('pest') ||
+            status.contains('disease') ||
+            status.contains('blight')) {
+          action = ZoneAction.spray;
+          msg = z.recommendation.isNotEmpty
+              ? z.recommendation
+              : 'Scout this zone and consult operator before spray.';
+        } else if (status.contains('water') ||
+            status.contains('moisture') ||
+            z.moisture < 35) {
+          action = ZoneAction.water;
+          msg = z.recommendation.isNotEmpty
+              ? z.recommendation
+              : 'Water this zone first.';
+        }
       }
-      final color = action == ZoneAction.water ? const Color(0xFFD84315) : action == ZoneAction.spray ? const Color(0xFFF9A825) : action == ZoneAction.drain ? const Color(0xFF1E88E5) : action == ZoneAction.watch ? const Color(0xFFFB8C00) : const Color(0xFF43A047);
-      return _ZoneView(name: names[i], moisture: m, action: action, color: color, message: msg);
+      final color = action == ZoneAction.water
+          ? const Color(0xFFD84315)
+          : action == ZoneAction.spray
+          ? const Color(0xFFF9A825)
+          : action == ZoneAction.drain
+          ? const Color(0xFF1E88E5)
+          : action == ZoneAction.watch
+          ? const Color(0xFFFB8C00)
+          : const Color(0xFF43A047);
+      return _ZoneView(
+        name: names[i],
+        moisture: m,
+        action: action,
+        color: color,
+        message: msg,
+      );
     });
   }
 
-  List<_DerivedSuggestion> _derivedSuggestions(CropField field, AppState appState) {
+  List<_DerivedSuggestion> _derivedSuggestions(
+    CropField field,
+    AppState appState,
+  ) {
     final out = <_DerivedSuggestion>[];
     final zones = _zonesForDisplay(field);
-    final water = zones.where((z) => z.action == ZoneAction.water).map((z) => z.name).join(', ');
-    final spray = zones.where((z) => z.action == ZoneAction.spray).map((z) => z.name).join(', ');
-    final drain = zones.where((z) => z.action == ZoneAction.drain).map((z) => z.name).join(', ');
-    if (water.isNotEmpty) out.add(_DerivedSuggestion(title: 'Water needed: ', detail: 'Soil condition is . Irrigate these zones first and recheck moisture.', priority: 'high', icon: Icons.water_drop));
-    if (spray.isNotEmpty) out.add(_DerivedSuggestion(title: 'Pest/scout check: ', detail: 'Check leaves in highlighted zones. Use operator advice before any spray.', priority: 'medium', icon: Icons.bug_report));
-    if (drain.isNotEmpty) out.add(_DerivedSuggestion(title: 'Drainage needed: ', detail: 'Too much water can harm roots. Pause irrigation and improve drainage.', priority: 'high', icon: Icons.waves));
+    final water = zones
+        .where((z) => z.action == ZoneAction.water)
+        .map((z) => z.name)
+        .join(', ');
+    final spray = zones
+        .where((z) => z.action == ZoneAction.spray)
+        .map((z) => z.name)
+        .join(', ');
+    final drain = zones
+        .where((z) => z.action == ZoneAction.drain)
+        .map((z) => z.name)
+        .join(', ');
+    if (water.isNotEmpty)
+      out.add(
+        _DerivedSuggestion(
+          title: 'Water needed: ',
+          detail: 'Soil condition is . Irrigate these zones first and recheck moisture.',
+          priority: 'high',
+          icon: Icons.water_drop,
+        ),
+      );
+    if (spray.isNotEmpty)
+      out.add(
+        _DerivedSuggestion(
+          title: 'Pest/scout check: ',
+          detail: 'Check leaves in highlighted zones. Use operator advice before any spray.',
+          priority: 'medium',
+          icon: Icons.bug_report,
+        ),
+      );
+    if (drain.isNotEmpty)
+      out.add(
+        _DerivedSuggestion(
+          title: 'Drainage needed: ',
+          detail: 'Too much water can harm roots. Pause irrigation and improve drainage.',
+          priority: 'high',
+          icon: Icons.waves,
+        ),
+      );
     final crop = _cropForField(appState, field);
     if (crop == null) {
-      out.add(_DerivedSuggestion(title: 'Add crop for this field', detail: 'Say by voice: "Add ${field.crop.isNotEmpty ? field.crop : 'wheat'} crop in ${field.name}". One active crop is enough.', priority: 'medium', icon: Icons.add_circle_outline));
+      out.add(
+        _DerivedSuggestion(
+          title: 'Add crop for this field',
+          detail:
+              'Say by voice: "Add ${field.crop.isNotEmpty ? field.crop : 'wheat'} crop in ${field.name}". One active crop is enough.',
+          priority: 'medium',
+          icon: Icons.add_circle_outline,
+        ),
+      );
     } else {
       final days = _daysSince(crop.sowingDate);
-      out.add(_DerivedSuggestion(title: '${crop.cropName} stage: ${crop.growthStage}', detail: days == null ? 'Update sowing date for better timing suggestions.' : '${crop.cropName} is $days day(s) since sowing. Check growth and moisture this week.', priority: 'low', icon: Icons.timeline));
+      out.add(
+        _DerivedSuggestion(
+          title: '${crop.cropName} stage: ${crop.growthStage}',
+          detail: days == null
+              ? 'Update sowing date for better timing suggestions.'
+              : '${crop.cropName} is $days day(s) since sowing. Check growth and moisture this week.',
+          priority: 'low',
+          icon: Icons.timeline,
+        ),
+      );
     }
-    out.add(_DerivedSuggestion(title: 'Soil report check', detail: 'Upload soil health card for this field to get NPK/pH based fertilizer guidance.', priority: 'low', icon: Icons.description_outlined));
+    out.add(
+      _DerivedSuggestion(
+        title: 'Soil report check',
+        detail: 'Upload soil health card for this field to get NPK/pH based fertilizer guidance.',
+        priority: 'low',
+        icon: Icons.description_outlined,
+      ),
+    );
     return out;
   }
 
@@ -459,23 +950,43 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
       return;
     }
     final zones = _zonesForDisplay(field);
-    final water = zones.where((z) => z.action == ZoneAction.water).map((z) => z.name).join(', ');
-    final spray = zones.where((z) => z.action == ZoneAction.spray).map((z) => z.name).join(', ');
-    final drain = zones.where((z) => z.action == ZoneAction.drain).map((z) => z.name).join(', ');
+    final water = zones
+        .where((z) => z.action == ZoneAction.water)
+        .map((z) => z.name)
+        .join(', ');
+    final spray = zones
+        .where((z) => z.action == ZoneAction.spray)
+        .map((z) => z.name)
+        .join(', ');
+    final drain = zones
+        .where((z) => z.action == ZoneAction.drain)
+        .map((z) => z.name)
+        .join(', ');
     final crop = _cropForField(appState, field);
-    final cropName = crop?.cropName ?? (field.crop.isEmpty ? 'your crop' : field.crop);
-    final text = 'Field ${field.name}. Crop $cropName. Health ${field.healthScore} out of 100. Current soil condition is $_soilCondition. '
+    final cropName =
+        crop?.cropName ?? (field.crop.isEmpty ? 'your crop' : field.crop);
+    final text =
+        'Field ${field.name}. Crop $cropName. Health ${field.healthScore} out of 100. Current soil condition is $_soilCondition. '
         '${water.isEmpty ? 'No zone needs water now.' : 'Water needed in $water.'} '
         '${spray.isEmpty ? 'No pest spray zone marked now.' : 'Check pest risk in $spray.'} '
         '${drain.isEmpty ? '' : 'Drainage needed in $drain.'} '
         'Please tap the soil condition button: Dry Soil, Slight Wet Soil, Wet Soil, or Too Wet. '
-        'To add field or crop, use voice and say add field or add crop. I will save it automatically.';
+        'To add a crop, use the Add Crop tab or say "add crop". I will save it automatically.';
 
     setState(() => _speaking = true);
     try {
       final lang = appState.currentLanguage;
-      final translated = lang == 'en' ? text : await _sarvam.translateText(text: text, sourceLang: 'en', targetLang: lang);
-      final audio = await _sarvam.textToSpeech(text: translated, languageCode: lang);
+      final translated = lang == 'en'
+          ? text
+          : await _sarvam.translateText(
+              text: text,
+              sourceLang: 'en',
+              targetLang: lang,
+            );
+      final audio = await _sarvam.textToSpeech(
+        text: translated,
+        languageCode: lang,
+      );
       if (audio != null && audio.isNotEmpty) {
         await _player.play(BytesSource(audio, mimeType: 'audio/wav'));
         _player.onPlayerComplete.first.then((_) {
@@ -487,7 +998,11 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
     } catch (_) {
       if (mounted) setState(() => _speaking = false);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Voice explanation unavailable right now.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Voice explanation unavailable right now.'),
+          ),
+        );
       }
     }
   }
@@ -501,7 +1016,13 @@ class _ZoneView {
   final ZoneAction action;
   final Color color;
   final String message;
-  const _ZoneView({required this.name, required this.moisture, required this.action, required this.color, required this.message});
+  const _ZoneView({
+    required this.name,
+    required this.moisture,
+    required this.action,
+    required this.color,
+    required this.message,
+  });
   String get actionLabel {
     switch (action) {
       case ZoneAction.water:
@@ -523,7 +1044,12 @@ class _DerivedSuggestion {
   final String detail;
   final String priority;
   final IconData icon;
-  const _DerivedSuggestion({required this.title, required this.detail, required this.priority, required this.icon});
+  const _DerivedSuggestion({
+    required this.title,
+    required this.detail,
+    required this.priority,
+    required this.icon,
+  });
 }
 
 class _LegendDot extends StatelessWidget {
@@ -531,7 +1057,19 @@ class _LegendDot extends StatelessWidget {
   final String label;
   const _LegendDot({required this.color, required this.label});
   @override
-  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)), const SizedBox(width: 6), Text(label, style: const TextStyle(fontSize: 12, color: Color(0xFF5E7266)))]);
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(
+        width: 10,
+        height: 10,
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      ),
+      const SizedBox(width: 6),
+      Text(
+        label,
+        style: const TextStyle(fontSize: 12, color: Color(0xFF5B6B82)),
+      ),
+    ],
+  );
 }
-
-

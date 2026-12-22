@@ -221,7 +221,7 @@ USE_PRODUCTION_BACKEND=false
 API_TIMEOUT_SECONDS=30
 ```
 
-The app has five farmer tabs — **Home, My Fields, Voice AI, Suggestions, Profile** — plus a persistent floating **Ask AI** button. All fields, crops, soil reports, suggestions and profile edits are loaded from and saved to the backend. Voice input uses on-device speech recognition; replies are shown as text and can be spoken through the backend `/agent/speak` endpoint.
+The app has farmer tabs for **Home, Add Crop, Voice AI, Crop Health and Profile**, plus a persistent floating **Ask AI** button. Booking starts from the dashboard button. All fields, crops, soil reports, suggestions and profile edits are loaded from and saved to the backend. Voice input uses on-device speech recognition; replies are shown as text and can be spoken through the backend `/agent/speak` endpoint. Tap **Skip login** to open the Monish Patil demo farm, or log in with phone `9876543210` and code `123456`.
 
 When the laptop's LAN IP changes, update `app/.env` automatically (prefers the Wi-Fi adapter, or pass `-Ip` for Ethernet):
 

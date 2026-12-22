@@ -510,7 +510,7 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Text(
-                    'Demo / Quick Access Login',
+                    'Skip login (Monish demo)',
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
                       color: Colors.black87,
@@ -600,7 +600,7 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
     } catch (e) {
       debugPrint('Error sending OTP: $e');
       _showAuthError(
-        'Could not send the verification code. Check your connection and Supabase Phone Auth setup, or use Demo Login.',
+        'Could not send the verification code. Check your connection and Supabase Phone Auth setup, or use Skip login to open Monish demo farm.',
       );
     } finally {
       if (mounted) {
@@ -1150,14 +1150,14 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
     setState(() => _isLoading = true);
     appState.setLanguage(_selectedLangCode);
     final profile = FarmerProfile(
-      name: 'Demo Farmer',
+      name: 'Monish Patil',
       phone: '9876543210',
-      email: 'farmer@agrivyaan.com',
+      email: 'monish.patil@example.com',
       preferredLanguage: _selectedLangCode,
-      location: 'Wardha, Maharashtra',
-      farmArea: 9.7,
+      location: 'Manchar, Pune, Maharashtra',
+      farmArea: 3.3,
       areaUnit: 'acres',
-      mainCrop: 'Cotton',
+      mainCrop: 'Potato',
     );
     try {
       await appState.loginDemo(profile);

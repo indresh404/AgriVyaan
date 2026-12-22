@@ -2,23 +2,15 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'services/supabase_service.dart';
-import 'models/models.dart';
 import 'services/app_state.dart';
 import 'services/app_shell_controller.dart';
 import 'screens/auth_screen.dart';
-import 'screens/home_screen.dart';
-import 'screens/fields_screen.dart';
-import 'screens/scans_screen.dart';
-import 'screens/reports_screen.dart';
+import 'screens/add_crop_screen.dart';
 import 'screens/crop_health_screen.dart';
-import 'screens/tools_screen.dart';
-import 'screens/library_screen.dart';
 import 'screens/chat_screen.dart';
 import 'screens/admin_screen.dart';
 import 'screens/operator_screen.dart';
 import 'screens/profile_screen.dart';
-import 'screens/weather_screen.dart';
-import 'screens/dashboard_screen.dart';
 import 'screens/drone_dashboard_screen.dart';
 import 'utils/app_theme.dart';
 
@@ -366,7 +358,7 @@ class _AppShellState extends State<AppShell> {
           );
           break;
         case 1:
-          activeContent = const FieldsScreen();
+          activeContent = const AddCropScreen();
           break;
         case 2:
           activeContent = const CropHealthScreen();
@@ -387,9 +379,7 @@ class _AppShellState extends State<AppShell> {
             // Responsive Sidebar Navigation for Desktop (Blue Theme)
             if (isDesktop && appState.currentRole == 'FARMER')
               NavigationRail(
-                selectedIndex: _currentTabIndex < 2
-                    ? _currentTabIndex
-                    : _currentTabIndex + 1,
+                selectedIndex: _currentTabIndex,
                 indicatorColor: AppBlueColors.softBlueSurface,
                 selectedIconTheme: const IconThemeData(
                   color: AppBlueColors.primaryBlue,
@@ -398,13 +388,7 @@ class _AppShellState extends State<AppShell> {
                   color: AppBlueColors.primaryBlue,
                   fontWeight: FontWeight.bold,
                 ),
-                onDestinationSelected: (idx) {
-                  if (idx == 2) {
-                    _showActionSelectionModal(context, appState);
-                  } else {
-                    _onSelectTab(idx < 2 ? idx : idx - 1);
-                  }
-                },
+                onDestinationSelected: (idx) => _onSelectTab(idx),
                 extended: width > 1000,
                 leading: Padding(
                   padding: const EdgeInsets.all(16.0),
@@ -436,25 +420,14 @@ class _AppShellState extends State<AppShell> {
                     label: Text(appState.translate('home')),
                   ),
                   NavigationRailDestination(
-                    icon: const Icon(Icons.landscape_outlined),
-                    selectedIcon: const Icon(Icons.landscape),
-                    label: Text(appState.translate('fields')),
+                    icon: const Icon(Icons.eco_outlined),
+                    selectedIcon: const Icon(Icons.eco),
+                    label: const Text('Add Crop'),
                   ),
                   NavigationRailDestination(
-                    icon: const Icon(
-                      Icons.add_circle_outline,
-                      color: AppBlueColors.primaryBlue,
-                    ),
-                    selectedIcon: const Icon(
-                      Icons.add_circle,
-                      color: AppBlueColors.primaryBlue,
-                    ),
-                    label: Text(appState.translate('add_field')),
-                  ),
-                  NavigationRailDestination(
-                    icon: const Icon(Icons.assessment_outlined),
-                    selectedIcon: const Icon(Icons.assessment),
-                    label: const Text('Stores'),
+                    icon: const Icon(Icons.spa_outlined),
+                    selectedIcon: const Icon(Icons.spa),
+                    label: const Text('Crop'),
                   ),
                   NavigationRailDestination(
                     icon: const Icon(Icons.person_outline),
@@ -541,7 +514,7 @@ class _AppShellState extends State<AppShell> {
                                   1,
                                   Icons.eco_outlined,
                                   Icons.eco_rounded,
-                                  'My Fields',
+                                  'Add Crop',
                                 ),
                                 // Center spacer so items distribute evenly around the mic button
                                 const SizedBox(width: 66),
@@ -669,92 +642,6 @@ class _AppShellState extends State<AppShell> {
           ),
         ),
       ),
-    );
-  }
-
-  void _showActionSelectionModal(BuildContext context, AppState appState) {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) {
-        return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                appState.translate('add_field'),
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 18,
-                  color: AppBlueColors.darkBlue,
-                ),
-              ),
-              const SizedBox(height: 20),
-              ListTile(
-                leading: Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: const BoxDecoration(
-                    color: AppBlueColors.softBlueSurface,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.landscape,
-                    color: AppBlueColors.primaryBlue,
-                  ),
-                ),
-                title: const Text(
-                  'Register New Field',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-                subtitle: const Text(
-                  'Add a new field, crop, and location details',
-                ),
-                onTap: () {
-                  Navigator.pop(context);
-                  FieldsScreen.showAddFieldDialog(context, appState);
-                },
-              ),
-              const Divider(height: 1),
-              ListTile(
-                leading: Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: const BoxDecoration(
-                    color: AppBlueColors.softBlueSurface,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.flight_takeoff,
-                    color: AppBlueColors.darkBlue,
-                  ),
-                ),
-                title: const Text(
-                  'Book Drone Scan',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-                subtitle: const Text(
-                  'Schedule crop health or soil moisture drone scan',
-                ),
-                onTap: () {
-                  Navigator.pop(context);
-                  ScansScreen.showRequestScanModal(context, appState);
-                },
-              ),
-            ],
-          ),
-        );
-      },
     );
   }
 }

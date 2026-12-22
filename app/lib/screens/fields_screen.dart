@@ -8,6 +8,7 @@ import '../utils/app_theme.dart';
 import '../widgets/custom_widgets.dart';
 import '../widgets/field_card.dart';
 import 'add_field_screen.dart';
+import 'field_explorer_screen.dart';
 import 'field_overview_screen.dart';
 import 'reports_screen.dart';
 import 'scans_screen.dart';
@@ -314,6 +315,18 @@ class _FieldsScreenState extends State<FieldsScreen> {
       appBar: AppBar(
         title: const Text('My Fields'),
         actions: [
+          IconButton(
+            tooltip: 'Offline Field Explorer',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const FieldExplorerScreen(),
+                ),
+              );
+            },
+            icon: const Icon(Icons.travel_explore_rounded),
+          ),
           Padding(
             padding: const EdgeInsets.only(right: 6),
             child: OutlinedButton.icon(

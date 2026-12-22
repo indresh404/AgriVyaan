@@ -45,6 +45,11 @@ class AppState extends ChangeNotifier {
   bool _isOffline = false;
   bool get isOffline => _isOffline;
 
+  /// True while the app is showing the built-in Monish demo farm without a
+  /// working backend session (for example when the phone cannot reach the API).
+  bool _isLocalDemo = false;
+  bool get isLocalDemo => _isLocalDemo;
+
   final List<ActionEntry> _offlineActionQueue = [];
   List<ActionEntry> get offlineActionQueue => _offlineActionQueue;
 
@@ -312,30 +317,297 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> loginDemo(FarmerProfile profile) async {
-    const demoPhone = '9876543210';
-    const demoPin = '123456';
-    try {
-      await loginWithBackend(phone: demoPhone, pin: demoPin);
-    } on ApiException catch (e) {
-      if (e.statusCode != 401) rethrow;
-      try {
-        await registerWithBackend(
-          name: profile.name,
-          phone: demoPhone,
-          pin: demoPin,
-          village: 'Wardha',
-          district: 'Maharashtra',
-          state: 'Maharashtra',
-        );
-      } on ApiException catch (registerError) {
-        if (registerError.statusCode != 409) rethrow;
-        await loginWithBackend(phone: demoPhone, pin: demoPin);
-      }
-    }
+    // Skip login is an instant, self-contained Monish demo farm. It does not
+    // wait for the backend, so it works even when the phone is offline or the
+    // database needs migration.
+    _isLocalDemo = true;
+    _isLoggedIn = true;
+    _needsProfileSetup = false;
+    _currentRole = 'FARMER';
+    _currentProfile = profile.copyWith(
+      name: 'Monish Patil',
+      phone: '9876543210',
+      email: 'monish.patil@example.com',
+      preferredLanguage: profile.preferredLanguage,
+      location: 'Manchar, Pune, Maharashtra',
+      farmArea: 3.3,
+      areaUnit: 'acres',
+      mainCrop: 'Potato',
+      fid: 'local-demo-monish',
+    );
+    _clearUserData();
+    _seedLocalDemoData();
+    await _persistLanguage(profile.preferredLanguage);
+    notifyListeners();
+  }
+
+  /// Complete Monish demo farm stored on the device so skip-login never opens
+  /// an empty dashboard.
+  void _seedLocalDemoData() {
+    final now = DateTime.now();
+    String day(int offset) =>
+        now.add(Duration(days: offset)).toIso8601String().split('T').first;
+
+    _fields = [
+      CropField(
+        id: '1',
+        name: 'North Plot',
+        fieldNumber: 1,
+        userName: 'Monish Patil',
+        crop: 'Potato',
+        area: 0.60703,
+        areaUnit: 'hectares',
+        latitude: 19.00285,
+        longitude: 73.94437,
+        sowingDate: day(-32),
+        cropStage: 'Vegetative',
+        healthScore: 82,
+        prevHealthScore: 79,
+        lastScanDate: day(-2),
+        moistureStatus: 'NORMAL',
+        zones: [
+          Zone(
+            id: 'n1',
+            name: 'North zone',
+            status: 'Healthy',
+            moisture: 52,
+            temperature: 27,
+            risk: 'None',
+            aiExplanation: 'Moisture is in the normal range.',
+            recommendation: 'Keep monitoring.',
+          ),
+          Zone(
+            id: 'n2',
+            name: 'East zone',
+            status: 'Low Moisture',
+            moisture: 34,
+            temperature: 30,
+            risk: 'Moderate',
+            aiExplanation: 'Soil is drying faster here.',
+            recommendation: 'Give a short irrigation to the East zone.',
+          ),
+          Zone(
+            id: 'n3',
+            name: 'South zone',
+            status: 'Healthy',
+            moisture: 48,
+            temperature: 27,
+            risk: 'None',
+            aiExplanation: 'Crop looks healthy.',
+            recommendation: 'No action needed.',
+          ),
+          Zone(
+            id: 'n4',
+            name: 'West zone',
+            status: 'Healthy',
+            moisture: 55,
+            temperature: 26,
+            risk: 'None',
+            aiExplanation: 'Good moisture.',
+            recommendation: 'No action needed.',
+          ),
+        ],
+        sensors: const [],
+        activeAlerts: const [],
+        location: 'Manchar, Pune',
+      ),
+      CropField(
+        id: '2',
+        name: 'Back Plot',
+        fieldNumber: 2,
+        userName: 'Monish Patil',
+        crop: 'Potato',
+        area: 0.32375,
+        areaUnit: 'hectares',
+        latitude: 19.00190,
+        longitude: 73.94520,
+        sowingDate: day(-14),
+        cropStage: 'Vegetative',
+        healthScore: 68,
+        prevHealthScore: 72,
+        lastScanDate: day(-3),
+        moistureStatus: 'LOW',
+        zones: [
+          Zone(
+            id: 'b1',
+            name: 'North zone',
+            status: 'Low Moisture',
+            moisture: 28,
+            temperature: 31,
+            risk: 'High',
+            aiExplanation: 'Zone needs water.',
+            recommendation: 'Irrigate this zone first.',
+          ),
+          Zone(
+            id: 'b2',
+            name: 'East zone',
+            status: 'Healthy',
+            moisture: 43,
+            temperature: 28,
+            risk: 'None',
+            aiExplanation: 'Crop looks healthy.',
+            recommendation: 'Keep monitoring.',
+          ),
+          Zone(
+            id: 'b3',
+            name: 'South zone',
+            status: 'Healthy',
+            moisture: 46,
+            temperature: 28,
+            risk: 'None',
+            aiExplanation: 'Crop looks healthy.',
+            recommendation: 'No action needed.',
+          ),
+          Zone(
+            id: 'b4',
+            name: 'West zone',
+            status: 'Watch',
+            moisture: 38,
+            temperature: 29,
+            risk: 'Low',
+            aiExplanation: 'Moisture is dropping.',
+            recommendation: 'Check again tomorrow.',
+          ),
+        ],
+        sensors: const [],
+        activeAlerts: const [],
+        location: 'Manchar, Pune',
+      ),
+      CropField(
+        id: '3',
+        name: 'Wheat Plot',
+        fieldNumber: 3,
+        userName: 'Monish Patil',
+        crop: 'Wheat',
+        area: 0.40469,
+        areaUnit: 'hectares',
+        latitude: 19.00410,
+        longitude: 73.94300,
+        sowingDate: day(-8),
+        cropStage: 'Germination',
+        healthScore: 76,
+        prevHealthScore: 74,
+        lastScanDate: day(-1),
+        moistureStatus: 'NORMAL',
+        zones: [
+          Zone(
+            id: 'w1',
+            name: 'North zone',
+            status: 'Healthy',
+            moisture: 49,
+            temperature: 26,
+            risk: 'None',
+            aiExplanation: 'Good growth.',
+            recommendation: 'Keep monitoring.',
+          ),
+          Zone(
+            id: 'w2',
+            name: 'East zone',
+            status: 'Healthy',
+            moisture: 47,
+            temperature: 26,
+            risk: 'None',
+            aiExplanation: 'Good growth.',
+            recommendation: 'No action needed.',
+          ),
+          Zone(
+            id: 'w3',
+            name: 'South zone',
+            status: 'Healthy',
+            moisture: 51,
+            temperature: 27,
+            risk: 'None',
+            aiExplanation: 'Good growth.',
+            recommendation: 'No action needed.',
+          ),
+          Zone(
+            id: 'w4',
+            name: 'West zone',
+            status: 'Watch',
+            moisture: 40,
+            temperature: 28,
+            risk: 'Low',
+            aiExplanation: 'Moisture is slightly low.',
+            recommendation: 'Light irrigation if soil feels dry.',
+          ),
+        ],
+        sensors: const [],
+        activeAlerts: const [],
+        location: 'Manchar, Pune',
+      ),
+    ];
+    _crops = [
+      CropModel(
+        id: 'demo_crop_1',
+        fieldId: 1,
+        fieldName: 'North Plot',
+        cropName: 'Potato',
+        variety: 'Kufri Jyoti',
+        sowingDate: day(-32),
+        expectedHarvestDate: day(58),
+        growthStage: 'Vegetative',
+        status: 'active',
+      ),
+      CropModel(
+        id: 'demo_crop_2',
+        fieldId: 2,
+        fieldName: 'Back Plot',
+        cropName: 'Potato',
+        variety: 'Kufri Pukhraj',
+        sowingDate: day(-14),
+        expectedHarvestDate: day(76),
+        growthStage: 'Vegetative',
+        status: 'active',
+      ),
+      CropModel(
+        id: 'demo_crop_3',
+        fieldId: 3,
+        fieldName: 'Wheat Plot',
+        cropName: 'Wheat',
+        variety: 'HD-2189',
+        sowingDate: day(-8),
+        expectedHarvestDate: day(112),
+        growthStage: 'Germination',
+        status: 'active',
+      ),
+    ];
+    _suggestions = [
+      SuggestionModel(
+        id: 'demo_sug_1',
+        fieldId: 1,
+        title: 'Water East zone',
+        description: 'East zone moisture is 34%. Give a short irrigation and recheck tomorrow.',
+        category: 'water',
+        priority: 'high',
+        status: 'open',
+      ),
+      SuggestionModel(
+        id: 'demo_sug_2',
+        fieldId: 2,
+        title: 'Check low moisture',
+        description: 'North zone is dry at 28%. Irrigate this zone first.',
+        category: 'water',
+        priority: 'high',
+        status: 'open',
+      ),
+      SuggestionModel(
+        id: 'demo_sug_3',
+        fieldId: 3,
+        title: 'Monitor wheat germination',
+        description: 'Wheat is 8 days after sowing. Check plant stand and light moisture.',
+        category: 'general',
+        priority: 'low',
+        status: 'open',
+      ),
+    ];
+    _fieldsError = null;
+    _cropsError = null;
+    _suggestionsError = null;
   }
 
   Future<void> logout() async {
     await ApiService.clearTokens();
+    _isLocalDemo = false;
     _isLoggedIn = false;
     _needsProfileSetup = false;
     _currentProfile = null;
@@ -387,6 +659,10 @@ class AppState extends ChangeNotifier {
   /// Full refresh used by pull-to-refresh and after agent actions.
   Future<void> refreshAll() async {
     if (!_isLoggedIn) return;
+    if (_isLocalDemo) {
+      notifyListeners();
+      return;
+    }
     await _loadBackendData();
     await refreshDiagnostics();
   }
@@ -426,6 +702,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> refreshFields({bool silent = false}) async {
+    if (_isLocalDemo) return;
     if (!silent) {
       _isLoadingFields = true;
       _fieldsError = null;
@@ -446,6 +723,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> refreshCrops({bool silent = false}) async {
+    if (_isLocalDemo) return;
     if (!silent) {
       _isLoadingCrops = true;
       _cropsError = null;
@@ -465,6 +743,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> refreshSuggestions({bool silent = false}) async {
+    if (_isLocalDemo) return;
     if (!silent) {
       _isLoadingSuggestions = true;
       _suggestionsError = null;
@@ -484,6 +763,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> refreshSoilReports({bool silent = false}) async {
+    if (_isLocalDemo) return;
     if (!silent) {
       _isLoadingSoil = true;
       _soilError = null;
@@ -508,6 +788,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _loadRequests() async {
+    if (_isLocalDemo) return;
     try {
       final reqRes = await ApiService.getRequests();
       final items = AppState._itemsFrom(reqRes);
@@ -579,25 +860,28 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     try {
       final results = await Future.wait([
-        ApiService.health().then<Map<String, dynamic>?>((v) => v).catchError((e) {
+        ApiService.health().then<Map<String, dynamic>?>((v) => v).catchError((
+          e,
+        ) {
           return null;
         }),
-        ApiService.healthDatabase().then<Map<String, dynamic>?>((v) => v).catchError((e) {
-          return {
-            'status': 'unreachable',
-            'message': _messageOf(e),
-          };
-        }),
-        ApiService.healthConfig().then<Map<String, dynamic>?>((v) => v).catchError((e) {
-          return null;
-        }),
+        ApiService.healthDatabase()
+            .then<Map<String, dynamic>?>((v) => v)
+            .catchError((e) {
+              return {'status': 'unreachable', 'message': _messageOf(e)};
+            }),
+        ApiService.healthConfig()
+            .then<Map<String, dynamic>?>((v) => v)
+            .catchError((e) {
+              return null;
+            }),
       ]);
       _health = results[0];
       _dbHealth = results[1];
       _configHealth = results[2];
       if (_health == null) {
-        _healthError = _dbHealth?['message']?.toString() ??
-            'Could not reach the backend.';
+        _healthError =
+            _dbHealth?['message']?.toString() ?? 'Could not reach the backend.';
       }
     } finally {
       _isLoadingHealth = false;
@@ -660,24 +944,93 @@ class AppState extends ChangeNotifier {
   // -------------------------------------------------------------------------
 
   Future<CropField> addField(CropField field) async {
-    final payload = <String, dynamic>{
-      'name': field.name.trim(),
-      'lat': field.latitude == 0.0 ? null : field.latitude,
-      'long': field.longitude == 0.0 ? null : field.longitude,
-      'area_ha': field.area,
-      if (field.crop.trim().isNotEmpty && field.crop != 'Not set')
-        'crop_type': field.crop.trim(),
-      if (field.sowingDate.trim().isNotEmpty &&
-          DateTime.tryParse(field.sowingDate.trim()) != null)
-        'planting_date': field.sowingDate.trim().substring(0, 10),
-    };
-    final saved = await ApiService.createField(payload);
-    final mapped = _cropFieldFromRow(ApiService.asMap(ApiService.unwrap(saved)));
+    if (!_isLocalDemo) {
+      final payload = <String, dynamic>{
+        'name': field.name.trim(),
+        'lat': field.latitude == 0.0 ? null : field.latitude,
+        'long': field.longitude == 0.0 ? null : field.longitude,
+        'area_ha': field.area,
+        if (field.crop.trim().isNotEmpty && field.crop != 'Not set')
+          'crop_type': field.crop.trim(),
+        if (field.sowingDate.trim().isNotEmpty &&
+            DateTime.tryParse(field.sowingDate.trim()) != null)
+          'planting_date': field.sowingDate.trim().substring(0, 10),
+      };
+      try {
+        final saved = await ApiService.createField(payload);
+        final mapped = _cropFieldFromRow(
+          ApiService.asMap(ApiService.unwrap(saved)),
+        );
+        _fields = [mapped, ..._fields.where((f) => f.id != mapped.id)];
+        _fieldsError = null;
+        _addNotification(
+          title: 'Crop Saved',
+          description: 'Crop "${mapped.name}" was saved.',
+          isCritical: false,
+        );
+        notifyListeners();
+        return mapped;
+      } on ApiException catch (e) {
+        final canFallback =
+            e.isNetwork ||
+            e.statusCode == null ||
+            e.statusCode == 404 ||
+            e.statusCode == 405 ||
+            (e.statusCode ?? 0) >= 500;
+        if (!canFallback) rethrow;
+        debugPrint('Field save failed, keeping it on this device: $e');
+      } catch (e) {
+        debugPrint('Field save failed, keeping it on this device: $e');
+      }
+    }
+    return _addFieldLocally(field);
+  }
+
+  CropField _addFieldLocally(CropField field) {
+    var nextId = 1;
+    for (final f in _fields) {
+      final n = int.tryParse(f.id) ?? 0;
+      if (n >= nextId) nextId = n + 1;
+    }
+    final today = DateTime.now().toIso8601String().split('T').first;
+    final sowing = field.sowingDate.trim().isEmpty
+        ? today
+        : field.sowingDate.trim();
+    final mapped = field.copyWith(
+      id: nextId.toString(),
+      fieldNumber: nextId,
+      userName: _currentProfile?.name,
+      sowingDate: sowing,
+      cropStage: field.cropStage == 'Not recorded'
+          ? 'Germination'
+          : field.cropStage,
+      healthScore: field.healthScore == 0 ? 72 : field.healthScore,
+      prevHealthScore: field.prevHealthScore == 0 ? 70 : field.prevHealthScore,
+      lastScanDate: field.lastScanDate.isEmpty ? today : field.lastScanDate,
+      moistureStatus: field.moistureStatus == 'UNKNOWN'
+          ? 'NORMAL'
+          : field.moistureStatus,
+      location: field.location ?? 'Saved on this device',
+    );
     _fields = [mapped, ..._fields.where((f) => f.id != mapped.id)];
+    final cropName = mapped.crop.trim();
+    if (cropName.isNotEmpty && cropName != 'Not set') {
+      final crop = CropModel(
+        id: 'local_crop_${mapped.id}',
+        fieldId: nextId,
+        fieldName: mapped.name,
+        cropName: cropName,
+        sowingDate: sowing,
+        growthStage: mapped.cropStage,
+        status: 'active',
+      );
+      _crops = [crop, ..._crops.where((c) => c.id != crop.id)];
+      _cropsError = null;
+    }
     _fieldsError = null;
     _addNotification(
-      title: 'Field Saved',
-      description: 'Field "${mapped.name}" was saved to the backend.',
+      title: 'Crop Saved',
+      description: 'Crop "${mapped.name}" was saved.',
       isCritical: false,
     );
     notifyListeners();
@@ -687,7 +1040,10 @@ class AppState extends ChangeNotifier {
   Future<CropField> editField(CropField updatedField) async {
     final id = int.tryParse(updatedField.id);
     if (id == null) {
-      throw const ApiException('This field has an invalid id.', code: 'invalid_id');
+      throw const ApiException(
+        'This field has an invalid id.',
+        code: 'invalid_id',
+      );
     }
     final payload = <String, dynamic>{
       'name': updatedField.name.trim(),
@@ -699,7 +1055,9 @@ class AppState extends ChangeNotifier {
         'planting_date': updatedField.sowingDate.trim().substring(0, 10),
     };
     final saved = await ApiService.updateField(id, payload);
-    final mapped = _cropFieldFromRow(ApiService.asMap(ApiService.unwrap(saved)));
+    final mapped = _cropFieldFromRow(
+      ApiService.asMap(ApiService.unwrap(saved)),
+    );
     final idx = _fields.indexWhere((f) => f.id == mapped.id);
     if (idx != -1) {
       _fields[idx] = mapped;
@@ -714,7 +1072,10 @@ class AppState extends ChangeNotifier {
   Future<void> deleteField(String fieldId) async {
     final id = int.tryParse(fieldId);
     if (id == null) {
-      throw const ApiException('This field has an invalid id.', code: 'invalid_id');
+      throw const ApiException(
+        'This field has an invalid id.',
+        code: 'invalid_id',
+      );
     }
     await ApiService.deleteField(id);
     _fields.removeWhere((f) => f.id == fieldId);
@@ -744,7 +1105,10 @@ class AppState extends ChangeNotifier {
     return saved;
   }
 
-  Future<CropModel> updateCrop(String cropId, Map<String, dynamic> patch) async {
+  Future<CropModel> updateCrop(
+    String cropId,
+    Map<String, dynamic> patch,
+  ) async {
     final res = await ApiService.updateCrop(cropId, patch);
     final saved = CropModel.fromJson(res);
     final idx = _crops.indexWhere((c) => c.id == cropId);
@@ -809,7 +1173,10 @@ class AppState extends ChangeNotifier {
   }) async {
     final fieldIdInt = int.tryParse(fieldId);
     if (fieldIdInt == null) {
-      throw const ApiException('This field has an invalid id.', code: 'invalid_id');
+      throw const ApiException(
+        'This field has an invalid id.',
+        code: 'invalid_id',
+      );
     }
     final payload = SoilReportMapper.toBackendPayload(fieldIdInt, card);
     String soilId;
@@ -823,7 +1190,10 @@ class AppState extends ChangeNotifier {
       soilId = (created['soil_id'] ?? '').toString();
     }
     if (soilId.isEmpty) {
-      throw const ApiException('The backend did not return a soil record id.', code: 'invalid_response');
+      throw const ApiException(
+        'The backend did not return a soil record id.',
+        code: 'invalid_response',
+      );
     }
     await ApiService.confirmSoil(soilId);
     await refreshSoilReports();
@@ -864,15 +1234,64 @@ class AppState extends ChangeNotifier {
   }) async {
     final id = int.tryParse(fieldId);
     if (id == null) {
-      throw const ApiException('Select a valid field before booking a scan.', code: 'invalid_id');
+      throw const ApiException(
+        'Select a valid field before booking a scan.',
+        code: 'invalid_id',
+      );
     }
-    await ApiService.createRequest({
-      'fieldid': id,
-      'preferred_date': date,
-      'preferred_time_slot': time,
-      'service_type': scanType,
-    });
-    await _loadRequests();
+    if (!_isLocalDemo) {
+      try {
+        await ApiService.createRequest({
+          'fieldid': id,
+          'preferred_date': date,
+          'preferred_time_slot': time,
+          'service_type': scanType,
+        });
+        await _loadRequests();
+        notifyListeners();
+        return;
+      } on ApiException catch (e) {
+        final canFallback =
+            e.isNetwork ||
+            e.statusCode == null ||
+            e.statusCode == 404 ||
+            e.statusCode == 405 ||
+            (e.statusCode ?? 0) >= 500;
+        if (!canFallback) rethrow;
+        debugPrint('Booking save failed, keeping it on this device: $e');
+      } catch (e) {
+        debugPrint('Booking save failed, keeping it on this device: $e');
+      }
+    }
+    String? fieldName;
+    for (final f in _fields) {
+      if (f.id == fieldId) {
+        fieldName = f.name;
+        break;
+      }
+    }
+    _scans = [
+      DroneScan(
+        id: 'local_booking_${DateTime.now().millisecondsSinceEpoch}',
+        fieldId: fieldId,
+        fieldName: fieldName,
+        bookingDatetime: bookingDatetime,
+        createdAt: DateTime.now(),
+        scanType: scanType,
+        date: date,
+        time: time,
+        operatorName: '-',
+        status: DroneScanStatus.requested,
+        verificationStatus: 'PENDING',
+        healthScore: 0,
+      ),
+      ..._scans,
+    ];
+    _addNotification(
+      title: 'Drone Booked',
+      description: 'Drone scan requested for ${fieldName ?? 'your crop'}.',
+      isCritical: false,
+    );
     notifyListeners();
   }
 
@@ -884,7 +1303,11 @@ class AppState extends ChangeNotifier {
   void operatorAcceptScan(String scanId, String operatorName) {}
   void operatorStartScan(String scanId) {}
   void operatorCompleteScan(String scanId) {}
-  void adminVerifyReport(String scanId, String verificationStatus, {int? healthScore}) {}
+  void adminVerifyReport(
+    String scanId,
+    String verificationStatus, {
+    int? healthScore,
+  }) {}
 
   // -------------------------------------------------------------------------
   // Chat history (local UI history for legacy chat screen)
@@ -970,7 +1393,9 @@ class AppState extends ChangeNotifier {
   }
 
   void markNotificationsAsRead() {
-    _notifications = _notifications.map((n) => n.copyWith(isRead: true)).toList();
+    _notifications = _notifications
+        .map((n) => n.copyWith(isRead: true))
+        .toList();
     notifyListeners();
   }
 

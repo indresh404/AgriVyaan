@@ -22,7 +22,7 @@ from app.config import get_settings
 from app.db import DB, DatabaseNotConfiguredError
 from app.routers import (
     auth, users, fields, crops, suggestions, soil, requests, scans, findings,
-    reports, memory, risk, advice, agent, voice, ml, internal,
+    reports, memory, risk, advice, agent, voice, ml, internal, explorer,
 )
 
 structlog.configure(
@@ -292,6 +292,7 @@ def create_app() -> FastAPI:
     app.include_router(voice.router, prefix="/v1")
     app.include_router(ml.router, prefix="/v1")
     app.include_router(internal.router, prefix="/v1")
+    app.include_router(explorer.router, prefix="/v1")
 
     # Static (AI explainer)
     from pathlib import Path

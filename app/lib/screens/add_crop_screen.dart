@@ -1,0 +1,414 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+import '../models/models.dart';
+import '../services/app_state.dart';
+import '../utils/app_theme.dart';
+
+class _CropOption {
+  final String name;
+  final IconData icon;
+  const _CropOption(this.name, this.icon);
+}
+
+const List<_CropOption> _cropOptions = [
+  _CropOption('Potato', Icons.grain_rounded),
+  _CropOption('Cotton', Icons.grass_rounded),
+  _CropOption('Wheat', Icons.agriculture_rounded),
+  _CropOption('Paddy', Icons.rice_bowl_rounded),
+  _CropOption('Soybean', Icons.spa_rounded),
+  _CropOption('Tomato', Icons.local_florist_rounded),
+  _CropOption('Maize', Icons.grass_rounded),
+  _CropOption('Sugarcane', Icons.park_rounded),
+  _CropOption('Other', Icons.more_horiz_rounded),
+];
+
+/// "Add Crop" tab: only the crop-adding form, nothing else.
+class AddCropScreen extends StatefulWidget {
+  const AddCropScreen({super.key});
+
+  @override
+  State<AddCropScreen> createState() => _AddCropScreenState();
+}
+
+class _AddCropScreenState extends State<AddCropScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _nameCtrl = TextEditingController();
+  final _areaCtrl = TextEditingController();
+  final _customCropCtrl = TextEditingController();
+
+  String _crop = 'Potato';
+  bool _isCustomCrop = false;
+  String _areaUnit = 'acres';
+  DateTime? _sowingDate;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _areaCtrl.dispose();
+    _customCropCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickSowingDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _sowingDate ?? now,
+      firstDate: DateTime(2020),
+      lastDate: now,
+      builder: (context, child) => Theme(
+        data: Theme.of(context).copyWith(
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: AppTheme.primaryBlue,
+            primary: AppTheme.primaryBlue,
+          ),
+        ),
+        child: child!,
+      ),
+    );
+    if (picked != null) setState(() => _sowingDate = picked);
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final appState = AppStateProvider.of(context);
+      final enteredArea = double.parse(_areaCtrl.text.trim());
+      // The backend stores area_ha. Convert acres to hectares.
+      final areaHa = _areaUnit == 'acres'
+          ? enteredArea * 0.404686
+          : enteredArea;
+      final cropName = _isCustomCrop ? _customCropCtrl.text.trim() : _crop;
+      final plotName = _nameCtrl.text.trim();
+
+      await appState.addField(
+        CropField(
+          id: '',
+          name: plotName,
+          crop: cropName,
+          area: areaHa,
+          areaUnit: 'hectares',
+          sowingDate: _sowingDate == null
+              ? ''
+              : DateFormat('yyyy-MM-dd').format(_sowingDate!),
+          cropStage: 'Not recorded',
+          healthScore: 0,
+          prevHealthScore: 0,
+          lastScanDate: '',
+          moistureStatus: 'UNKNOWN',
+          zones: const [],
+          sensors: const [],
+          activeAlerts: const [],
+          location: null,
+        ),
+      );
+
+      if (!mounted) return;
+      _formKey.currentState!.reset();
+      setState(() {
+        _nameCtrl.clear();
+        _areaCtrl.clear();
+        _customCropCtrl.clear();
+        _crop = 'Potato';
+        _isCustomCrop = false;
+        _areaUnit = 'acres';
+        _sowingDate = null;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Crop "$plotName" added successfully.'),
+          backgroundColor: AppTheme.primaryBlue,
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = 'Could not save the crop: $e');
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final acreHint = double.tryParse(_areaCtrl.text.trim()) ?? 0;
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFF5F8FF),
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        foregroundColor: const Color(0xFF0B1F3A),
+        elevation: 0,
+        title: const Text(
+          'Add Crop',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+      ),
+      body: SafeArea(
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 120),
+            children: [
+              const Text(
+                'Enter crop details. It will appear in the Crop tab.',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: Color(0xFF5B6B82),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 18),
+              _card(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _label('Choose crop *'),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: _cropOptions.map((option) {
+                        final selected = !_isCustomCrop && _crop == option.name;
+                        return ChoiceChip(
+                          avatar: Icon(
+                            option.icon,
+                            size: 18,
+                            color: selected
+                                ? Colors.white
+                                : const Color(0xFF0A66FF),
+                          ),
+                          label: Text(option.name),
+                          selected: selected,
+                          selectedColor: const Color(0xFF0A66FF),
+                          labelStyle: TextStyle(
+                            color: selected
+                                ? Colors.white
+                                : const Color(0xFF0B1F3A),
+                            fontWeight: FontWeight.w600,
+                          ),
+                          onSelected: (_) {
+                            setState(() {
+                              _crop = option.name;
+                              _isCustomCrop = option.name == 'Other';
+                              if (!_isCustomCrop) _customCropCtrl.clear();
+                            });
+                          },
+                        );
+                      }).toList(),
+                    ),
+                    if (_isCustomCrop) ...[
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _customCropCtrl,
+                        textCapitalization: TextCapitalization.words,
+                        decoration: const InputDecoration(
+                          labelText: 'Crop name *',
+                          hintText: 'e.g. Onion',
+                          prefixIcon: Icon(Icons.edit_outlined),
+                        ),
+                        validator: (v) {
+                          if (_isCustomCrop &&
+                              (v == null || v.trim().isEmpty)) {
+                            return 'Enter the crop name';
+                          }
+                          return null;
+                        },
+                      ),
+                    ],
+                    const SizedBox(height: 18),
+                    _label('Plot name *'),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: _nameCtrl,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: const InputDecoration(
+                        hintText: 'e.g. North plot',
+                        prefixIcon: Icon(Icons.landscape_outlined),
+                      ),
+                      validator: (v) {
+                        if (v == null || v.trim().isEmpty) {
+                          return 'Enter a crop name';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 18),
+                    _label('Area *'),
+                    const SizedBox(height: 8),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          flex: 3,
+                          child: TextFormField(
+                            controller: _areaCtrl,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            onChanged: (_) => setState(() {}),
+                            decoration: const InputDecoration(
+                              hintText: 'e.g. 2.5',
+                              prefixIcon: Icon(Icons.square_foot),
+                            ),
+                            validator: (v) {
+                              final value = double.tryParse(v?.trim() ?? '');
+                              if (value == null || value <= 0) {
+                                return 'Enter valid area';
+                              }
+                              if (value > 10000) {
+                                return 'Area is too large';
+                              }
+                              return null;
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          flex: 2,
+                          child: DropdownButtonFormField<String>(
+                            value: _areaUnit,
+                            decoration: const InputDecoration(),
+                            items: const [
+                              DropdownMenuItem(
+                                value: 'acres',
+                                child: Text('Acres'),
+                              ),
+                              DropdownMenuItem(
+                                value: 'hectares',
+                                child: Text('Hectares'),
+                              ),
+                            ],
+                            onChanged: (v) {
+                              if (v != null) setState(() => _areaUnit = v);
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (acreHint > 0) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        _areaUnit == 'acres'
+                            ? '= ${(acreHint * 0.404686).toStringAsFixed(2)} hectares'
+                            : '= ${(acreHint / 0.404686).toStringAsFixed(2)} acres',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF5B6B82),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 18),
+                    _label('Sowing date (optional)'),
+                    const SizedBox(height: 8),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: _pickSowingDate,
+                      child: InputDecorator(
+                        decoration: const InputDecoration(
+                          prefixIcon: Icon(Icons.calendar_today_outlined),
+                          suffixIcon: Icon(Icons.keyboard_arrow_down_rounded),
+                        ),
+                        child: Text(
+                          _sowingDate == null
+                              ? 'Not sown yet / choose date'
+                              : DateFormat('d MMM yyyy').format(_sowingDate!),
+                          style: TextStyle(
+                            color: _sowingDate == null
+                                ? AppTheme.textLight
+                                : AppTheme.textPrimary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (_sowingDate != null)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: () => setState(() => _sowingDate = null),
+                          child: const Text('Clear date'),
+                        ),
+                      ),
+                    if (_error != null) ...[
+                      const SizedBox(height: 10),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(
+                            Icons.error_outline_rounded,
+                            size: 18,
+                            color: AppTheme.error,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _error!,
+                              style: const TextStyle(
+                                color: AppTheme.error,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: 20),
+                    FilledButton.icon(
+                      onPressed: _saving ? null : _save,
+                      icon: _saving
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.save_outlined),
+                      label: Text(_saving ? 'Saving…' : 'Save crop'),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(50),
+                        backgroundColor: const Color(0xFF0A66FF),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _label(String text) => Text(
+    text,
+    style: const TextStyle(
+      fontSize: 13,
+      fontWeight: FontWeight.w800,
+      color: Color(0xFF0B1F3A),
+    ),
+  );
+
+  Widget _card({required Widget child}) => Container(
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: const Color(0xFFDBE7F8)),
+    ),
+    child: child,
+  );
+}
