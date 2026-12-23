@@ -39,6 +39,7 @@ class _SoilHealthCardUploadScreenState extends State<SoilHealthCardUploadScreen>
   String? _selectedFilePath;
   String? _errorMessage;
   Map<String, double?> _extractedValues = {};
+  SoilCardExtractionResult? _extractionResult;
   final SoilHealthCardExtractionService _extractionService =
       SoilHealthCardExtractionService();
   late AnimationController _pulseController;
@@ -373,10 +374,10 @@ class _SoilHealthCardUploadScreenState extends State<SoilHealthCardUploadScreen>
           ),
           const SizedBox(height: 20),
           Text(
-            _extractedValues.values.any((value) => value != null)
+            (_extractionResult?.hasAnyData ?? false)
                 ? 'Information extracted successfully'
-                : 'PDF opened; enter values below',
-            style: TextStyle(
+                : 'Document opened; enter values below',
+            style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w600,
               color: AppTheme.textPrimary,
@@ -384,11 +385,11 @@ class _SoilHealthCardUploadScreenState extends State<SoilHealthCardUploadScreen>
           ),
           const SizedBox(height: 8),
           Text(
-            _extractedValues.values.any((value) => value != null)
-                ? 'Please review and verify the extracted data.'
+            (_extractionResult?.hasAnyData ?? false)
+                ? 'Extracted ${_extractedValues.values.where((v) => v != null).length} soil parameters. Please review and verify.'
                 : 'No soil values were recognized. You can enter them manually in the review form.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
+            style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary),
           ),
           const SizedBox(height: 24),
           ElevatedButton.icon(
@@ -494,9 +495,14 @@ class _SoilHealthCardUploadScreenState extends State<SoilHealthCardUploadScreen>
       _errorMessage = null;
     });
     try {
-      final values = await _extractionService.extractValues(path, isPdf: isPdf);
+      final result = await _extractionService.extractAll(
+        path,
+        isPdf: isPdf,
+        fieldIdForBackend: int.tryParse(widget.fieldId),
+      );
       if (!mounted) return;
-      _extractedValues = values;
+      _extractionResult = result;
+      _extractedValues = result.nutrients;
       setState(() => _state = _UploadState.done);
     } catch (e) {
       debugPrint('Soil Health Card OCR failed: $e');
@@ -544,24 +550,43 @@ class _SoilHealthCardUploadScreenState extends State<SoilHealthCardUploadScreen>
       ('Copper (Cu)', 'mg/kg', NutrientCategory.micronutrient),
       ('Boron (B)', 'mg/kg', NutrientCategory.micronutrient),
     ];
+    final result = _extractionResult;
     final nutrients = nutrientDefinitions.map((definition) {
       final (name, unit, category) = definition;
       return SoilNutrientReading(
         name: name,
         value: _extractedValues[name] ?? 0,
         unit: unit,
-        status: NutrientStatus.normal,
+        status: result?.nutrientStatuses[name] ?? NutrientStatus.normal,
         category: category,
       );
     }).toList();
     final appState = AppStateProvider.of(context);
+    final draftId = _extractionService.lastDraftSoilId;
     final extractedCard = SoilHealthCard(
-      id: 'shc_${DateTime.now().millisecondsSinceEpoch}',
+      id: (draftId != null && draftId.isNotEmpty)
+          ? draftId
+          : 'shc_${DateTime.now().millisecondsSinceEpoch}',
       fieldId: widget.fieldId,
-      farmerName: appState.currentProfile?.name,
-      location: appState.currentProfile?.location,
+      cardNumber: result?.cardNumber,
+      sampleId: result?.sampleId,
+      farmerName: result?.farmerName ?? appState.currentProfile?.name,
+      fatherHusbandName: result?.fatherHusbandName,
+      village: result?.village,
+      tehsil: result?.tehsil,
+      district: result?.district,
+      state: result?.state,
+      totalLandHolding: result?.totalLandHolding,
+      sampleDate: result?.sampleDate,
+      soilType: result?.soilType,
+      soilColour: result?.soilColour,
+      soilTexture: result?.soilTexture,
+      location: result?.location ?? appState.currentProfile?.location,
       uploadDate: DateTime.now(),
       nutrients: nutrients,
+      fertilizerRecommendations: result?.fertilizerRecommendations ?? const [],
+      nutrientRecommendations: result?.nutrientRecommendations ?? const [],
+      cropRecommendations: result?.cropRecommendations ?? const [],
       sourceFileName: _selectedFileName,
       isVerified: false,
       isCurrent: false,
