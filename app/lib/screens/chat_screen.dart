@@ -1,4 +1,5 @@
 ﻿import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui';
 
@@ -259,11 +260,12 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
   Future<void> _configureAudioContext() async {
     try {
       final context = AudioContextConfig(
-        focus: AudioContextConfigFocus.duckOthers,
-        route: AudioContextConfigRoute.speaker,
+        focus: AudioContextConfigFocus.gain,
+        route: AudioContextConfigRoute.system,
         stayAwake: false,
       ).build();
       await _audioPlayer.setAudioContext(context);
+      await _audioPlayer.setVolume(1.0);
     } catch (_) {}
   }
 
@@ -282,34 +284,70 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     });
 
     try {
+      debugPrint('[TTS] Request started (lang=$languageCode, len=${trimmedText.length})');
       try {
         await _audioPlayer.stop();
+        await _screenChannel.invokeMethod<void>('stopSpeaking').catchError((_) {});
       } catch (_) {}
       final audio = await _sarvamService
           .textToSpeech(text: trimmedText, languageCode: languageCode)
-          .timeout(const Duration(seconds: 20));
+          .timeout(const Duration(seconds: 15));
       if (!mounted || requestId != _speechRequestId) return;
       if (audio == null || audio.isEmpty) {
         throw const SarvamApiException('Sarvam returned no speech audio.');
       }
-      await _audioPlayer.play(BytesSource(audio, mimeType: 'audio/wav'));
-    } catch (error) {
-      debugPrint('Voice reply unavailable, trying device TTS: $error');
+      debugPrint('[TTS] Sarvam audio received (${audio.length} bytes)');
+      await _audioPlayer.setVolume(1.0);
+      try {
+        final tempFile = File(
+          '${Directory.systemTemp.path}/agrivyaan_tts_$requestId.wav',
+        );
+        await tempFile.writeAsBytes(audio, flush: true);
+        await _audioPlayer.play(DeviceFileSource(tempFile.path));
+        debugPrint('[TTS] Speech started (DeviceFileSource)');
+      } catch (fileErr) {
+        debugPrint('[TTS] DeviceFileSource failed ($fileErr), trying BytesSource');
+        await _audioPlayer.play(BytesSource(audio, mimeType: 'audio/wav'));
+        debugPrint('[TTS] Speech started (BytesSource)');
+      }
+    } catch (error, stack) {
+      debugPrint('[TTS] Sarvam TTS error: $error\n$stack');
+      final errStr = error.toString().toLowerCase();
+      if (mounted &&
+          (errStr.contains('429') ||
+              errStr.contains('limit') ||
+              errStr.contains('quota'))) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Voice API limit reached. Using device voice.'),
+            duration: Duration(seconds: 3),
+          ),
+        );
+      }
       if (mounted && requestId == _speechRequestId) {
         final nativeOk = await _speakWithNativeTts(trimmedText, languageCode);
         if (nativeOk) {
-              // Native TTS has no player completion event; estimate speaking time.
+          debugPrint('[TTS] Native Android TTS started');
           if (mounted && requestId == _speechRequestId) {
             setState(() => _isAiSpeaking = true);
           }
-          final ms = (trimmedText.split(RegExp(r'\s+')).length * 420).clamp(
+          final ms = (trimmedText.split(RegExp(r'\s+')).length * 360).clamp(
             1800,
-            12000,
+            15000,
           );
           await Future<void>.delayed(Duration(milliseconds: ms));
           if (mounted && requestId == _speechRequestId) {
             setState(() => _isAiSpeaking = false);
           }
+          debugPrint('[TTS] Native Android TTS completed');
+        } else if (mounted) {
+          debugPrint('[TTS] Native Android TTS unavailable');
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Voice playback unavailable on this device.'),
+              duration: Duration(seconds: 3),
+            ),
+          );
         }
       }
     } finally {
@@ -324,14 +362,16 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
 
   Future<bool> _speakWithNativeTts(String text, String languageCode) async {
     try {
+      debugPrint('[TTS] Falling back to Android native TTS ($languageCode)');
       final ok = await _screenChannel
           .invokeMethod<bool>('speakText', {
             'text': text,
             'language': languageCode,
           })
-          .timeout(const Duration(seconds: 3));
+          .timeout(const Duration(seconds: 10));
       return ok == true;
-    } catch (_) {
+    } catch (e) {
+      debugPrint('[TTS] Native TTS invoke failed: $e');
       return false;
     }
   }
@@ -2373,9 +2413,10 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     final visibleWords = _allWords.take(_visibleWordCount).toList();
     if (visibleWords.isEmpty) return const SizedBox.shrink();
 
-    // Group visible words into short 1-2 line chunks (~6 words per line)
-    // so only the most recent 2-3 lines are shown, fading out as they move up.
-    const int wordsPerLine = 6;
+    // Group visible words into clean 1-line chunks (~5 words per line).
+    // Always show the latest 2 lines clearly, while the older line above fades
+    // to low opacity and disappears as new lines arrive.
+    const int wordsPerLine = 5;
     final List<List<String>> lines = [];
     for (int i = 0; i < visibleWords.length; i += wordsPerLine) {
       final end = (i + wordsPerLine < visibleWords.length)
@@ -2384,7 +2425,6 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       lines.add(visibleWords.sublist(i, end));
     }
 
-    // Keep at most the last 3 lines; older lines have scrolled up and disappeared
     final int startIdx = lines.length > 3 ? lines.length - 3 : 0;
     final visibleLines = lines.sublist(startIdx);
 
@@ -2394,7 +2434,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [Colors.transparent, Colors.white, Colors.white],
-          stops: [0.0, 0.35, 1.0],
+          stops: [0.0, 0.30, 1.0],
         ).createShader(bounds);
       },
       blendMode: BlendMode.dstIn,
@@ -2408,13 +2448,13 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                 final double lineOpacity = distFromBottom == 0
                     ? 1.0
                     : distFromBottom == 1
-                        ? 0.55
+                        ? 0.85
                         : 0.18;
-                final double fontSize = distFromBottom == 0 ? 24 : 20;
+                final double fontSize = distFromBottom <= 1 ? 22 : 18;
 
                 return AnimatedOpacity(
                   key: ValueKey('line_${startIdx + lineIdx}'),
-                  duration: const Duration(milliseconds: 320),
+                  duration: const Duration(milliseconds: 280),
                   curve: Curves.easeOutCubic,
                   opacity: lineOpacity,
                   child: Padding(
@@ -2422,12 +2462,14 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                     child: Text(
                       visibleLines[lineIdx].join(' '),
                       textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: !_isSpeakerOn
                             ? Colors.white.withValues(alpha: 0.65)
                             : Colors.white,
                         fontSize: fontSize,
-                        fontWeight: distFromBottom == 0
+                        fontWeight: distFromBottom <= 1
                             ? FontWeight.w600
                             : FontWeight.w400,
                         height: 1.35,

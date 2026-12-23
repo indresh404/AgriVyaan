@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
+import android.media.AudioAttributes
 import android.os.Build
 import android.os.Environment
 import android.os.Handler
@@ -196,24 +197,38 @@ class MainActivity : FlutterActivity() {
             onReady(existing)
             return
         }
+        android.util.Log.d("AgriVyaanTTS", "[TTS] Initialization started")
         try {
             tts = TextToSpeech(this) { status ->
                 if (status == TextToSpeech.SUCCESS) {
                     ttsReady = true
                     val engine = tts
-                    if (engine != null) onReady(engine) else onError("TTS unavailable")
+                    if (engine != null) {
+                        engine.setAudioAttributes(
+                            AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_MEDIA)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                .build()
+                        )
+                        android.util.Log.d("AgriVyaanTTS", "[TTS] Engine initialized")
+                        onReady(engine)
+                    } else {
+                        onError("TTS unavailable")
+                    }
                 } else {
                     ttsReady = false
+                    android.util.Log.e("AgriVyaanTTS", "[TTS] Init failed status=$status")
                     onError("TTS init failed")
                 }
             }
         } catch (e: Exception) {
             ttsReady = false
+            android.util.Log.e("AgriVyaanTTS", "[TTS] Init exception", e)
             onError(e.message ?: "TTS init failed")
         }
     }
 
-    private fun speakText(text: String, languageTag: String, onDone: (Boolean) -> Unit) {
+    private fun speakText(text: String, languageTag: String, onStarted: (Boolean) -> Unit) {
         ensureTts(onReady = { engine ->
             try {
                 val locale = when (languageTag.lowercase()) {
@@ -228,24 +243,50 @@ class MainActivity : FlutterActivity() {
                     "ml", "ml-in" -> Locale("ml", "IN")
                     else -> Locale("en", "IN")
                 }
-                engine.language = locale
-                engine.setSpeechRate(0.95f)
+                var langRes = engine.setLanguage(locale)
+                if (langRes == TextToSpeech.LANG_MISSING_DATA || langRes == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    android.util.Log.w("AgriVyaanTTS", "[TTS] Language $locale not supported ($langRes), falling back to en-IN")
+                    langRes = engine.setLanguage(Locale("en", "IN"))
+                    if (langRes == TextToSpeech.LANG_MISSING_DATA || langRes == TextToSpeech.LANG_NOT_SUPPORTED) {
+                        engine.setLanguage(Locale.getDefault())
+                    }
+                }
+                android.util.Log.d("AgriVyaanTTS", "[TTS] Language selected: ${engine.voice?.locale ?: locale}")
+                engine.setSpeechRate(1.08f)
                 engine.setPitch(1.0f)
-                val utteranceId = "agri_"
+                val utteranceId = "agri_${System.currentTimeMillis()}"
                 engine.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
-                    override fun onStart(utteranceId: String?) {}
-                    override fun onDone(utteranceId: String?) { onDone(true) }
+                    override fun onStart(id: String?) {
+                        android.util.Log.d("AgriVyaanTTS", "[TTS] Speech started ($id)")
+                    }
+                    override fun onDone(id: String?) {
+                        android.util.Log.d("AgriVyaanTTS", "[TTS] Speech completed ($id)")
+                    }
                     @Deprecated("Deprecated in Java")
-                    override fun onError(utteranceId: String?) { onDone(false) }
-                    override fun onError(utteranceId: String?, errorCode: Int) { onDone(false) }
+                    override fun onError(id: String?) {
+                        android.util.Log.e("AgriVyaanTTS", "[TTS] Playback error ($id)")
+                    }
+                    override fun onError(id: String?, errorCode: Int) {
+                        android.util.Log.e("AgriVyaanTTS", "[TTS] Playback error ($id) code=$errorCode")
+                    }
                 })
-                val result = engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
-                if (result == TextToSpeech.ERROR) onDone(false)
-            } catch (_: Exception) {
-                onDone(false)
+                val params = android.os.Bundle().apply {
+                    putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f)
+                }
+                val result = engine.speak(text, TextToSpeech.QUEUE_FLUSH, params, utteranceId)
+                if (result == TextToSpeech.ERROR) {
+                    android.util.Log.e("AgriVyaanTTS", "[TTS] engine.speak returned ERROR")
+                    onStarted(false)
+                } else {
+                    onStarted(true)
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("AgriVyaanTTS", "[TTS] speakText exception", e)
+                onStarted(false)
             }
-        }, onError = {
-            onDone(false)
+        }, onError = { err ->
+            android.util.Log.e("AgriVyaanTTS", "[TTS] ensureTts error: $err")
+            onStarted(false)
         })
     }
 }

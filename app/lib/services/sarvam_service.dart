@@ -153,7 +153,7 @@ class SarvamService {
   Future<Uint8List?> textToSpeech({
     required String text,
     required String languageCode,
-    String speaker = 'anushka',
+    String speaker = 'ritu',
   }) async {
     final sarvamLang = getSarvamLangCode(languageCode);
     final cleanText = text.replaceAll(RegExp(r'[\*\#\_]'), '').trim();

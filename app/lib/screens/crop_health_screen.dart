@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/backend_models.dart';
 import '../models/models.dart';
@@ -29,6 +31,8 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
   String? _aiVoiceError;
   final AudioPlayer _player = AudioPlayer();
   final SarvamService _sarvam = SarvamService();
+  static const MethodChannel _screenChannel =
+      MethodChannel('com.example.app/screen');
 
   @override
   void didChangeDependencies() {
@@ -1097,13 +1101,7 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
                         IconButton(
                           tooltip: 'Close',
                           onPressed: () async {
-                            await _player.stop();
-                            if (mounted) {
-                              setState(() {
-                                _speaking = false;
-                                _aiVoiceState = 'idle';
-                              });
-                            }
+                            await _stopAllSpeech();
                             if (ctx.mounted) Navigator.of(ctx).pop();
                           },
                           icon: const Icon(Icons.close_rounded,
@@ -1171,13 +1169,7 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
                               if (_aiVoiceState == 'speaking' ||
                                   _aiVoiceState == 'paused' ||
                                   _aiVoiceState == 'thinking') {
-                                await _player.stop();
-                                if (mounted) {
-                                  setState(() {
-                                    _speaking = false;
-                                    _aiVoiceState = 'idle';
-                                  });
-                                }
+                                await _stopAllSpeech();
                                 setSheetState(() {});
                               } else {
                                 await _explainByVoice(field, appState);
@@ -1188,13 +1180,17 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
                               (_aiVoiceState == 'speaking' ||
                                       _aiVoiceState == 'paused')
                                   ? Icons.stop_rounded
-                                  : Icons.volume_up_rounded,
+                                  : _aiVoiceState == 'error'
+                                      ? Icons.refresh_rounded
+                                      : Icons.volume_up_rounded,
                               size: 18,
                             ),
                             label: Text((_aiVoiceState == 'speaking' ||
                                     _aiVoiceState == 'paused')
                                 ? 'Stop'
-                                : 'Explain'),
+                                : _aiVoiceState == 'error'
+                                    ? 'Retry'
+                                    : 'Explain'),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFF0A66FF),
                               foregroundColor: Colors.white,
@@ -1213,44 +1209,81 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
     );
   }
 
-  Future<void> _explainByVoice(CropField field, AppState appState) async {
-    if (_speaking) {
+  Future<void> _stopAllSpeech() async {
+    try {
       await _player.stop();
-      if (mounted) {
-        setState(() {
-          _speaking = false;
-          _aiVoiceState = 'idle';
-        });
-      }
+    } catch (_) {}
+    try {
+      await _screenChannel.invokeMethod<void>('stopSpeaking');
+    } catch (_) {}
+    if (mounted) {
+      setState(() {
+        _speaking = false;
+        _aiVoiceState = 'idle';
+      });
+    }
+  }
+
+  Future<void> _explainByVoice(CropField field, AppState appState) async {
+    debugPrint('[AI] Button tapped for field=${field.name}');
+    if (_speaking) {
+      await _stopAllSpeech();
       return;
     }
+    debugPrint('[AI] Request started');
     final text = _buildSectionBySectionExplanation(field, appState);
+    if (text.trim().isEmpty) {
+      setState(() {
+        _speaking = false;
+        _aiVoiceState = 'error';
+        _aiVoiceError = 'Empty AI response.';
+      });
+      return;
+    }
+    debugPrint('[AI] Response text length=${text.length}');
     setState(() {
       _speaking = true;
       _aiVoiceState = 'thinking';
       _explanationText = text;
       _aiVoiceError = null;
     });
+    final lang = appState.currentLanguage;
+    String spokenText = text;
     try {
-      final lang = appState.currentLanguage;
-      final translated = lang == 'en'
-          ? text
-          : await _sarvam.translateText(
-              text: text,
-              sourceLang: 'en',
-              targetLang: lang,
-            );
-      if (mounted) {
-        setState(() => _explanationText = translated);
+      if (lang != 'en') {
+        spokenText = await _sarvam.translateText(
+          text: text,
+          sourceLang: 'en',
+          targetLang: lang,
+        );
+        if (mounted) setState(() => _explanationText = spokenText);
       }
-      final audio = await _sarvam.textToSpeech(
-        text: translated,
-        languageCode: lang,
-      );
+    } catch (e) {
+      debugPrint('[AI] Translation fallback to English: $e');
+    }
+
+    try {
+      debugPrint('[TTS] Requesting Sarvam TTS (lang=$lang)');
+      final audio = await _sarvam
+          .textToSpeech(text: spokenText, languageCode: lang)
+          .timeout(const Duration(seconds: 15));
       if (audio != null && audio.isNotEmpty) {
+        debugPrint('[TTS] Sarvam audio received (${audio.length} bytes)');
+        await _player.setVolume(1.0);
         if (mounted) setState(() => _aiVoiceState = 'speaking');
-        await _player.play(BytesSource(audio, mimeType: 'audio/wav'));
+        try {
+          final tempFile = File(
+            '${Directory.systemTemp.path}/agrivyaan_crop_tts.wav',
+          );
+          await tempFile.writeAsBytes(audio, flush: true);
+          await _player.play(DeviceFileSource(tempFile.path));
+          debugPrint('[TTS] Speech started (DeviceFileSource)');
+        } catch (_) {
+          await _player.play(BytesSource(audio, mimeType: 'audio/wav'));
+          debugPrint('[TTS] Speech started (BytesSource)');
+        }
         _player.onPlayerComplete.first.then((_) {
+          debugPrint('[TTS] Speech completed');
           if (mounted) {
             setState(() {
               _speaking = false;
@@ -1258,21 +1291,53 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
             });
           }
         });
-      } else {
-        if (mounted) {
-          setState(() {
-            _speaking = false;
-            _aiVoiceState = 'error';
-            _aiVoiceError = 'Voice audio unavailable';
-          });
-        }
+        return;
       }
-    } catch (_) {
+      throw const SarvamApiException('Empty audio returned.');
+    } catch (e, stack) {
+      debugPrint('[TTS] Sarvam TTS failed ($e)\n$stack');
+      final errLower = e.toString().toLowerCase();
+      final isLimit = errLower.contains('429') ||
+          errLower.contains('limit') ||
+          errLower.contains('quota');
+      if (isLimit && mounted) {
+        setState(() {
+          _aiVoiceError = 'Voice API limit reached — using device voice.';
+        });
+      }
+      try {
+        debugPrint('[TTS] Trying Android native TTS fallback ($lang)');
+        final ok = await _screenChannel
+            .invokeMethod<bool>('speakText', {
+              'text': spokenText,
+              'language': lang,
+            })
+            .timeout(const Duration(seconds: 10));
+        if (ok == true) {
+          debugPrint('[TTS] Native Android TTS started');
+          if (mounted) setState(() => _aiVoiceState = 'speaking');
+          final ms = (spokenText.split(RegExp(r'\s+')).length * 360)
+              .clamp(2500, 25000);
+          Future<void>.delayed(Duration(milliseconds: ms), () {
+            if (mounted && _aiVoiceState == 'speaking') {
+              setState(() {
+                _speaking = false;
+                _aiVoiceState = 'idle';
+              });
+            }
+          });
+          return;
+        }
+      } catch (nativeErr) {
+        debugPrint('[TTS] Native TTS fallback error: $nativeErr');
+      }
       if (mounted) {
         setState(() {
           _speaking = false;
           _aiVoiceState = 'error';
-          _aiVoiceError = 'Voice explanation unavailable right now.';
+          _aiVoiceError = isLimit
+              ? 'Voice API limit reached and device voice is unavailable.'
+              : 'Voice playback unavailable. Tap Retry.';
         });
       }
     }
