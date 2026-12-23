@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../models/models.dart';
+import '../services/app_shell_controller.dart';
 import '../services/app_state.dart';
 import '../utils/app_theme.dart';
 import 'soil_health_card_upload_screen.dart';
@@ -38,6 +39,7 @@ class AddCropScreen extends StatefulWidget {
 
 class _AddCropScreenState extends State<AddCropScreen> {
   final _formKey = GlobalKey<FormState>();
+  bool _showAddForm = false;
   final _nameCtrl = TextEditingController();
   final _areaCtrl = TextEditingController();
   final _customCropCtrl = TextEditingController();
@@ -201,6 +203,8 @@ class _AddCropScreenState extends State<AddCropScreen> {
   @override
   Widget build(BuildContext context) {
     final acreHint = double.tryParse(_areaCtrl.text.trim()) ?? 0;
+    final appState = AppStateProvider.of(context);
+    final existingFields = appState.fields;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F8FF),
@@ -214,11 +218,93 @@ class _AddCropScreenState extends State<AddCropScreen> {
         ),
       ),
       body: SafeArea(
+        bottom: false,
         child: Form(
           key: _formKey,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 120),
+            padding: EdgeInsets.fromLTRB(
+              16,
+              14,
+              16,
+              120 + MediaQuery.paddingOf(context).bottom,
+            ),
             children: [
+              if (existingFields.isNotEmpty) ...[
+                _card(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Existing Crops',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF0B1F3A),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      ...existingFields.map(
+                        (f) => ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          leading: CircleAvatar(
+                            radius: 18,
+                            backgroundColor: const Color(0xFFEAF2FF),
+                            child: const Icon(
+                              Icons.eco_rounded,
+                              color: Color(0xFF0A66FF),
+                              size: 18,
+                            ),
+                          ),
+                          title: Text(
+                            f.crop.isNotEmpty ? '${f.crop} • ${f.name}' : f.name,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF0B1F3A),
+                            ),
+                          ),
+                          subtitle: Text(
+                            '${f.area.toStringAsFixed(2)} ${f.areaUnit}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF5B6B82),
+                            ),
+                          ),
+                          trailing: const Icon(
+                            Icons.chevron_right_rounded,
+                            color: Color(0xFF64748B),
+                          ),
+                          onTap: () => AppShellController.tabIndex.value = 2,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: () {
+                      setState(() => _showAddForm = !_showAddForm);
+                    },
+                    icon: Icon(_showAddForm
+                        ? Icons.expand_less_rounded
+                        : Icons.add_circle_outline_rounded),
+                    label: Text(
+                        _showAddForm ? 'Hide New Crop Form' : 'Add New Crop'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF0A66FF),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
+              if (_showAddForm || existingFields.isEmpty) ...[
               const Text(
                 'Enter crop details. It will appear in the Crop tab.',
                 style: TextStyle(
@@ -563,6 +649,7 @@ class _AddCropScreenState extends State<AddCropScreen> {
                   ),
                 ),
               ),
+              ],
             ],
           ),
         ),

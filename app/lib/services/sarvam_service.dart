@@ -88,7 +88,7 @@ class SarvamService {
 
   SarvamApiException _apiError(http.Response response) {
     try {
-      final payload = jsonDecode(response.body);
+      final payload = jsonDecode(utf8.decode(response.bodyBytes));
       if (payload is Map) {
         final detail = payload['detail'];
         if (detail is String && detail.trim().isNotEmpty) {
@@ -178,7 +178,7 @@ class SarvamService {
     );
 
     if (response.statusCode != 200) throw _apiError(response);
-    final data = jsonDecode(response.body);
+    final data = jsonDecode(utf8.decode(response.bodyBytes));
     final audio = data is Map ? data['audio_base64'] : null;
     if (audio is! String || audio.isEmpty) {
       throw const SarvamApiException('No speech audio returned.');
@@ -211,7 +211,7 @@ class SarvamService {
       timeout: const Duration(seconds: 20),
     );
     if (response.statusCode != 200) throw _apiError(response);
-    final decoded = jsonDecode(response.body);
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
     String? translatedText;
     if (decoded is Map) {
       final data = decoded['data'];
@@ -281,7 +281,7 @@ class SarvamService {
         timeout: const Duration(seconds: 22),
       );
       if (response.statusCode != 200) return null;
-      final decoded = jsonDecode(response.body);
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
       if (decoded is! Map) return null;
       final data = decoded['data'];
       final reply = data is Map ? data['reply'] : decoded['reply'];

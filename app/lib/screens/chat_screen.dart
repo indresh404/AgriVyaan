@@ -147,28 +147,28 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
 
   static const List<LanguageOption> _languages = [
     LanguageOption(name: 'English', nativeName: 'English', code: 'en'),
-    LanguageOption(name: 'Hindi', nativeName: 'à¤¹à¤¿à¤¨à¥à¤¦à¥€', code: 'hi'),
-    LanguageOption(name: 'Marathi', nativeName: 'à¤®à¤°à¤¾à¤ à¥€', code: 'mr'),
-    LanguageOption(name: 'Gujarati', nativeName: 'àª—à«àªœàª°àª¾àª¤à«€', code: 'gu'),
-    LanguageOption(name: 'Punjabi', nativeName: 'à¨ªà©°à¨œà¨¾à¨¬à©€', code: 'pa'),
+    LanguageOption(name: 'Hindi', nativeName: 'हिन्दी', code: 'hi'),
+    LanguageOption(name: 'Marathi', nativeName: 'मराठी', code: 'mr'),
+    LanguageOption(name: 'Gujarati', nativeName: 'ગુજરાતી', code: 'gu'),
+    LanguageOption(name: 'Punjabi', nativeName: 'ਪੰਜਾਬੀ', code: 'pa'),
     LanguageOption(name: 'Tamil', nativeName: 'à®¤à®®à®¿à®´à¯', code: 'ta'),
-    LanguageOption(name: 'Telugu', nativeName: 'à°¤à±†à°²à±à°—à±', code: 'te'),
-    LanguageOption(name: 'Kannada', nativeName: 'à²•à²¨à³à²¨à²¡', code: 'kn'),
+    LanguageOption(name: 'Telugu', nativeName: 'తెలుగు', code: 'te'),
+    LanguageOption(name: 'Kannada', nativeName: 'ಕನ್ನಡ', code: 'kn'),
   ];
 
   static const Map<String, String> _welcomePrompts = {
     'English':
         'Hello! I can help with your crops, soil health, or drone scans.',
-    'Hindi': 'à¤¨à¤®à¤¸à¥à¤¤à¥‡! à¤®à¥ˆà¤‚ à¤†à¤ªà¤•à¥€ à¤«à¤¸à¤², à¤®à¤¿à¤Ÿà¥à¤Ÿà¥€ à¤”à¤° à¤¡à¥à¤°à¥‹à¤¨ à¤¸à¥à¤•à¥ˆà¤¨ à¤®à¥‡à¤‚ à¤®à¤¦à¤¦ à¤•à¤° à¤¸à¤•à¤¤à¤¾ à¤¹à¥‚à¤à¥¤',
+    'Hindi': 'नमस्ते! मैं आपकी फसल, मिट्टी और ड्रोन स्कैन में मदद कर सकता हूँ।',
     'Marathi':
-        'à¤¨à¤®à¤¸à¥à¤•à¤¾à¤°! à¤®à¥€ à¤¤à¥à¤®à¤šà¥‡ à¤ªà¥€à¤•, à¤®à¤¾à¤¤à¥€ à¤†à¤£à¤¿ à¤¡à¥à¤°à¥‹à¤¨ à¤¸à¥à¤•à¥…à¤¨ à¤¯à¤¾à¤¬à¤¦à¥à¤¦à¤² à¤®à¤¦à¤¤ à¤•à¤°à¥‚ à¤¶à¤•à¤¤à¥‹.',
+        'नमस्कार! मी तुमचे पीक, माती आणि ड्रोन स्कॅन याबद्दल मदत करू शकतो.',
     'Gujarati':
-        'àª¨àª®àª¸à«àª¤à«‡! àª¹à«àª‚ àª¤àª®àª¾àª°àª¾ àªªàª¾àª•, àªœàª®à«€àª¨ àª…àª¨à«‡ àª¡à«àª°à«‹àª¨ àª¸à«àª•à«‡àª¨àª®àª¾àª‚ àª®àª¦àª¦ àª•àª°à«€ àª¶àª•à«àª‚ àª›à«àª‚.',
-    'Punjabi': 'à¨¸à¨¤ à¨¸à©à¨°à©€ à¨…à¨•à¨¾à¨²! à¨®à©ˆà¨‚ à¨¤à©à¨¹à¨¾à¨¡à©€ à¨«à¨¼à¨¸à¨², à¨®à¨¿à©±à¨Ÿà©€ à¨…à¨¤à©‡ à¨¡à¨°à©‹à¨¨ à¨¸à¨•à©ˆà¨¨ à¨µà¨¿à©±à¨š à¨®à¨¦à¨¦ à¨•à¨° à¨¸à¨•à¨¦à¨¾ à¨¹à¨¾à¨‚à¥¤',
+        'નમસ્તે! હું તમારા પાક, જમીન અને ડ્રોન સ્કેનમાં મદદ કરી શકું છું.',
+    'Punjabi': 'ਸਤ ਸ੍ਰੀ ਅਕਾਲ! ਮੈਂ ਤੁਹਾਡੀ ਫ਼ਸਲ, ਮਿੱਟੀ ਅਤੇ ਡਰੋਨ ਸਕੈਨ ਵਿੱਚ ਮਦਦ ਕਰ ਸਕਦਾ ਹਾਂ।',
     'Tamil': 'à®µà®£à®•à¯à®•à®®à¯! à®‰à®™à¯à®•à®³à¯ à®ªà®¯à®¿à®°à¯, à®®à®£à¯ à®µà®³à®®à¯ à®®à®±à¯à®±à¯à®®à¯ à®Ÿà¯à®°à¯‹à®©à¯ à®¸à¯à®•à¯‡à®©à¯ à®•à¯à®±à®¿à®¤à¯à®¤à¯ à®‰à®¤à®µà¯à®•à®¿à®±à¯‡à®©à¯.',
     'Telugu':
-        'à°¨à°®à°¸à±à°•à°¾à°°à°‚! à°®à±€ à°ªà°‚à°Ÿà°²à±, à°¨à±‡à°² à°†à°°à±‹à°—à±à°¯à°‚, à°¡à±à°°à±‹à°¨à± à°¸à±à°•à°¾à°¨à±â€Œà°²à°²à±‹ à°¸à°¹à°¾à°¯à°‚ à°šà±‡à°¸à±à°¤à°¾à°¨à±.',
-    'Kannada': 'à²¨à²®à²¸à³à²•à²¾à²°! à²¨à²¿à²®à³à²® à²¬à³†à²³à³†, à²®à²£à³à²£à³ à²®à²¤à³à²¤à³ à²¡à³à²°à³‹à²¨à³ à²¸à³à²•à³à²¯à²¾à²¨à³ à²•à³à²°à²¿à²¤à³ à²¸à²¹à²¾à²¯ à²®à²¾à²¡à³à²¤à³à²¤à³‡à²¨à³†.',
+        'నమస్కారం! మీ పంటలు, నేల ఆరోగ్యం, డ్రోన్ స్కాన్‌లలో సహాయం చేస్తాను.',
+    'Kannada': 'ನಮಸ್ಕಾರ! ನಿಮ್ಮ ಬೆಳೆ, ಮಣ್ಣು ಮತ್ತು ಡ್ರೋನ್ ಸ್ಕ್ಯಾನ್ ಕುರಿತು ಸಹಾಯ ಮಾಡುತ್ತೇನೆ.',
   };
 
   @override
@@ -1283,19 +1283,19 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       'banao',
       'bana',
       'jodo',
-      'à¤œà¥‹à¤¡à¤¼',
-      'à¤¬à¤¨à¤¾',
-      'à¤¬à¤¨à¤¾à¤“',
-      'à¤¨à¤¯à¤¾',
-      'à¤¨à¤ˆ',
-      'à¤¶à¥‡à¤¤',
-      'à¤–à¥‡à¤¤',
+      'जोड़',
+      'बना',
+      'बनाओ',
+      'नया',
+      'नई',
+      'शेत',
+      'खेत',
       'plot',
       'field',
       'crop',
       'fasal',
-      'à¤«à¤¸à¤²',
-      'à¤ªà¥€à¤•',
+      'फसल',
+      'पीक',
     ];
     return triggers.any((t) => lower.contains(t));
   }
@@ -1333,8 +1333,8 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
         s.contains('band karo') ||
         s.contains('ruk ja') ||
         s.contains('ruko') ||
-        s.contains('à¤¥à¤¾à¤‚à¤¬') ||
-        s.contains('à¤°à¥‹à¤•à¥‹');
+        s.contains('थांब') ||
+        s.contains('रोको');
   }
 
   bool _isCloseVoiceCommand(String s) {
@@ -1343,8 +1343,8 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
         s == 'back' ||
         s.contains('close assistant') ||
         s.contains('close chat') ||
-        s.contains('à¤¬à¤‚à¤¦ à¤•à¤°à¥‹') ||
-        s.contains('à¤¬à¤‚à¤¦ à¤•à¤°');
+        s.contains('बंद करो') ||
+        s.contains('बंद कर');
   }
 
   _LocalNav? _detectLocalNavigation(String text) {
@@ -1356,10 +1356,10 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       'show',
       'take me',
       'navigate',
-      'à¤–à¥‹à¤²',
-      'à¤¦à¤¿à¤–à¤¾',
-      'à¤œà¤¾',
-      'à¤–à¥à¤²à¥‡',
+      'खोल',
+      'दिखा',
+      'जा',
+      'खुले',
     ]);
     final direct = hasAny([
       'home',
@@ -1378,33 +1378,33 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       'suggestion',
       'water map',
       'health map',
-      'à¤«à¤¸à¤²',
-      'à¤ªà¥€à¤•',
+      'फसल',
+      'पीक',
     ])) {
       if (hasAny([
         'add',
         'create',
         'new',
         'register',
-        'à¤œà¥‹à¤¡à¤¼',
-        'à¤¬à¤¨à¤¾',
-        'à¤¨à¤¯à¤¾',
-        'à¤²à¤—à¤¾',
-        'à¤¬à¥‹',
+        'जोड़',
+        'बना',
+        'नया',
+        'लगा',
+        'बो',
       ]))
         return null;
       return const _LocalNav(2, 'Crop Health');
     }
-    if (hasAny(['my field', 'fields', 'field', 'à¤–à¥‡à¤¤', 'à¤¶à¥‡à¤¤'])) {
+    if (hasAny(['my field', 'fields', 'field', 'खेत', 'शेत'])) {
       // avoid catching "add field" as navigation
-      if (hasAny(['add', 'create', 'new', 'register', 'à¤œà¥‹à¤¡à¤¼', 'à¤¬à¤¨à¤¾', 'à¤¨à¤¯à¤¾']))
+      if (hasAny(['add', 'create', 'new', 'register', 'जोड़', 'बना', 'नया']))
         return null;
       return const _LocalNav(1, 'Add Crop');
     }
-    if (hasAny(['profile', 'account', 'setting', 'à¤ªà¥à¤°à¥‹à¤«à¤¾à¤‡à¤²'])) {
+    if (hasAny(['profile', 'account', 'setting', 'प्रोफाइल'])) {
       return const _LocalNav(3, 'Profile');
     }
-    if (hasAny(['home', 'dashboard', 'à¤¹à¥‹à¤®'])) {
+    if (hasAny(['home', 'dashboard', 'होम'])) {
       return const _LocalNav(0, 'Home');
     }
     return null;
@@ -1548,9 +1548,9 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
             lower.contains('field add') ||
             lower.contains('create field') ||
             lower.contains('register field') ||
-            lower.contains('à¤–à¥‡à¤¤ à¤œà¥‹à¤¡à¤¼') ||
-            lower.contains('à¤¨à¤¯à¤¾ à¤–à¥‡à¤¤') ||
-            lower.contains('à¤–à¥‡à¤¤ à¤¬à¤¨à¤¾'))) {
+            lower.contains('खेत जोड़') ||
+            lower.contains('नया खेत') ||
+            lower.contains('खेत बना'))) {
       _addFieldStep = 'ask_name';
       replyEnglish = 'Sure! What name would you like to give your new field?';
     } else if (_addFieldStep == 'ask_name') {
@@ -1578,9 +1578,9 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
           lower.contains('confirm') ||
           lower.contains('ok') ||
           lower.contains('haan') ||
-          lower.contains('à¤¹à¤¾à¤‚') ||
-          lower.contains('à¤¹à¥‹à¤¯') ||
-          lower.contains('à¤ à¥€à¤•')) {
+          lower.contains('हां') ||
+          lower.contains('होय') ||
+          lower.contains('ठीक')) {
         final newField = CropField(
           id: 'field_${DateTime.now().millisecondsSinceEpoch}',
           name: _newFieldName,
@@ -1609,9 +1609,9 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       _addFieldStep = 'idle';
     } else if (_bookingStep == 'idle' &&
         (lower.contains('drone') ||
-            lower.contains('à¤¡à¥à¤°à¥‹à¤¨') ||
+            lower.contains('ड्रोन') ||
             lower.contains('book') ||
-            lower.contains('à¤¬à¥à¤•'))) {
+            lower.contains('बुक'))) {
       _bookingStep = 'ask_field';
       final fieldNames = appState.fields.map((f) => f.name).join(', ');
       replyEnglish = fieldNames.isNotEmpty
@@ -1651,9 +1651,9 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
           lower.contains('confirm') ||
           lower.contains('ok') ||
           lower.contains('haan') ||
-          lower.contains('à¤¹à¤¾à¤‚') ||
-          lower.contains('à¤¹à¥‹à¤¯') ||
-          lower.contains('à¤ à¥€à¤•')) {
+          lower.contains('हां') ||
+          lower.contains('होय') ||
+          lower.contains('ठीक')) {
         final fieldName = _bookingFieldName.isNotEmpty
             ? _bookingFieldName
             : 'your field';
@@ -1661,7 +1661,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
         final bookingDt =
             lower.contains('tomorrow') ||
                 _bookingDate.toLowerCase().contains('tomorrow') ||
-                _bookingDate.contains('à¤•à¤²')
+                _bookingDate.contains('कल')
             ? now.add(const Duration(days: 1))
             : now;
         await appState.requestDroneScan(
@@ -1683,8 +1683,8 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     } else if (lower.contains('soil health') ||
         lower.contains('soil card') ||
         lower.contains('soil report') ||
-        lower.contains('à¤®à¤¿à¤Ÿà¥à¤Ÿà¥€') ||
-        lower.contains('à¤®à¥ƒà¤¦à¤¾')) {
+        lower.contains('मिट्टी') ||
+        lower.contains('मृदा')) {
       final targetField =
           _matchField(spokenText, appState.fields) ??
           (appState.fields.isNotEmpty ? appState.fields.first : null);
@@ -1710,10 +1710,10 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
         lower.contains('shop') ||
         lower.contains('fertilizer') ||
         lower.contains('seed') ||
-        lower.contains('à¤¦à¥à¤•à¤¾à¤¨') ||
-        lower.contains('à¤¸à¥à¤Ÿà¥‹à¤°') ||
-        lower.contains('à¤–à¤¾à¤¦') ||
-        lower.contains('à¤¬à¥€à¤œ')) {
+        lower.contains('दुकान') ||
+        lower.contains('स्टोर') ||
+        lower.contains('खाद') ||
+        lower.contains('बीज')) {
       replyEnglish = 'Nearby agricultural stores on the Stores map: 1. Agri Input Store for Seeds and Fertilizer. 2. Farm Supply Center for Tools and Irrigation. 3. Village Krushi Seva Kendra for Crop protection and Seeds.';
     } else if (lower.contains('report') ||
         lower.contains('wrong') ||
@@ -1721,9 +1721,9 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
         lower.contains('issue') ||
         lower.contains('suggestion') ||
         lower.contains('advice') ||
-        lower.contains('à¤¸à¤®à¤¸à¥à¤¯à¤¾') ||
-        lower.contains('à¤°à¤¿à¤ªà¥‹à¤°à¥à¤Ÿ') ||
-        lower.contains('à¤¸à¥à¤à¤¾à¤µ')) {
+        lower.contains('समस्या') ||
+        lower.contains('रिपोर्ट') ||
+        lower.contains('सुझाव')) {
       final targetField =
           _matchField(spokenText, appState.fields) ??
           (appState.fields.isNotEmpty ? appState.fields.first : null);
@@ -2672,15 +2672,15 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                 ),
                 child: Text(
                   _isAiSpeaking
-                      ? 'Speaking Â· tap to interrupt'
+                      ? 'Speaking · tap to interrupt'
                       : _isLoadingSpeech || _isAgentThinking
                       ? 'Thinking...'
                       : _isCallListening
-                      ? 'Live call Â· Listening'
+                      ? 'Live call · Listening'
                       : _isListening
                       ? 'Listening...'
                       : _handsFree
-                      ? 'Live call Â· tap to talk'
+                      ? 'Live call · tap to talk'
                       : 'Start Speaking',
                   style: const TextStyle(
                     color: Colors.white,

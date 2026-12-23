@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 
@@ -22,6 +24,9 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
   bool _requestedInitialLoad = false;
   String _soilCondition = 'Slight Wet Soil';
   bool _speaking = false;
+  String _aiVoiceState = 'idle'; // idle | thinking | speaking | paused | error
+  String _explanationText = '';
+  String? _aiVoiceError;
   final AudioPlayer _player = AudioPlayer();
   final SarvamService _sarvam = SarvamService();
 
@@ -91,38 +96,54 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
           ),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: () async => appState.refreshAll(),
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-          children: [
-            if (appState.isLoadingData && fields.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 40),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (selected == null)
-              _buildNoFieldCard(context)
-            else ...[
-              _buildFieldSelector(fields, selected),
-              const SizedBox(height: 12),
-              AiHighlightAnchor(
-                targetKey: 'crop_health_summary',
-                child: _buildCropSummaryCard(selected, appState),
-              ),
-              const SizedBox(height: 12),
-              _buildSoilConditionCard(selected),
-              const SizedBox(height: 12),
-              AiHighlightAnchor(
-                targetKey: 'crop_health_map',
-                child: _buildMapCard(selected),
-              ),
-              const SizedBox(height: 12),
-              _buildSuggestionsCard(context, selected, appState),
+      body: SafeArea(
+        bottom: false,
+        child: RefreshIndicator(
+          onRefresh: () async => appState.refreshAll(),
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              12,
+              16,
+              120 + MediaQuery.paddingOf(context).bottom,
+            ),
+            children: [
+              if (appState.isLoadingData && fields.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 40),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (selected == null)
+                _buildNoFieldCard(context)
+              else ...[
+                _buildFieldSelector(fields, selected),
+                const SizedBox(height: 12),
+                AiHighlightAnchor(
+                  targetKey: 'crop_health_summary',
+                  child: _buildCropSummaryCard(selected, appState),
+                ),
+                const SizedBox(height: 12),
+                _buildSoilConditionCard(selected),
+                const SizedBox(height: 12),
+                AiHighlightAnchor(
+                  targetKey: 'crop_health_map',
+                  child: _buildMapCard(selected),
+                ),
+                const SizedBox(height: 12),
+                _buildSuggestionsCard(context, selected, appState),
+              ],
             ],
-          ],
+          ),
         ),
       ),
+      floatingActionButton: selected == null
+          ? null
+          : Padding(
+              padding: EdgeInsets.only(
+                bottom: 74 + MediaQuery.paddingOf(context).bottom,
+              ),
+              child: _buildFloatingAiVoiceButton(selected, appState),
+            ),
     );
   }
 
@@ -897,37 +918,319 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
     return out;
   }
 
-  Future<void> _explainByVoice(CropField field, AppState appState) async {
-    if (_speaking) {
-      await _player.stop();
-      if (mounted) setState(() => _speaking = false);
-      return;
-    }
+  Widget _buildFloatingAiVoiceButton(CropField field, AppState appState) {
+    final isThinking = _aiVoiceState == 'thinking';
+    final isSpeaking = _aiVoiceState == 'speaking';
+    final isError = _aiVoiceState == 'error';
+
+    return Tooltip(
+      message: 'Ask AgriVyaan AI',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => _openAiAssistantSheet(field, appState),
+          customBorder: const CircleBorder(),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 260),
+            width: 60,
+            height: 60,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                colors: isError
+                    ? const [Color(0xFFDC2626), Color(0xFFEF4444)]
+                    : const [Color(0xFF0A66FF), Color(0xFF3B82F6)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: (isError
+                          ? const Color(0xFFEF4444)
+                          : const Color(0xFF0A66FF))
+                      .withValues(alpha: isSpeaking ? 0.55 : 0.35),
+                  blurRadius: isSpeaking ? 20 : 12,
+                  spreadRadius: isSpeaking ? 3 : 1,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.8),
+                width: 2,
+              ),
+            ),
+            child: Center(
+              child: isThinking
+                  ? const SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                      ),
+                    )
+                  : Icon(
+                      isSpeaking
+                          ? Icons.graphic_eq_rounded
+                          : isError
+                              ? Icons.error_outline_rounded
+                              : Icons.graphic_eq_rounded,
+                      color: Colors.white,
+                      size: 28,
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _buildSectionBySectionExplanation(CropField field, AppState appState) {
     final zones = _zonesForDisplay(field);
-    final water = zones
-        .where((z) => z.action == ZoneAction.water)
-        .map((z) => z.name)
-        .join(', ');
-    final spray = zones
-        .where((z) => z.action == ZoneAction.spray)
-        .map((z) => z.name)
-        .join(', ');
-    final drain = zones
-        .where((z) => z.action == ZoneAction.drain)
-        .map((z) => z.name)
-        .join(', ');
     final crop = _cropForField(appState, field);
     final cropName =
         crop?.cropName ?? (field.crop.isEmpty ? 'your crop' : field.crop);
-    final text =
-        'Field ${field.name}. Crop $cropName. Health ${field.healthScore} out of 100. Current soil condition is $_soilCondition. '
-        '${water.isEmpty ? 'No zone needs water now.' : 'Water needed in $water.'} '
-        '${spray.isEmpty ? 'No pest spray zone marked now.' : 'Check pest risk in $spray.'} '
-        '${drain.isEmpty ? '' : 'Drainage needed in $drain.'} '
-        'Please tap the soil condition button: Dry Soil, Slight Wet Soil, Wet Soil, or Too Wet. '
-        'To add a crop, use the Add Crop tab or say "add crop". I will save it automatically.';
+    final waterCount = zones.where((z) => z.action == ZoneAction.water).length;
+    final sprayCount = zones.where((z) => z.action == ZoneAction.spray).length;
+    final areaText = field.area > 0
+        ? '${field.area.toStringAsFixed(2)} ${field.areaUnit}'
+        : 'area unavailable';
 
-    setState(() => _speaking = true);
+    final buffer = StringBuffer()
+      ..writeln(
+          'Your selected field is ${field.name} with $cropName, covering $areaText.')
+      ..writeln('Your current crop health score is ${field.healthScore} out of 100.')
+      ..writeln(
+          '$waterCount zone${waterCount == 1 ? '' : 's'} need watering, and $sprayCount zone${sprayCount == 1 ? '' : 's'} are marked for pest inspection.');
+
+    for (final z in zones) {
+      final moisturePct = z.moisture.round();
+      final statusMsg = switch (z.action) {
+        ZoneAction.water => 'Moisture is dropping, so irrigation should be checked soon.',
+        ZoneAction.spray => 'Inspect this zone for possible pest or leaf stress.',
+        ZoneAction.drain => 'Soil looks too wet; check drainage.',
+        ZoneAction.watch => 'Monitor this area and check irrigation requirements.',
+        ZoneAction.ok => 'Conditions are currently looking good.',
+      };
+      buffer.writeln('${z.name} Zone: Estimated moisture is $moisturePct percent. $statusMsg');
+    }
+
+    buffer.writeln(
+        'Overall, current soil condition is $_soilCondition. Check the highlighted zones before taking action.');
+    return buffer.toString().trim();
+  }
+
+  Future<void> _openAiAssistantSheet(CropField field, AppState appState) async {
+    if (_aiVoiceState == 'idle' || _aiVoiceState == 'error') {
+      unawaited(_explainByVoice(field, appState));
+    }
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            return Container(
+              margin: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0B1F3A),
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(
+                  color: const Color(0xFF3B82F6).withValues(alpha: 0.45),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.35),
+                    blurRadius: 24,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
+              ),
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const CircleAvatar(
+                          radius: 18,
+                          backgroundColor: Color(0xFF0A66FF),
+                          child: Icon(Icons.graphic_eq_rounded,
+                              color: Colors.white, size: 20),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'AgriVyaan AI',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 16,
+                                ),
+                              ),
+                              Text(
+                                _aiVoiceState == 'thinking'
+                                    ? 'Preparing explanation...'
+                                    : _aiVoiceState == 'speaking'
+                                        ? 'Explaining ${field.name}...'
+                                        : _aiVoiceState == 'paused'
+                                            ? 'Paused'
+                                            : _aiVoiceState == 'error'
+                                                ? (_aiVoiceError ?? 'Voice unavailable')
+                                                : 'Ready',
+                                style: const TextStyle(
+                                  color: Color(0xFF93C5FD),
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Close',
+                          onPressed: () async {
+                            await _player.stop();
+                            if (mounted) {
+                              setState(() {
+                                _speaking = false;
+                                _aiVoiceState = 'idle';
+                              });
+                            }
+                            if (ctx.mounted) Navigator.of(ctx).pop();
+                          },
+                          icon: const Icon(Icons.close_rounded,
+                              color: Colors.white70),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 200),
+                      child: SingleChildScrollView(
+                        child: Text(
+                          _explanationText.isEmpty
+                              ? 'Analyzing crop health data for ${field.name}...'
+                              : _explanationText,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 13.5,
+                            height: 1.45,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        if (_aiVoiceState == 'speaking' ||
+                            _aiVoiceState == 'paused') ...[
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () async {
+                                if (_aiVoiceState == 'speaking') {
+                                  await _player.pause();
+                                  if (mounted) {
+                                    setState(() => _aiVoiceState = 'paused');
+                                  }
+                                } else {
+                                  await _player.resume();
+                                  if (mounted) {
+                                    setState(() => _aiVoiceState = 'speaking');
+                                  }
+                                }
+                                setSheetState(() {});
+                              },
+                              icon: Icon(
+                                _aiVoiceState == 'speaking'
+                                    ? Icons.pause_rounded
+                                    : Icons.play_arrow_rounded,
+                                size: 18,
+                              ),
+                              label: Text(_aiVoiceState == 'speaking'
+                                  ? 'Pause'
+                                  : 'Resume'),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: Colors.white,
+                                side: const BorderSide(color: Colors.white30),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                        ],
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            onPressed: () async {
+                              if (_aiVoiceState == 'speaking' ||
+                                  _aiVoiceState == 'paused' ||
+                                  _aiVoiceState == 'thinking') {
+                                await _player.stop();
+                                if (mounted) {
+                                  setState(() {
+                                    _speaking = false;
+                                    _aiVoiceState = 'idle';
+                                  });
+                                }
+                                setSheetState(() {});
+                              } else {
+                                await _explainByVoice(field, appState);
+                                setSheetState(() {});
+                              }
+                            },
+                            icon: Icon(
+                              (_aiVoiceState == 'speaking' ||
+                                      _aiVoiceState == 'paused')
+                                  ? Icons.stop_rounded
+                                  : Icons.volume_up_rounded,
+                              size: 18,
+                            ),
+                            label: Text((_aiVoiceState == 'speaking' ||
+                                    _aiVoiceState == 'paused')
+                                ? 'Stop'
+                                : 'Explain'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF0A66FF),
+                              foregroundColor: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> _explainByVoice(CropField field, AppState appState) async {
+    if (_speaking) {
+      await _player.stop();
+      if (mounted) {
+        setState(() {
+          _speaking = false;
+          _aiVoiceState = 'idle';
+        });
+      }
+      return;
+    }
+    final text = _buildSectionBySectionExplanation(field, appState);
+    setState(() {
+      _speaking = true;
+      _aiVoiceState = 'thinking';
+      _explanationText = text;
+      _aiVoiceError = null;
+    });
     try {
       final lang = appState.currentLanguage;
       final translated = lang == 'en'
@@ -937,26 +1240,40 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
               sourceLang: 'en',
               targetLang: lang,
             );
+      if (mounted) {
+        setState(() => _explanationText = translated);
+      }
       final audio = await _sarvam.textToSpeech(
         text: translated,
         languageCode: lang,
       );
       if (audio != null && audio.isNotEmpty) {
+        if (mounted) setState(() => _aiVoiceState = 'speaking');
         await _player.play(BytesSource(audio, mimeType: 'audio/wav'));
         _player.onPlayerComplete.first.then((_) {
-          if (mounted) setState(() => _speaking = false);
+          if (mounted) {
+            setState(() {
+              _speaking = false;
+              _aiVoiceState = 'idle';
+            });
+          }
         });
       } else {
-        if (mounted) setState(() => _speaking = false);
+        if (mounted) {
+          setState(() {
+            _speaking = false;
+            _aiVoiceState = 'error';
+            _aiVoiceError = 'Voice audio unavailable';
+          });
+        }
       }
     } catch (_) {
-      if (mounted) setState(() => _speaking = false);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Voice explanation unavailable right now.'),
-          ),
-        );
+        setState(() {
+          _speaking = false;
+          _aiVoiceState = 'error';
+          _aiVoiceError = 'Voice explanation unavailable right now.';
+        });
       }
     }
   }

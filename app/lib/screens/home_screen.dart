@@ -755,40 +755,63 @@ class _HomeScreenState extends State<HomeScreen> {
     String statusText;
     int currentProgressIndex = 1; // 1 to 4
 
-    switch (activeScan.status) {
-      case DroneScanStatus.requested:
-        statusColor = Colors.orange.shade800;
-        statusText = 'Request Confirmed';
-        currentProgressIndex = 1;
-        break;
-      case DroneScanStatus.scheduled:
-      case DroneScanStatus.droneAssigned:
-        statusColor = Colors.purple.shade700;
-        statusText = 'Pilot Dispatched';
-        currentProgressIndex = 2;
-        break;
-      case DroneScanStatus.inProgress:
-        statusColor = Colors.blue.shade700;
-        statusText = 'Flight In Progress';
-        currentProgressIndex = 3;
-        break;
-      case DroneScanStatus.processing:
-      case DroneScanStatus.aiAnalysis:
-      case DroneScanStatus.verification:
-        statusColor = Colors.teal.shade700;
-        statusText = 'AI Analyzing Imagery';
-        currentProgressIndex = 3;
-        break;
-      case DroneScanStatus.reportReady:
-        statusColor = Colors.blue.shade800;
-        statusText = 'AI Report Ready';
-        currentProgressIndex = 4;
-        break;
-      case DroneScanStatus.cancelled:
-        statusColor = Colors.red.shade700;
-        statusText = 'Booking Cancelled';
-        currentProgressIndex = 1;
-        break;
+    final bookingDt =
+        activeScan.bookingDatetime ?? DateTime.tryParse(activeScan.date);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final bookingDay = bookingDt == null
+        ? null
+        : DateTime(bookingDt.year, bookingDt.month, bookingDt.day);
+    final dayDiff = bookingDay == null ? null : today.difference(bookingDay).inDays;
+
+    if (activeScan.status == DroneScanStatus.cancelled) {
+      statusColor = Colors.red.shade700;
+      statusText = 'Booking Cancelled';
+      currentProgressIndex = 1;
+    } else if (dayDiff != null && dayDiff == 0) {
+      statusColor = Colors.blue.shade700;
+      statusText = 'Scanning In Progress';
+      currentProgressIndex = 3;
+    } else if (dayDiff != null && dayDiff >= 1) {
+      statusColor = Colors.green.shade700;
+      statusText = 'Completed';
+      currentProgressIndex = 4;
+    } else {
+      switch (activeScan.status) {
+        case DroneScanStatus.requested:
+          statusColor = Colors.orange.shade800;
+          statusText = 'Request Confirmed';
+          currentProgressIndex = 1;
+          break;
+        case DroneScanStatus.scheduled:
+        case DroneScanStatus.droneAssigned:
+          statusColor = Colors.purple.shade700;
+          statusText = 'Scheduled · Scanning Soon';
+          currentProgressIndex = 2;
+          break;
+        case DroneScanStatus.inProgress:
+          statusColor = Colors.blue.shade700;
+          statusText = 'Flight In Progress';
+          currentProgressIndex = 3;
+          break;
+        case DroneScanStatus.processing:
+        case DroneScanStatus.aiAnalysis:
+        case DroneScanStatus.verification:
+          statusColor = Colors.teal.shade700;
+          statusText = 'AI Analyzing Imagery';
+          currentProgressIndex = 3;
+          break;
+        case DroneScanStatus.reportReady:
+          statusColor = Colors.green.shade700;
+          statusText = 'Completed';
+          currentProgressIndex = 4;
+          break;
+        case DroneScanStatus.cancelled:
+          statusColor = Colors.red.shade700;
+          statusText = 'Booking Cancelled';
+          currentProgressIndex = 1;
+          break;
+      }
     }
 
     return Column(
@@ -932,6 +955,29 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
                         ],
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    IconButton(
+                      tooltip: 'Delete booking',
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints:
+                          const BoxConstraints(minWidth: 32, minHeight: 32),
+                      onPressed: () async {
+                        await appState.deleteDroneScan(activeScan.id);
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Booking deleted.'),
+                            ),
+                          );
+                        }
+                      },
+                      icon: Icon(
+                        Icons.delete_outline_rounded,
+                        color: Colors.red.shade600,
+                        size: 20,
                       ),
                     ),
                   ],

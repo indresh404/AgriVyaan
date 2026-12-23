@@ -107,7 +107,7 @@ class ApiService {
     dynamic body;
     if (res.body.isNotEmpty) {
       try {
-        body = jsonDecode(res.body);
+        body = jsonDecode(utf8.decode(res.bodyBytes));
       } catch (_) {
         body = null;
       }
@@ -210,7 +210,7 @@ class ApiService {
           )
           .timeout(AppConfig.timeout);
       if (res.statusCode != 200) return false;
-      final data = jsonDecode(res.body);
+      final data = jsonDecode(utf8.decode(res.bodyBytes));
       if (data is Map && data['access_token'] != null) {
         await setTokens(
           data['access_token'].toString(),
@@ -293,7 +293,7 @@ class ApiService {
     if (res.statusCode >= 200 && res.statusCode < 300) {
       if (res.body.isEmpty) return <String, dynamic>{};
       try {
-        return jsonDecode(res.body);
+        return jsonDecode(utf8.decode(res.bodyBytes));
       } catch (_) {
         throw ApiException(
           'The backend returned an unexpected response (not JSON).',
@@ -373,7 +373,7 @@ class ApiService {
       final res = await http
           .get(Uri.parse('$root/health'))
           .timeout(const Duration(seconds: 8));
-      if (res.statusCode == 200) return asMap(jsonDecode(res.body));
+      if (res.statusCode == 200) return asMap(jsonDecode(utf8.decode(res.bodyBytes)));
       throw _errorFromResponse(res);
     } catch (e) {
       throw _networkError(e);
@@ -388,7 +388,7 @@ class ApiService {
           .timeout(const Duration(seconds: 10));
       dynamic body;
       try {
-        body = jsonDecode(res.body);
+        body = jsonDecode(utf8.decode(res.bodyBytes));
       } catch (_) {
         body = null;
       }
@@ -412,7 +412,7 @@ class ApiService {
       final res = await http
           .get(Uri.parse('$root/health/config'))
           .timeout(const Duration(seconds: 8));
-      if (res.statusCode == 200) return asMap(jsonDecode(res.body));
+      if (res.statusCode == 200) return asMap(jsonDecode(utf8.decode(res.bodyBytes)));
       throw _errorFromResponse(res);
     } catch (e) {
       throw _networkError(e);
@@ -620,7 +620,7 @@ class ApiService {
       throw _networkError(e);
     }
     if (res.statusCode >= 200 && res.statusCode < 300) {
-      return asMap(jsonDecode(res.body));
+      return asMap(jsonDecode(utf8.decode(res.bodyBytes)));
     }
     throw _errorFromResponse(res);
   }
@@ -680,7 +680,7 @@ class ApiService {
       throw _networkError(e);
     }
     if (res.statusCode >= 200 && res.statusCode < 300) {
-      return asMap(unwrap(jsonDecode(res.body)));
+      return asMap(unwrap(jsonDecode(utf8.decode(res.bodyBytes))));
     }
     throw _errorFromResponse(res);
   }

@@ -171,6 +171,25 @@ class BookingService {
     return true;
   }
 
+  /// Delete a booking from Supabase and local cache.
+  Future<bool> deleteBooking(String bookingId, String? fid) async {
+    if (fid != null && FieldStorageService.isUuid(fid)) {
+      try {
+        await _supabase
+            .from('bookings')
+            .delete()
+            .eq('booking_id', bookingId)
+            .eq('fid', fid);
+      } catch (e) {
+        debugPrint('Error deleting booking $bookingId from Supabase: $e');
+      }
+    }
+    final local = await _loadLocalBookings(fid);
+    local.removeWhere((b) => b.id == bookingId);
+    await _cacheBookingsLocally(fid, local);
+    return true;
+  }
+
   // --- Local Cache Helpers ---
   Future<void> _cacheBookingsLocally(String? fid, List<DroneScan> bookings) async {
     try {

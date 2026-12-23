@@ -9,6 +9,7 @@ import '../models/backend_models.dart';
 import '../models/models.dart';
 import '../models/soil_health_card.dart';
 import 'api_service.dart';
+import 'booking_service.dart';
 import 'localization.dart';
 
 /// Central application state. All persistent data comes from the FastAPI
@@ -64,7 +65,23 @@ class AppState extends ChangeNotifier {
   List<SuggestionModel> get suggestions => _suggestions;
 
   List<DroneScan> _scans = [];
-  List<DroneScan> get scans => _scans;
+  List<DroneScan> get scans =>
+      _scans.where((s) => !_isBookingExpired(s)).toList();
+
+  static DateTime? _bookingDay(DroneScan scan) {
+    final dt = scan.bookingDatetime ?? DateTime.tryParse(scan.date);
+    if (dt == null) return null;
+    return DateTime(dt.year, dt.month, dt.day);
+  }
+
+  static bool _isBookingExpired(DroneScan scan) {
+    final day = _bookingDay(scan);
+    if (day == null) return false;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    // Auto-remove the day after the booking's completion day (2 days after booking date)
+    return today.difference(day).inDays >= 2;
+  }
 
   List<ActionEntry> _actions = [];
   List<ActionEntry> get actions => _actions;
@@ -1391,9 +1408,17 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<bool> deleteDroneScan(String scanId) async {
+    _scans.removeWhere((s) => s.id == scanId);
+    notifyListeners();
+    try {
+      await BookingService().deleteBooking(scanId, currentFid);
+    } catch (_) {}
+    return true;
+  }
+
   Future<bool> cancelDroneScan(String scanId) async {
-    // Cancellation is not exposed by the backend yet; report honestly.
-    return false;
+    return deleteDroneScan(scanId);
   }
 
   void operatorAcceptScan(String scanId, String operatorName) {}

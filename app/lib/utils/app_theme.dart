@@ -31,6 +31,11 @@ class AppTheme {
   static ThemeData get theme {
     return ThemeData(
       useMaterial3: true,
+      fontFamilyFallback: const [
+        'Noto Sans Devanagari',
+        'Noto Sans Devanagari UI',
+        'Roboto',
+      ],
       colorScheme: ColorScheme.fromSeed(
         seedColor: primaryBlue,
         primary: primaryBlue,
