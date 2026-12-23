@@ -65,23 +65,7 @@ class AppState extends ChangeNotifier {
   List<SuggestionModel> get suggestions => _suggestions;
 
   List<DroneScan> _scans = [];
-  List<DroneScan> get scans =>
-      _scans.where((s) => !_isBookingExpired(s)).toList();
-
-  static DateTime? _bookingDay(DroneScan scan) {
-    final dt = scan.bookingDatetime ?? DateTime.tryParse(scan.date);
-    if (dt == null) return null;
-    return DateTime(dt.year, dt.month, dt.day);
-  }
-
-  static bool _isBookingExpired(DroneScan scan) {
-    final day = _bookingDay(scan);
-    if (day == null) return false;
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    // Auto-remove the day after the booking's completion day (2 days after booking date)
-    return today.difference(day).inDays >= 2;
-  }
+  List<DroneScan> get scans => _scans;
 
   List<ActionEntry> _actions = [];
   List<ActionEntry> get actions => _actions;
@@ -841,6 +825,7 @@ class AppState extends ChangeNotifier {
           id: (m['booking_id'] ?? '').toString(),
           fieldId: (m['fieldid'] ?? '').toString(),
           fieldName: m['field_name']?.toString(),
+          createdAt: DateTime.tryParse(m['created_at']?.toString() ?? ''),
           scanType: (m['service_type'] ?? 'Crop Health Scan').toString(),
           date: (m['preferred_date'] ?? '').toString(),
           time: (m['preferred_time_slot'] ?? '').toString(),
@@ -1418,7 +1403,18 @@ class AppState extends ChangeNotifier {
   }
 
   Future<bool> cancelDroneScan(String scanId) async {
-    return deleteDroneScan(scanId);
+    final index = _scans.indexWhere((scan) => scan.id == scanId);
+    if (index == -1) return false;
+    final scan = _scans[index];
+    if (!scan.canCancelAt(DateTime.now())) return false;
+
+    if (int.tryParse(scanId) != null && !_isLocalDemo) {
+      await ApiService.patch('/requests/$scanId', {'status': 'Cancelled'});
+    }
+
+    _scans[index] = scan.copyWith(status: DroneScanStatus.cancelled);
+    notifyListeners();
+    return true;
   }
 
   void operatorAcceptScan(String scanId, String operatorName) {}

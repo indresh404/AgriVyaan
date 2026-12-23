@@ -178,7 +178,49 @@ async def soil_ocr(fieldid: str, file: UploadFile = File(...), user: AuthUser = 
         }
 
     out = _insert_soil_draft(draft, {"image_url": report_url, "analysis_result": analysis_result})
-    out["ocr_status"] = "extracted" if extracted and analysis_result and analysis_result.get("values_found") else ("unavailable" if extracted else "unavailable")
+    if isinstance(extracted, dict):
+        out["extracted_details"] = extracted
+        for k in (
+            "ec",
+            "sulphur",
+            "magnesium",
+            "zinc",
+            "iron",
+            "copper",
+            "boron",
+            "card_number",
+            "sample_id",
+            "farmer_name",
+            "father_husband_name",
+            "village",
+            "tehsil",
+            "district",
+            "state",
+            "total_land_holding",
+            "sample_date",
+            "soil_type",
+            "soil_colour",
+            "soil_texture",
+            "location",
+            "nutrient_statuses",
+            "fertilizer_recommendations",
+            "nutrient_recommendations",
+            "crop_recommendations",
+        ):
+            if k in extracted and extracted[k] is not None:
+                out[k] = extracted[k]
+    found_any = bool(
+        isinstance(extracted, dict)
+        and any(
+            extracted.get(k) is not None
+            for k in (
+                "ph", "ec", "organic_carbon", "nitrogen", "phosphorus", "potassium",
+                "sulphur", "magnesium", "zinc", "iron", "copper", "boron",
+                "farmer_name", "card_number", "sample_id",
+            )
+        )
+    )
+    out["ocr_status"] = "extracted" if found_any else "unavailable"
     if ocr_error:
         out["ocr_note"] = "OCR could not be completed. Please enter values manually."
     elif isinstance(extracted, dict) and extracted.get("note"):
