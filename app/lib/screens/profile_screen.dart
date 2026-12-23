@@ -152,11 +152,7 @@ class ProfileScreen extends StatelessWidget {
   }
 
   Widget _buildStatDivider() {
-    return Container(
-      width: 1,
-      height: 32,
-      color: Colors.blueGrey.shade100,
-    );
+    return Container(width: 1, height: 32, color: Colors.blueGrey.shade100);
   }
 
   Widget _buildStatItem(IconData icon, String value, String label) {
@@ -352,14 +348,14 @@ class ProfileScreen extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       profile!.email,
-                    style: TextStyle(
-                      color: Colors.grey.shade600,
+                      style: TextStyle(
+                        color: Colors.grey.shade600,
                         fontSize: 12,
-                    ),
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                  ),
-                ],
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -555,10 +551,16 @@ class ProfileScreen extends StatelessWidget {
               context,
               MaterialPageRoute(
                 builder: (_) => LibraryScreen(
-                  onPushScreen: (screen) => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => screen),
-                  ),
+                  onPushScreen: (screen) => screen is ChatScreen
+                      ? Navigator.of(context).push(
+                          ChatScreen.route(
+                            prefilledPrompt: screen.prefilledPrompt,
+                          ),
+                        )
+                      : Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => screen),
+                        ),
                 ),
               ),
             ),
@@ -569,10 +571,7 @@ class ProfileScreen extends StatelessWidget {
             iconColor: Colors.blue,
             title: 'AI Farming Assistant',
             subtitle: 'Consult with your AI companion',
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const ChatScreen()),
-            ),
+            onTap: () => Navigator.of(context).push(ChatScreen.route()),
           ),
         ],
       ),

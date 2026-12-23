@@ -22,18 +22,59 @@ class SarvamService {
   factory SarvamService() => _instance;
   SarvamService._internal();
 
-  String get _backendBaseUrl {
-    final configured = dotenv.isInitialized
-        ? (dotenv.env['BACKEND_URL']?.trim() ?? dotenv.env['SARVAM_BACKEND_URL']?.trim())
-        : null;
-    if (configured != null && configured.isNotEmpty) {
-      return configured.replaceFirst(RegExp(r'/+$'), '');
+  List<String> get _backendBaseUrls {
+    final urls = <String>[];
+    void add(String? raw) {
+      if (raw == null) return;
+      final v = raw.trim().replaceFirst(RegExp(r'/+$'), '');
+      if (v.isEmpty) return;
+      final uri = Uri.tryParse(v);
+      if (uri == null || uri.host.isEmpty) return;
+      if (!urls.contains(v)) urls.add(v);
     }
-    if (AppConfig.hasValidBackendUrl) return AppConfig.backendUrl;
-    return '';
+    if (dotenv.isInitialized) {
+      add(dotenv.env['BACKEND_URL']);
+      add(dotenv.env['SARVAM_BACKEND_URL']);
+    }
+    add(AppConfig.backendUrl);
+    if (dotenv.isInitialized) add(dotenv.env['PRODUCTION_BACKEND_URL']);
+    return urls;
   }
 
-  Uri _endpoint(String path) => Uri.parse('$_backendBaseUrl$path');
+  String get _backendBaseUrl =>
+      _backendBaseUrls.isEmpty ? '' : _backendBaseUrls.first;
+
+  Future<http.Response> _postWithFallback(
+    String path, {
+    required Map<String, String> headers,
+    required Object body,
+    Duration timeout = const Duration(seconds: 20),
+  }) async {
+    final bases = _backendBaseUrls;
+    if (bases.isEmpty) {
+      throw const SarvamApiException('Backend URL is not configured.');
+    }
+    Object? lastError;
+    for (var i = 0; i < bases.length; i++) {
+      final base = bases[i];
+      try {
+        final res = await http
+            .post(Uri.parse('$base$path'), headers: headers, body: body)
+            .timeout(timeout);
+        if (i < bases.length - 1 &&
+            (res.statusCode >= 500 || res.statusCode == 404)) {
+          lastError = SarvamApiException('HTTP ${res.statusCode}');
+          continue;
+        }
+        return res;
+      } catch (e) {
+        lastError = e;
+        if (i == bases.length - 1) break;
+      }
+    }
+    throw lastError ?? const SarvamApiException('Backend request failed.');
+  }
+
 
   Future<String?> _getToken() async {
     try {
@@ -122,20 +163,19 @@ class SarvamService {
     if (truncated.isEmpty) return null;
 
     final token = await _getToken();
-    final response = await http
-        .post(
-          _endpoint('/agent/tts'),
-          headers: {
-            'Content-Type': 'application/json',
-            if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
-          },
-          body: jsonEncode({
-            'text': truncated,
-            'language_code': sarvamLang,
-            'speaker': speaker,
-          }),
-        )
-        .timeout(const Duration(seconds: 30));
+    final response = await _postWithFallback(
+      '/agent/tts',
+      headers: {
+        'Content-Type': 'application/json',
+        if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+      },
+      body: jsonEncode({
+        'text': truncated,
+        'language_code': sarvamLang,
+        'speaker': speaker,
+      }),
+      timeout: const Duration(seconds: 25),
+    );
 
     if (response.statusCode != 200) throw _apiError(response);
     final data = jsonDecode(response.body);
@@ -157,21 +197,19 @@ class SarvamService {
     if (src == tgt) return text;
 
     final token = await _getToken();
-    final response = await http
-        .post(
-          _endpoint('/agent/translate'),
-          headers: {
-            'Content-Type': 'application/json',
-            if (token != null && token.isNotEmpty)
-              'Authorization': 'Bearer $token',
-          },
-          body: jsonEncode({
-            'text': text,
-            'source_language_code': src,
-            'target_language_code': tgt,
-          }),
-        )
-        .timeout(const Duration(seconds: 25));
+    final response = await _postWithFallback(
+      '/agent/translate',
+      headers: {
+        'Content-Type': 'application/json',
+        if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+      },
+      body: jsonEncode({
+        'text': text,
+        'source_language_code': src,
+        'target_language_code': tgt,
+      }),
+      timeout: const Duration(seconds: 20),
+    );
     if (response.statusCode != 200) throw _apiError(response);
     final decoded = jsonDecode(response.body);
     String? translatedText;
@@ -187,6 +225,71 @@ class SarvamService {
       throw const SarvamApiException('Sarvam returned an empty translation.');
     }
     return translatedText;
+  }
+
+  String _farmContext(FarmerProfile? profile, List<CropField>? fields) {
+    final lines = <String>[];
+    if (profile != null) {
+      final bits = <String>[];
+      if (profile.name.trim().isNotEmpty) bits.add('Farmer ${profile.name}');
+      if (profile.location.trim().isNotEmpty) {
+        bits.add('Location ${profile.location}');
+      }
+      bits.add('Farm ${profile.farmArea} acres');
+      if (bits.isNotEmpty) lines.add(bits.join(', '));
+    }
+    if (fields != null && fields.isNotEmpty) {
+      final crops = fields
+          .map((f) {
+            final crop = f.crop.trim().isEmpty ? 'no crop' : f.crop;
+            final stage = f.cropStage.trim().isEmpty ? '' : ', ${f.cropStage}';
+            return '${f.name}: $crop$stage, health ${f.healthScore}/100';
+          })
+          .take(8)
+          .join('; ');
+      lines.add('Fields: $crops.');
+    }
+    return lines.join('\n');
+  }
+
+  /// Read-only Gemini answer through the backend, in the farmer's language.
+  ///
+  /// Returns `null` when the backend or model is unavailable so the caller can
+  /// use the local safe response instead.
+  Future<String?> askGemini({
+    required String query,
+    required String languageCode,
+    FarmerProfile? profile,
+    List<CropField>? fields,
+  }) async {
+    final base = _backendBaseUrl;
+    if (base.isEmpty || query.trim().isEmpty) return null;
+    try {
+      final token = await _getToken();
+      final response = await _postWithFallback(
+        '/agent/ask',
+        headers: {
+          'Content-Type': 'application/json',
+          if (token != null && token.isNotEmpty)
+            'Authorization': 'Bearer $token',
+        },
+        body: jsonEncode({
+          'message': query,
+          'language': languageCode,
+          'farm_context': _farmContext(profile, fields),
+        }),
+        timeout: const Duration(seconds: 22),
+      );
+      if (response.statusCode != 200) return null;
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map) return null;
+      final data = decoded['data'];
+      final reply = data is Map ? data['reply'] : decoded['reply'];
+      if (reply is String && reply.trim().isNotEmpty) return reply.trim();
+    } catch (_) {
+      // Offline or model unavailable: caller falls back to local guidance.
+    }
+    return null;
   }
 
   /// Intelligent AI Farmer Response with context, history-awareness and app guidance

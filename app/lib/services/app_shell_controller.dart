@@ -5,6 +5,33 @@ class AppShellController {
   AppShellController._();
 
   static final ValueNotifier<int> tabIndex = ValueNotifier<int>(0);
+  static final ValueNotifier<bool> aiOverlayVisible = ValueNotifier<bool>(
+    false,
+  );
+  static final ValueNotifier<String?> aiOverlayMessage = ValueNotifier<String?>(
+    null,
+  );
+  static final ValueNotifier<String?> highlightTarget = ValueNotifier<String?>(
+    null,
+  );
+  static final ValueNotifier<int> highlightPulse = ValueNotifier<int>(0);
+
+  static void showAiOverlay({String? message, String? target}) {
+    aiOverlayMessage.value = message;
+    highlightTarget.value = target;
+    highlightPulse.value = highlightPulse.value + 1;
+    aiOverlayVisible.value = true;
+  }
+
+  static void clearHighlight() {
+    highlightTarget.value = null;
+  }
+
+  static void hideAiOverlay() {
+    aiOverlayVisible.value = false;
+    aiOverlayMessage.value = null;
+    highlightTarget.value = null;
+  }
 
   static int? tabForRoute(String route) {
     switch (route.trim().toLowerCase()) {

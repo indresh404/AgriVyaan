@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
+
 import '../models/soil_health_card.dart';
 import '../services/app_state.dart';
 import '../services/soil_health_card_extraction_service.dart';
@@ -11,11 +12,17 @@ import 'soil_health_card_review_screen.dart';
 class SoilHealthCardUploadScreen extends StatefulWidget {
   final String fieldId;
   final String fieldName;
+  final String? initialFilePath;
+  final String? initialFileName;
+  final bool? initialIsPdf;
 
   const SoilHealthCardUploadScreen({
     super.key,
     required this.fieldId,
     required this.fieldName,
+    this.initialFilePath,
+    this.initialFileName,
+    this.initialIsPdf,
   });
 
   @override
@@ -43,6 +50,21 @@ class _SoilHealthCardUploadScreenState extends State<SoilHealthCardUploadScreen>
       vsync: this,
       duration: const Duration(milliseconds: 1200),
     )..repeat(reverse: true);
+    final initialPath = widget.initialFilePath;
+    if (initialPath != null && initialPath.trim().isNotEmpty) {
+      final initialName = widget.initialFileName?.trim();
+      final fileName = (initialName != null && initialName.isNotEmpty)
+          ? initialName
+          : initialPath.split(RegExp(r'[\\/]')).last;
+      final isPdf =
+          widget.initialIsPdf ??
+          (fileName.toLowerCase().endsWith('.pdf') ||
+              initialPath.toLowerCase().endsWith('.pdf'));
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _processFile(initialPath, fileName, isPdf: isPdf);
+      });
+    }
   }
 
   @override
@@ -442,30 +464,56 @@ class _SoilHealthCardUploadScreenState extends State<SoilHealthCardUploadScreen>
         return;
       }
 
-      _selectedFileName = result.files.first.name;
-      _selectedFilePath = result.files.first.path;
-      if (_selectedFilePath == null) {
+      final path = result.files.first.path;
+      if (path == null) {
         throw const FormatException('Could not open the selected document.');
       }
-      setState(() => _state = _UploadState.processing);
-
-      final isPdf = allowedExtensions.contains('pdf');
-      _extractedValues = await _extractionService.extractValues(
-        _selectedFilePath!,
-        isPdf: isPdf,
+      await _processFile(
+        path,
+        result.files.first.name,
+        isPdf: allowedExtensions.contains('pdf'),
       );
+    } catch (e) {
+      debugPrint('Soil Health Card OCR failed: $e');
+      if (!mounted) return;
+      _errorMessage = _friendlyError(e);
+      setState(() => _state = _UploadState.error);
+    }
+  }
+
+  Future<void> _processFile(
+    String path,
+    String fileName, {
+    required bool isPdf,
+  }) async {
+    _selectedFileName = fileName;
+    _selectedFilePath = path;
+    if (!mounted) return;
+    setState(() {
+      _state = _UploadState.processing;
+      _errorMessage = null;
+    });
+    try {
+      final values = await _extractionService.extractValues(path, isPdf: isPdf);
+      if (!mounted) return;
+      _extractedValues = values;
       setState(() => _state = _UploadState.done);
     } catch (e) {
       debugPrint('Soil Health Card OCR failed: $e');
-      _errorMessage = e is FormatException
-          ? e.message.toString()
-          : e is PlatformException && e.message != null
-              ? e.message!
-              : e is UnsupportedError
-                  ? e.message ?? 'This file type is not supported on this device.'
-              : e.toString();
+      if (!mounted) return;
+      _errorMessage = _friendlyError(e);
       setState(() => _state = _UploadState.error);
     }
+  }
+
+  String _friendlyError(Object e) {
+    return e is FormatException
+        ? e.message.toString()
+        : e is PlatformException && e.message != null
+        ? e.message!
+        : e is UnsupportedError
+        ? e.message ?? 'This file type is not supported on this device.'
+        : e.toString();
   }
 
   void _showScanComingSoon() {

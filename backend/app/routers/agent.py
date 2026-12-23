@@ -10,6 +10,7 @@ from app.deps import AuthUser, get_current_user
 from app.services.agent.pending import create_pending_action, confirm_and_execute
 from app.services.agent.guardrails import check_guardrails
 from app.services.agent.flow import AgentFlowError, execute_action, handle_message
+from app.services.agent.llm import ask_gemini
 from app.services.fusion.stage import get_growth_stage
 
 router = APIRouter(prefix="/agent", tags=["agent"])
@@ -135,6 +136,39 @@ class AgentTranslateRequest(BaseModel):
     target_language_code: Optional[str] = Field(default=None, max_length=16)
 
 
+class AgentAskRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=2000)
+    language: str = Field(default="en", max_length=16)
+    farm_context: Optional[str] = Field(default=None, max_length=4000)
+
+
+@router.post("/ask")
+def agent_ask(payload: AgentAskRequest):
+    """Public read-only Gemini Q&A used by the local/demo voice assistant.
+
+    It never reads or writes farm data and never performs an action. Only the
+    narrow farm context sent by the app is shared with the model.
+    """
+    reply = ask_gemini(
+        payload.message,
+        language=payload.language,
+        farm_context=payload.farm_context or "",
+    )
+    if not reply:
+        return {
+            "success": True,
+            "data": {"reply": "", "source": "unavailable", "language": payload.language},
+        }
+    return {
+        "success": True,
+        "data": {
+            "reply": _safe_reply(reply),
+            "source": "gemini",
+            "language": payload.language,
+        },
+    }
+
+
 @router.post("/message")
 def agent_message(payload: AgentMessageRequest, user: AuthUser = Depends(get_current_user)):
     """Conversational turn. Never writes to the database unless the user confirms."""
@@ -244,8 +278,12 @@ async def agent_speak(payload: AgentSpeakRequest, user: AuthUser = Depends(get_c
 
 
 @router.post("/translate")
-async def agent_translate(payload: AgentTranslateRequest, user: AuthUser = Depends(get_current_user)):
-    """Translate text through the backend Sarvam proxy (keeps the API key off the phone)."""
+async def agent_translate(payload: AgentTranslateRequest):
+    """Translate text through the backend Sarvam proxy (keeps the API key off the phone).
+
+    This is stateless and read-only, so it is public like `/agent/ask` and
+    `/agent/tts`; demo/offline voice sessions have no bearer token.
+    """
     src = (payload.source_lang or payload.source_language_code or "en-IN").strip() or "en-IN"
     tgt = (payload.target_lang or payload.target_language_code or "en-IN").strip() or "en-IN"
     if src == tgt:

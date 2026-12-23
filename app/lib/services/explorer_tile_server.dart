@@ -34,20 +34,23 @@ class ExplorerTileServer {
     'sat': _TileSource(
       id: 'sat',
       urlTemplate:
-          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-      maxZoom: 19,
-      fallbackUrlTemplates: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+          'https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',
+      maxZoom: 18,
+      fallbackUrlTemplates: [
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      ],
     ),
     'labels': _TileSource(
       id: 'labels',
       urlTemplate:
           'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
-      maxZoom: 19,
+      maxZoom: 17,
     ),
     'osm': _TileSource(
       id: 'osm',
       urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-      maxZoom: 19,
+      maxZoom: 18,
     ),
   };
 

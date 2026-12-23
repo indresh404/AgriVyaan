@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -134,7 +134,8 @@ class ApiService {
         }
       } else if (body['detail'] is String) {
         message = body['detail'].toString();
-      } else if (body['detail'] is List && (body['detail'] as List).isNotEmpty) {
+      } else if (body['detail'] is List &&
+          (body['detail'] as List).isNotEmpty) {
         final first = (body['detail'] as List).first;
         if (first is Map) {
           final loc = first['loc'] is List
@@ -201,7 +202,10 @@ class ApiService {
       final res = await http
           .post(
             Uri.parse('${_requireBaseUrl()}/auth/refresh'),
-            headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+            },
             body: jsonEncode({'refresh_token': refresh}),
           )
           .timeout(AppConfig.timeout);
@@ -230,17 +234,44 @@ class ApiService {
     final url = '${_requireBaseUrl()}$path';
     final effectiveTimeout = timeout ?? AppConfig.timeout;
     Future<http.Response> send() async {
-      final headers = await _headers(auth: auth);
+      var headers = await _headers(auth: auth);
+      if (auth && !headers.containsKey('Authorization')) {
+        // A protected call must never leave without a bearer token. Try the
+        // stored refresh token first, then fail clearly instead of sending a
+        // request that the backend will reject as "Missing Authorization".
+        final refreshed = await _refreshTokens();
+        if (refreshed) headers = await _headers(auth: auth);
+        if (!headers.containsKey('Authorization')) {
+          throw const ApiException(
+            'Your session has expired. Please sign in again.',
+            code: 'missing_auth',
+            statusCode: 401,
+            isUnauthorized: true,
+          );
+        }
+      }
       final uri = Uri.parse(url);
       switch (method) {
         case 'POST':
-          return http.post(uri, headers: headers, body: jsonEncode(body ?? {})).timeout(effectiveTimeout);
+          return http
+              .post(uri, headers: headers, body: jsonEncode(body ?? {}))
+              .timeout(effectiveTimeout);
         case 'PATCH':
-          return http.patch(uri, headers: headers, body: jsonEncode(body ?? {})).timeout(effectiveTimeout);
+          return http
+              .patch(uri, headers: headers, body: jsonEncode(body ?? {}))
+              .timeout(effectiveTimeout);
         case 'PUT':
-          return http.put(uri, headers: headers, body: jsonEncode(body ?? {})).timeout(effectiveTimeout);
+          return http
+              .put(uri, headers: headers, body: jsonEncode(body ?? {}))
+              .timeout(effectiveTimeout);
         case 'DELETE':
-          return http.delete(uri, headers: headers, body: body == null ? null : jsonEncode(body)).timeout(effectiveTimeout);
+          return http
+              .delete(
+                uri,
+                headers: headers,
+                body: body == null ? null : jsonEncode(body),
+              )
+              .timeout(effectiveTimeout);
         default:
           return http.get(uri, headers: headers).timeout(effectiveTimeout);
       }
@@ -275,17 +306,30 @@ class ApiService {
     throw _errorFromResponse(res);
   }
 
-  static Future<dynamic> get(String path, {bool auth = true, Duration? timeout}) =>
-      _request('GET', path, auth: auth, timeout: timeout);
+  static Future<dynamic> get(
+    String path, {
+    bool auth = true,
+    Duration? timeout,
+  }) => _request('GET', path, auth: auth, timeout: timeout);
 
-  static Future<dynamic> post(String path, Map<String, dynamic> body, {bool auth = true, Duration? timeout}) =>
-      _request('POST', path, body: body, auth: auth, timeout: timeout);
+  static Future<dynamic> post(
+    String path,
+    Map<String, dynamic> body, {
+    bool auth = true,
+    Duration? timeout,
+  }) => _request('POST', path, body: body, auth: auth, timeout: timeout);
 
-  static Future<dynamic> patch(String path, Map<String, dynamic> body, {bool auth = true}) =>
-      _request('PATCH', path, body: body, auth: auth);
+  static Future<dynamic> patch(
+    String path,
+    Map<String, dynamic> body, {
+    bool auth = true,
+  }) => _request('PATCH', path, body: body, auth: auth);
 
-  static Future<dynamic> put(String path, Map<String, dynamic> body, {bool auth = true}) =>
-      _request('PUT', path, body: body, auth: auth);
+  static Future<dynamic> put(
+    String path,
+    Map<String, dynamic> body, {
+    bool auth = true,
+  }) => _request('PUT', path, body: body, auth: auth);
 
   static Future<dynamic> delete(String path, {bool auth = true}) =>
       _request('DELETE', path, auth: auth);
@@ -314,7 +358,10 @@ class ApiService {
       }
     }
     if (list is List) {
-      return list.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+      return list
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
     }
     return <Map<String, dynamic>>[];
   }
@@ -323,7 +370,9 @@ class ApiService {
   static Future<Map<String, dynamic>> health() async {
     final root = AppConfig.backendRootUrl;
     try {
-      final res = await http.get(Uri.parse('$root/health')).timeout(const Duration(seconds: 8));
+      final res = await http
+          .get(Uri.parse('$root/health'))
+          .timeout(const Duration(seconds: 8));
       if (res.statusCode == 200) return asMap(jsonDecode(res.body));
       throw _errorFromResponse(res);
     } catch (e) {
@@ -334,14 +383,17 @@ class ApiService {
   static Future<Map<String, dynamic>> healthDatabase() async {
     final root = AppConfig.backendRootUrl;
     try {
-      final res = await http.get(Uri.parse('$root/health/database')).timeout(const Duration(seconds: 10));
+      final res = await http
+          .get(Uri.parse('$root/health/database'))
+          .timeout(const Duration(seconds: 10));
       dynamic body;
       try {
         body = jsonDecode(res.body);
       } catch (_) {
         body = null;
       }
-      if (res.statusCode == 200 && body is Map) return Map<String, dynamic>.from(body);
+      if (res.statusCode == 200 && body is Map)
+        return Map<String, dynamic>.from(body);
       final err = _errorFromResponse(res);
       return {
         'status': 'degraded',
@@ -357,7 +409,9 @@ class ApiService {
   static Future<Map<String, dynamic>> healthConfig() async {
     final root = AppConfig.backendRootUrl;
     try {
-      final res = await http.get(Uri.parse('$root/health/config')).timeout(const Duration(seconds: 8));
+      final res = await http
+          .get(Uri.parse('$root/health/config'))
+          .timeout(const Duration(seconds: 8));
       if (res.statusCode == 200) return asMap(jsonDecode(res.body));
       throw _errorFromResponse(res);
     } catch (e) {
@@ -366,8 +420,14 @@ class ApiService {
   }
 
   // ---------- Auth ----------
-  static Future<Map<String, dynamic>> login({required String phone, required String pin}) async {
-    final data = await post('/auth/login', {'phone': phone, 'pin': pin}, auth: false);
+  static Future<Map<String, dynamic>> login({
+    required String phone,
+    required String pin,
+  }) async {
+    final data = await post('/auth/login', {
+      'phone': phone,
+      'pin': pin,
+    }, auth: false);
     final map = asMap(data);
     await setTokens(
       map['access_token']?.toString() ?? '',
@@ -376,7 +436,9 @@ class ApiService {
     return map;
   }
 
-  static Future<Map<String, dynamic>> register(Map<String, dynamic> payload) async {
+  static Future<Map<String, dynamic>> register(
+    Map<String, dynamic> payload,
+  ) async {
     final data = await post('/auth/register', payload, auth: false);
     final map = asMap(data);
     if (map['access_token'] != null) {
@@ -391,7 +453,12 @@ class ApiService {
   static Future<Map<String, dynamic>> refreshSession() async {
     final ok = await _refreshTokens();
     if (!ok) {
-      throw const ApiException('Session expired. Please log in again.', code: 'unauthorized', statusCode: 401, isUnauthorized: true);
+      throw const ApiException(
+        'Session expired. Please log in again.',
+        code: 'unauthorized',
+        statusCode: 401,
+        isUnauthorized: true,
+      );
     }
     final profile = await me();
     return profile;
@@ -402,23 +469,33 @@ class ApiService {
     return asMap(data);
   }
 
-  static Future<Map<String, dynamic>> updateMe(Map<String, dynamic> payload) async {
+  static Future<Map<String, dynamic>> updateMe(
+    Map<String, dynamic> payload,
+  ) async {
     final data = await patch('/me', payload);
     return asMap(data);
   }
 
   // ---------- Fields ----------
-  static Future<Map<String, dynamic>> getFields({int limit = 100, int offset = 0}) async {
+  static Future<Map<String, dynamic>> getFields({
+    int limit = 100,
+    int offset = 0,
+  }) async {
     final data = await get('/fields?limit=$limit&offset=$offset');
     return asMap(data);
   }
 
-  static Future<Map<String, dynamic>> createField(Map<String, dynamic> payload) async {
+  static Future<Map<String, dynamic>> createField(
+    Map<String, dynamic> payload,
+  ) async {
     final data = await post('/fields', payload);
     return asMap(data);
   }
 
-  static Future<Map<String, dynamic>> updateField(int fieldId, Map<String, dynamic> payload) async {
+  static Future<Map<String, dynamic>> updateField(
+    int fieldId,
+    Map<String, dynamic> payload,
+  ) async {
     final data = await patch('/fields/$fieldId', payload);
     return asMap(data);
   }
@@ -428,7 +505,10 @@ class ApiService {
   }
 
   // ---------- Crops ----------
-  static Future<List<Map<String, dynamic>>> getCrops({int? fieldId, String? status}) async {
+  static Future<List<Map<String, dynamic>>> getCrops({
+    int? fieldId,
+    String? status,
+  }) async {
     final params = <String>[];
     if (fieldId != null) params.add('field_id=$fieldId');
     if (status != null && status.isNotEmpty) params.add('status=$status');
@@ -437,12 +517,17 @@ class ApiService {
     return asList(data);
   }
 
-  static Future<Map<String, dynamic>> createCrop(Map<String, dynamic> payload) async {
+  static Future<Map<String, dynamic>> createCrop(
+    Map<String, dynamic> payload,
+  ) async {
     final data = await post('/crops', payload);
     return asMap(unwrap(data));
   }
 
-  static Future<Map<String, dynamic>> updateCrop(String cropId, Map<String, dynamic> payload) async {
+  static Future<Map<String, dynamic>> updateCrop(
+    String cropId,
+    Map<String, dynamic> payload,
+  ) async {
     final data = await patch('/crops/$cropId', payload);
     return asMap(unwrap(data));
   }
@@ -452,8 +537,12 @@ class ApiService {
   }
 
   // ---------- Suggestions ----------
-  static Future<List<Map<String, dynamic>>> getSuggestions({String? status}) async {
-    final query = (status != null && status.isNotEmpty) ? '?status=$status' : '';
+  static Future<List<Map<String, dynamic>>> getSuggestions({
+    String? status,
+  }) async {
+    final query = (status != null && status.isNotEmpty)
+        ? '?status=$status'
+        : '';
     final data = await get('/suggestions$query');
     return asList(data);
   }
@@ -463,24 +552,34 @@ class ApiService {
     return asMap(data);
   }
 
-  static Future<Map<String, dynamic>> updateSuggestion(String suggestionId, String status) async {
+  static Future<Map<String, dynamic>> updateSuggestion(
+    String suggestionId,
+    String status,
+  ) async {
     final data = await patch('/suggestions/$suggestionId', {'status': status});
     return asMap(unwrap(data));
   }
 
   // ---------- Soil ----------
-  static Future<List<Map<String, dynamic>>> getSoilReports({int? fieldid}) async {
+  static Future<List<Map<String, dynamic>>> getSoilReports({
+    int? fieldid,
+  }) async {
     final query = fieldid != null ? '?fieldid=$fieldid' : '';
     final data = await get('/soil/reports$query');
     return asList(data);
   }
 
-  static Future<Map<String, dynamic>> createSoil(Map<String, dynamic> payload) async {
+  static Future<Map<String, dynamic>> createSoil(
+    Map<String, dynamic> payload,
+  ) async {
     final data = await post('/soil', payload);
     return asMap(data);
   }
 
-  static Future<Map<String, dynamic>> analyzeSoil({int? fieldid, Map<String, dynamic>? values}) async {
+  static Future<Map<String, dynamic>> analyzeSoil({
+    int? fieldid,
+    Map<String, dynamic>? values,
+  }) async {
     final body = <String, dynamic>{};
     if (fieldid != null) body['fieldid'] = fieldid;
     if (values != null) body.addAll(values);
@@ -493,7 +592,10 @@ class ApiService {
     return asMap(data);
   }
 
-  static Future<Map<String, dynamic>> updateSoil(String soilId, Map<String, dynamic> payload) async {
+  static Future<Map<String, dynamic>> updateSoil(
+    String soilId,
+    Map<String, dynamic> payload,
+  ) async {
     final data = await patch('/soil/$soilId', payload);
     return asMap(data);
   }
@@ -589,19 +691,23 @@ class ApiService {
     String languageCode = 'en-IN',
     String speaker = 'ritu',
   }) async {
-    final data = await post(
-      '/agent/speak',
-      {'text': text, 'language_code': languageCode, 'speaker': speaker},
-      timeout: const Duration(seconds: 40),
-    );
+    final data = await post('/agent/speak', {
+      'text': text,
+      'language_code': languageCode,
+      'speaker': speaker,
+    }, timeout: const Duration(seconds: 40));
     final audio = asMap(unwrap(data))['audio_base64'];
     if (audio is! String || audio.isEmpty) {
-      throw const ApiException('No speech audio returned by the backend.', code: 'tts_empty');
+      throw const ApiException(
+        'No speech audio returned by the backend.',
+        code: 'tts_empty',
+      );
     }
     return base64Decode(audio);
   }
 
   // ---------- Requests / bookings ----------
-  static Future<dynamic> createRequest(Map<String, dynamic> payload) => post('/requests', payload);
+  static Future<dynamic> createRequest(Map<String, dynamic> payload) =>
+      post('/requests', payload);
   static Future<dynamic> getRequests() => get('/requests');
 }

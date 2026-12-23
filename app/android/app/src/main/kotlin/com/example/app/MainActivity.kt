@@ -10,6 +10,9 @@ import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
+import android.speech.tts.TextToSpeech
+import android.view.WindowManager
+import java.util.Locale
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -20,8 +23,41 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
 class MainActivity : FlutterActivity() {
+    private var tts: TextToSpeech? = null
+    private var ttsReady: Boolean = false
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.example.app/screen")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "setKeepScreenOn" -> {
+                        val enabled = call.argument<Boolean>("enabled") ?: false
+                        if (enabled) {
+                            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        } else {
+                            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        }
+                        result.success(null)
+                    }
+                    "speakText" -> {
+                        val text = call.argument<String>("text")?.trim().orEmpty()
+                        val lang = call.argument<String>("language") ?: "en-IN"
+                        if (text.isEmpty()) {
+                            result.success(false)
+                            return@setMethodCallHandler
+                        }
+                        speakText(text, lang) { ok ->
+                            runOnUiThread { result.success(ok) }
+                        }
+                    }
+                    "stopSpeaking" -> {
+                        try { tts?.stop() } catch (_: Exception) {}
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.example.app/downloads")
             .setMethodCallHandler { call, result ->
@@ -152,5 +188,64 @@ class MainActivity : FlutterActivity() {
         } finally {
             recognizer.close()
         }
+    }
+
+    private fun ensureTts(onReady: (TextToSpeech) -> Unit, onError: (String) -> Unit) {
+        val existing = tts
+        if (existing != null && ttsReady) {
+            onReady(existing)
+            return
+        }
+        try {
+            tts = TextToSpeech(this) { status ->
+                if (status == TextToSpeech.SUCCESS) {
+                    ttsReady = true
+                    val engine = tts
+                    if (engine != null) onReady(engine) else onError("TTS unavailable")
+                } else {
+                    ttsReady = false
+                    onError("TTS init failed")
+                }
+            }
+        } catch (e: Exception) {
+            ttsReady = false
+            onError(e.message ?: "TTS init failed")
+        }
+    }
+
+    private fun speakText(text: String, languageTag: String, onDone: (Boolean) -> Unit) {
+        ensureTts(onReady = { engine ->
+            try {
+                val locale = when (languageTag.lowercase()) {
+                    "hi", "hi-in" -> Locale("hi", "IN")
+                    "mr", "mr-in" -> Locale("mr", "IN")
+                    "gu", "gu-in" -> Locale("gu", "IN")
+                    "pa", "pa-in" -> Locale("pa", "IN")
+                    "ta", "ta-in" -> Locale("ta", "IN")
+                    "te", "te-in" -> Locale("te", "IN")
+                    "kn", "kn-in" -> Locale("kn", "IN")
+                    "bn", "bn-in" -> Locale("bn", "IN")
+                    "ml", "ml-in" -> Locale("ml", "IN")
+                    else -> Locale("en", "IN")
+                }
+                engine.language = locale
+                engine.setSpeechRate(0.95f)
+                engine.setPitch(1.0f)
+                val utteranceId = "agri_"
+                engine.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) {}
+                    override fun onDone(utteranceId: String?) { onDone(true) }
+                    @Deprecated("Deprecated in Java")
+                    override fun onError(utteranceId: String?) { onDone(false) }
+                    override fun onError(utteranceId: String?, errorCode: Int) { onDone(false) }
+                })
+                val result = engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+                if (result == TextToSpeech.ERROR) onDone(false)
+            } catch (_: Exception) {
+                onDone(false)
+            }
+        }, onError = {
+            onDone(false)
+        })
     }
 }

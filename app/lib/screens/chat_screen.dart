@@ -1,9 +1,11 @@
+﻿import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:speech_to_text/speech_recognition_error.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 
 import '../models/models.dart';
@@ -29,6 +31,40 @@ class ChatScreen extends StatefulWidget {
 
   const ChatScreen({super.key, this.prefilledPrompt});
 
+  /// Smooth circular reveal that grows from the bottom centre over the current
+  /// screen. The route stays non-opaque so the previous page remains visible
+  /// around the circle during both opening and closing.
+  static Route<void> route({String? prefilledPrompt}) {
+    return PageRouteBuilder<void>(
+      opaque: false,
+      barrierColor: Colors.transparent,
+      barrierDismissible: false,
+      transitionDuration: const Duration(milliseconds: 620),
+      reverseTransitionDuration: const Duration(milliseconds: 420),
+      pageBuilder: (context, animation, secondaryAnimation) =>
+          ChatScreen(prefilledPrompt: prefilledPrompt),
+      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutQuart,
+          reverseCurve: Curves.easeInCubic,
+        );
+        return AnimatedBuilder(
+          animation: curved,
+          child: child,
+          builder: (context, child) {
+            final progress = curved.value.clamp(0.0, 1.0);
+            return ClipPath(
+              clipper: BottomCircleRevealClipper(progress: progress),
+              clipBehavior: Clip.antiAlias,
+              child: child,
+            );
+          },
+        );
+      },
+    );
+  }
+
   @override
   State<ChatScreen> createState() => _ChatScreenState();
 }
@@ -38,14 +74,23 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
   static const Color _bgMidDark = Color(0xFF0B1F3A);
   static const Color _glowGreenLight = Color(0xFF60A5FA);
   static const Color _glowGreenMid = Color(0xFF1D4ED8);
+  static const MethodChannel _screenChannel = MethodChannel(
+    'com.example.app/screen',
+  );
 
-  late final AnimationController _revealController;
-  late final Animation<double> _revealAnimation;
   late final AnimationController _glowController;
   late final AnimationController _voiceWaveController;
   final stt.SpeechToText _speech = stt.SpeechToText();
   bool _isListening = false;
+  bool _isStartingListen = false;
   bool _speechInitialized = false;
+  int _listenGeneration = 0;
+  int _activeListenGeneration = 0;
+  int _listenFailureCount = 0;
+  bool _turnCaptured = false;
+  bool _usingSystemLocale = false;
+  Timer? _listenWatchdogTimer;
+  bool _permissionPromptShown = false;
   String _lastRecognizedWords = '';
   String _bookingStep = 'idle';
   String _bookingFieldId = '';
@@ -64,13 +109,20 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
   String _newCropPlotName = '';
 
   late final FixedExtentScrollController _wheelController;
-  final AudioPlayer _audioPlayer = AudioPlayer();
+  final TextEditingController _chatController = TextEditingController();
+  static final AudioPlayer _sharedAudioPlayer = AudioPlayer();
+  AudioPlayer get _audioPlayer => _sharedAudioPlayer;
   final SarvamService _sarvamService = SarvamService();
+  bool _showTextChat = false;
 
   List<String> _allWords = [];
   int _visibleWordCount = 0;
+  Timer? _wordRevealTimer;
 
   bool _isSpeakerOn = true;
+  bool _handsFree = true;
+  bool _showQuickActions = true;
+  Timer? _listenRestartTimer;
   bool _isAiSpeaking = false;
   bool _isLoadingSpeech = false;
   bool _isAgentThinking = false;
@@ -79,36 +131,44 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       'voice_${DateTime.now().microsecondsSinceEpoch}';
   bool _isClosing = false;
   bool _isSelectingLanguage = false;
+  bool _isProcessingSpeech = false;
   int _speechRequestId = 0;
-  String _currentSpeechText = '';
 
   String _selectedLanguage = 'English';
   int _focusedLanguageIndex = 0;
 
+  bool get _isCallListening =>
+      !_isClosing &&
+      !_isSelectingLanguage &&
+      !_isAgentThinking &&
+      !_isLoadingSpeech &&
+      !_isAiSpeaking &&
+      (_isListening || _handsFree);
+
   static const List<LanguageOption> _languages = [
     LanguageOption(name: 'English', nativeName: 'English', code: 'en'),
-    LanguageOption(name: 'Hindi', nativeName: 'हिन्दी', code: 'hi'),
-    LanguageOption(name: 'Marathi', nativeName: 'मराठी', code: 'mr'),
-    LanguageOption(name: 'Gujarati', nativeName: 'ગુજરાતી', code: 'gu'),
-    LanguageOption(name: 'Punjabi', nativeName: 'ਪੰਜਾਬੀ', code: 'pa'),
-    LanguageOption(name: 'Tamil', nativeName: 'தமிழ்', code: 'ta'),
-    LanguageOption(name: 'Telugu', nativeName: 'తెలుగు', code: 'te'),
-    LanguageOption(name: 'Kannada', nativeName: 'ಕನ್ನಡ', code: 'kn'),
+    LanguageOption(name: 'Hindi', nativeName: 'à¤¹à¤¿à¤¨à¥à¤¦à¥€', code: 'hi'),
+    LanguageOption(name: 'Marathi', nativeName: 'à¤®à¤°à¤¾à¤ à¥€', code: 'mr'),
+    LanguageOption(name: 'Gujarati', nativeName: 'àª—à«àªœàª°àª¾àª¤à«€', code: 'gu'),
+    LanguageOption(name: 'Punjabi', nativeName: 'à¨ªà©°à¨œà¨¾à¨¬à©€', code: 'pa'),
+    LanguageOption(name: 'Tamil', nativeName: 'à®¤à®®à®¿à®´à¯', code: 'ta'),
+    LanguageOption(name: 'Telugu', nativeName: 'à°¤à±†à°²à±à°—à±', code: 'te'),
+    LanguageOption(name: 'Kannada', nativeName: 'à²•à²¨à³à²¨à²¡', code: 'kn'),
   ];
 
   static const Map<String, String> _welcomePrompts = {
     'English':
         'Hello! I can help with your crops, soil health, or drone scans.',
-    'Hindi': 'नमस्ते! मैं आपकी फसल, मिट्टी और ड्रोन स्कैन में मदद कर सकता हूँ।',
+    'Hindi': 'à¤¨à¤®à¤¸à¥à¤¤à¥‡! à¤®à¥ˆà¤‚ à¤†à¤ªà¤•à¥€ à¤«à¤¸à¤², à¤®à¤¿à¤Ÿà¥à¤Ÿà¥€ à¤”à¤° à¤¡à¥à¤°à¥‹à¤¨ à¤¸à¥à¤•à¥ˆà¤¨ à¤®à¥‡à¤‚ à¤®à¤¦à¤¦ à¤•à¤° à¤¸à¤•à¤¤à¤¾ à¤¹à¥‚à¤à¥¤',
     'Marathi':
-        'नमस्कार! मी तुमचे पीक, माती आणि ड्रोन स्कॅन याबद्दल मदत करू शकतो.',
+        'à¤¨à¤®à¤¸à¥à¤•à¤¾à¤°! à¤®à¥€ à¤¤à¥à¤®à¤šà¥‡ à¤ªà¥€à¤•, à¤®à¤¾à¤¤à¥€ à¤†à¤£à¤¿ à¤¡à¥à¤°à¥‹à¤¨ à¤¸à¥à¤•à¥…à¤¨ à¤¯à¤¾à¤¬à¤¦à¥à¤¦à¤² à¤®à¤¦à¤¤ à¤•à¤°à¥‚ à¤¶à¤•à¤¤à¥‹.',
     'Gujarati':
-        'નમસ્તે! હું તમારા પાક, જમીન અને ડ્રોન સ્કેનમાં મદદ કરી શકું છું.',
-    'Punjabi': 'ਸਤ ਸ੍ਰੀ ਅਕਾਲ! ਮੈਂ ਤੁਹਾਡੀ ਫ਼ਸਲ, ਮਿੱਟੀ ਅਤੇ ਡਰੋਨ ਸਕੈਨ ਵਿੱਚ ਮਦਦ ਕਰ ਸਕਦਾ ਹਾਂ।',
-    'Tamil': 'வணக்கம்! உங்கள் பயிர், மண் வளம் மற்றும் ட்ரோன் ஸ்கேன் குறித்து உதவுகிறேன்.',
+        'àª¨àª®àª¸à«àª¤à«‡! àª¹à«àª‚ àª¤àª®àª¾àª°àª¾ àªªàª¾àª•, àªœàª®à«€àª¨ àª…àª¨à«‡ àª¡à«àª°à«‹àª¨ àª¸à«àª•à«‡àª¨àª®àª¾àª‚ àª®àª¦àª¦ àª•àª°à«€ àª¶àª•à«àª‚ àª›à«àª‚.',
+    'Punjabi': 'à¨¸à¨¤ à¨¸à©à¨°à©€ à¨…à¨•à¨¾à¨²! à¨®à©ˆà¨‚ à¨¤à©à¨¹à¨¾à¨¡à©€ à¨«à¨¼à¨¸à¨², à¨®à¨¿à©±à¨Ÿà©€ à¨…à¨¤à©‡ à¨¡à¨°à©‹à¨¨ à¨¸à¨•à©ˆà¨¨ à¨µà¨¿à©±à¨š à¨®à¨¦à¨¦ à¨•à¨° à¨¸à¨•à¨¦à¨¾ à¨¹à¨¾à¨‚à¥¤',
+    'Tamil': 'à®µà®£à®•à¯à®•à®®à¯! à®‰à®™à¯à®•à®³à¯ à®ªà®¯à®¿à®°à¯, à®®à®£à¯ à®µà®³à®®à¯ à®®à®±à¯à®±à¯à®®à¯ à®Ÿà¯à®°à¯‹à®©à¯ à®¸à¯à®•à¯‡à®©à¯ à®•à¯à®±à®¿à®¤à¯à®¤à¯ à®‰à®¤à®µà¯à®•à®¿à®±à¯‡à®©à¯.',
     'Telugu':
-        'నమస్కారం! మీ పంటలు, నేల ఆరోగ్యం, డ్రోన్ స్కాన్‌లలో సహాయం చేస్తాను.',
-    'Kannada': 'ನಮಸ್ಕಾರ! ನಿಮ್ಮ ಬೆಳೆ, ಮಣ್ಣು ಮತ್ತು ಡ್ರೋನ್ ಸ್ಕ್ಯಾನ್ ಕುರಿತು ಸಹಾಯ ಮಾಡುತ್ತೇನೆ.',
+        'à°¨à°®à°¸à±à°•à°¾à°°à°‚! à°®à±€ à°ªà°‚à°Ÿà°²à±, à°¨à±‡à°² à°†à°°à±‹à°—à±à°¯à°‚, à°¡à±à°°à±‹à°¨à± à°¸à±à°•à°¾à°¨à±â€Œà°²à°²à±‹ à°¸à°¹à°¾à°¯à°‚ à°šà±‡à°¸à±à°¤à°¾à°¨à±.',
+    'Kannada': 'à²¨à²®à²¸à³à²•à²¾à²°! à²¨à²¿à²®à³à²® à²¬à³†à²³à³†, à²®à²£à³à²£à³ à²®à²¤à³à²¤à³ à²¡à³à²°à³‹à²¨à³ à²¸à³à²•à³à²¯à²¾à²¨à³ à²•à³à²°à²¿à²¤à³ à²¸à²¹à²¾à²¯ à²®à²¾à²¡à³à²¤à³à²¤à³‡à²¨à³†.',
   };
 
   @override
@@ -117,25 +177,29 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
 
     _wheelController = FixedExtentScrollController(initialItem: 0);
 
+    // Use a transient ducking audio context so TTS does not permanently take
+    // microphone/audio focus away from the speech recognizer.
+    unawaited(_configureAudioContext());
+
     _audioPlayer.onPlayerStateChanged.listen((state) {
-      if (mounted) {
-        setState(() => _isAiSpeaking = state == PlayerState.playing);
+      if (!mounted) return;
+      final playing = state == PlayerState.playing;
+      if (_isAiSpeaking != playing) {
+        setState(() => _isAiSpeaking = playing);
+      }
+      if ((state == PlayerState.stopped || state == PlayerState.completed) &&
+          !_isLoadingSpeech &&
+          !_isAgentThinking) {
+        _scheduleNextListen(delayMs: 700);
       }
     });
     _audioPlayer.onPlayerComplete.listen((_) {
-      if (mounted) setState(() => _isAiSpeaking = false);
+      if (!mounted) return;
+      if (_isAiSpeaking) setState(() => _isAiSpeaking = false);
+      if (!_isLoadingSpeech && !_isAgentThinking) {
+        _scheduleNextListen(delayMs: 700);
+      }
     });
-
-    _revealController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 720),
-      reverseDuration: const Duration(milliseconds: 480),
-    );
-    _revealAnimation = CurvedAnimation(
-      parent: _revealController,
-      curve: Curves.easeOutQuart,
-      reverseCurve: Curves.easeInCubic,
-    );
 
     _glowController = AnimationController(
       vsync: this,
@@ -147,9 +211,11 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       duration: const Duration(milliseconds: 1400),
     )..repeat(reverse: true);
 
+    // Keep the live call screen awake while the agent is working or speaking.
+    unawaited(_setKeepScreenOn(true));
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _revealController.forward();
       final appState = AppStateProvider.of(context);
       final language = _languages.firstWhere(
         (option) => option.code == appState.currentLanguage,
@@ -166,63 +232,187 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
   @override
   void dispose() {
     _speechRequestId++;
-    _audioPlayer.dispose();
+    _listenGeneration++;
+    _handsFree = false;
+    _listenRestartTimer?.cancel();
+    _listenWatchdogTimer?.cancel();
+    _wordRevealTimer?.cancel();
+    unawaited(_speech.cancel().catchError((_) {}));
+    unawaited(_setKeepScreenOn(false));
+    _chatController.dispose();
     _wheelController.dispose();
-    _revealController.dispose();
     _glowController.dispose();
     _voiceWaveController.dispose();
     super.dispose();
+  }
+
+  Future<void> _setKeepScreenOn(bool enabled) async {
+    try {
+      await _screenChannel.invokeMethod<void>('setKeepScreenOn', {
+        'enabled': enabled,
+      });
+    } catch (_) {
+      // Non-Android platforms do not register this channel.
+    }
+  }
+
+  Future<void> _configureAudioContext() async {
+    try {
+      final context = AudioContextConfig(
+        focus: AudioContextConfigFocus.duckOthers,
+        route: AudioContextConfigRoute.speaker,
+        stayAwake: false,
+      ).build();
+      await _audioPlayer.setAudioContext(context);
+    } catch (_) {}
   }
 
   Future<void> _playSpeech(String text, String languageCode) async {
     final trimmedText = text.trim();
     if (trimmedText.isEmpty) return;
 
+    // Any new assistant reply cancels a pending speech session silently.
+    await _cancelListeningSilently();
     final requestId = ++_speechRequestId;
-    final words = trimmedText.split(RegExp(r'\s+'));
+    if (!mounted) return;
     setState(() {
-      _currentSpeechText = trimmedText;
-      _allWords = words;
-      _visibleWordCount = words.length;
       _isLoadingSpeech = true;
       _isAiSpeaking = false;
+      _showTranscriptText(trimmedText, animate: true);
     });
 
     try {
-      await _audioPlayer.stop();
+      try {
+        await _audioPlayer.stop();
+      } catch (_) {}
       final audio = await _sarvamService
           .textToSpeech(text: trimmedText, languageCode: languageCode)
-          .timeout(const Duration(seconds: 30));
+          .timeout(const Duration(seconds: 20));
       if (!mounted || requestId != _speechRequestId) return;
       if (audio == null || audio.isEmpty) {
         throw const SarvamApiException('Sarvam returned no speech audio.');
       }
       await _audioPlayer.play(BytesSource(audio, mimeType: 'audio/wav'));
     } catch (error) {
+      debugPrint('Voice reply unavailable, trying device TTS: $error');
       if (mounted && requestId == _speechRequestId) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              content: Text('Sarvam voice reply failed: $error'),
-              behavior: SnackBarBehavior.floating,
-            ),
+        final nativeOk = await _speakWithNativeTts(trimmedText, languageCode);
+        if (nativeOk) {
+              // Native TTS has no player completion event; estimate speaking time.
+          if (mounted && requestId == _speechRequestId) {
+            setState(() => _isAiSpeaking = true);
+          }
+          final ms = (trimmedText.split(RegExp(r'\s+')).length * 420).clamp(
+            1800,
+            12000,
           );
+          await Future<void>.delayed(Duration(milliseconds: ms));
+          if (mounted && requestId == _speechRequestId) {
+            setState(() => _isAiSpeaking = false);
+          }
+        }
       }
     } finally {
       if (mounted && requestId == _speechRequestId) {
         setState(() => _isLoadingSpeech = false);
+        if (_audioPlayer.state != PlayerState.playing && !_isAiSpeaking) {
+          _scheduleNextListen(delayMs: 700);
+        }
       }
     }
+  }
+
+  Future<bool> _speakWithNativeTts(String text, String languageCode) async {
+    try {
+      final ok = await _screenChannel
+          .invokeMethod<bool>('speakText', {
+            'text': text,
+            'language': languageCode,
+          })
+          .timeout(const Duration(seconds: 3));
+      return ok == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Hands-free "call" behaviour: after the assistant finishes speaking (or a
+  /// turn fails), listen again automatically unless the farmer stopped it.
+  void _scheduleNextListen({int? delayMs}) {
+    _listenRestartTimer?.cancel();
+    if (!mounted || !_handsFree || _isClosing || _isSelectingLanguage) return;
+    final delay = delayMs ?? 650;
+    _listenRestartTimer = Timer(Duration(milliseconds: delay), () {
+      if (!mounted ||
+          !_handsFree ||
+          _isClosing ||
+          _isSelectingLanguage ||
+          _isListening ||
+          _isAgentThinking ||
+          _isLoadingSpeech ||
+          _isAiSpeaking ||
+          _audioPlayer.state == PlayerState.playing) {
+        return;
+      }
+      if (_isStartingListen) {
+        // A previous listen() is still settling; check again shortly instead
+        // of abandoning the hands-free loop.
+        _scheduleNextListen(delayMs: 200);
+        return;
+      }
+      unawaited(_startListening());
+    });
+  }
+
+  Future<void> _cancelListeningSilently() async {
+    _listenGeneration++;
+    _listenRestartTimer?.cancel();
+    _listenWatchdogTimer?.cancel();
+    _wordRevealTimer?.cancel();
+    _turnCaptured = true;
+    if (_isListening) {
+      if (mounted) setState(() => _isListening = false);
+    } else {
+      _isListening = false;
+    }
+    if (_speechInitialized) {
+      try {
+        await _speech.cancel();
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _toggleHandsFree() async {
+    HapticFeedback.selectionClick();
+    final enabled = !_handsFree;
+    if (mounted) setState(() => _handsFree = enabled);
+    if (!enabled) {
+      await _cancelListeningSilently();
+      return;
+    }
+    // A fresh toggle should retry immediately from the selected language.
+    _usingSystemLocale = false;
+    _listenFailureCount = 0;
+    _scheduleNextListen(delayMs: 300);
   }
 
   Future<void> _handleClose() async {
     if (_isClosing) return;
     _isClosing = true;
+    _handsFree = false;
+    _listenRestartTimer?.cancel();
+    _listenWatchdogTimer?.cancel();
+    _wordRevealTimer?.cancel();
     HapticFeedback.lightImpact();
     _speechRequestId++;
-    await _audioPlayer.stop();
-    await _revealController.reverse();
+    await _cancelListeningSilently();
+    try {
+      await _audioPlayer.stop();
+    } catch (_) {}
+    try {
+      await _screenChannel.invokeMethod<void>('stopSpeaking');
+    } catch (_) {}
+    await _setKeepScreenOn(false);
     if (mounted) {
       Navigator.of(context).pop();
     }
@@ -234,24 +424,32 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       0,
       _languages.indexWhere((l) => l.name == _selectedLanguage),
     );
+    final opening = !_isSelectingLanguage;
+    if (opening) {
+      unawaited(_cancelListeningSilently());
+    }
 
     setState(() {
-      _isSelectingLanguage = !_isSelectingLanguage;
+      _isSelectingLanguage = opening;
       _focusedLanguageIndex = currentIdx;
     });
 
-    if (_isSelectingLanguage) {
+    if (opening) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (_wheelController.hasClients) {
           _wheelController.jumpToItem(currentIdx);
         }
       });
+    } else if (_handsFree) {
+      _scheduleNextListen(delayMs: 350);
     }
   }
 
   void _confirmLanguageSelection(AppState appState) {
     HapticFeedback.mediumImpact();
     final chosen = _languages[_focusedLanguageIndex];
+    _usingSystemLocale = false;
+    _listenFailureCount = 0;
 
     setState(() {
       _selectedLanguage = chosen.name;
@@ -281,19 +479,32 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       setState(() {
         _isSelectingLanguage = false;
       });
+      if (_handsFree) _scheduleNextListen(delayMs: 300);
       return;
     }
 
     if (_isListening) {
+      // Finish the current turn now. Hands-free stays enabled so the call
+      // continues automatically after the assistant replies.
+      _showQuickActions = false;
       await _stopListeningAndProcess();
       return;
     }
 
     if (_isAgentThinking) return;
 
+    _handsFree = true;
+    _showQuickActions = true;
+    _listenFailureCount = 0;
+    _listenRestartTimer?.cancel();
     if (_isAiSpeaking || _isLoadingSpeech) {
       _speechRequestId++;
-      await _audioPlayer.stop();
+      try {
+        await _audioPlayer.stop();
+      } catch (_) {}
+      try {
+        await _screenChannel.invokeMethod<void>('stopSpeaking');
+      } catch (_) {}
       if (mounted) {
         setState(() {
           _isAiSpeaking = false;
@@ -302,106 +513,365 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       }
       // One tap on the mic should interrupt the assistant and start listening
       // immediately instead of only stopping playback.
-      await _startListening();
+      await _startListening(showOptions: true);
       return;
     }
 
-    await _startListening();
+    if (_isStartingListen) {
+      // Let the in-flight start finish; the UI already shows live-call state.
+      return;
+    }
+    await _startListening(showOptions: true);
   }
 
-  Future<void> _startListening() async {
+  void _showTranscriptText(String text, {bool animate = false}) {
+    final trimmed = text.trim();
+    final words = trimmed.isEmpty ? const <String>[] : trimmed.split(RegExp(r'\s+'));
+    _wordRevealTimer?.cancel();
+    _allWords = words;
+    if (!animate || words.isEmpty) {
+      _visibleWordCount = words.length;
+      return;
+    }
+    _visibleWordCount = 0;
+    _wordRevealTimer = Timer.periodic(const Duration(milliseconds: 90), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_visibleWordCount >= _allWords.length) {
+        timer.cancel();
+        return;
+      }
+      setState(() {
+        _visibleWordCount = math.min(_visibleWordCount + 1, _allWords.length);
+      });
+      if (_visibleWordCount >= _allWords.length) {
+        timer.cancel();
+      }
+    });
+  }
+
+  Future<void> _startListening({bool showOptions = false}) async {
+    if (!mounted ||
+        _isClosing ||
+        _isStartingListen ||
+        _isListening ||
+        _isAgentThinking ||
+        _isLoadingSpeech ||
+        _isAiSpeaking ||
+        _audioPlayer.state == PlayerState.playing) {
+      return;
+    }
+    _listenRestartTimer?.cancel();
     final language = _languages.firstWhere(
       (option) => option.name == _selectedLanguage,
       orElse: () => _languages.first,
     );
 
-    if (!_speechInitialized) {
-      _speechInitialized = await _speech.initialize(
-        onStatus: (status) {
-          if (status == 'done' &&
-              _isListening &&
-              _lastRecognizedWords.trim().isNotEmpty &&
-              mounted) {
-            _stopListeningAndProcess();
+    final generation = ++_listenGeneration;
+    _isStartingListen = true;
+    try {
+      if (!_speechInitialized) {
+        final initialized = await _speech.initialize(
+          onStatus: _handleSpeechStatus,
+          onError: _handleSpeechError,
+        );
+        if (!mounted || generation != _listenGeneration || _isClosing) {
+          return;
+        }
+        _speechInitialized = initialized;
+      }
+
+      if (!_speechInitialized) {
+        _handsFree = false;
+        _permissionPromptShown = true;
+        if (mounted) {
+          setState(() {
+            _showTranscriptText('Tap the mic to allow microphone access.');
+          });
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Microphone permission is required for voice input.',
+                ),
+              ),
+            );
+        }
+        return;
+      }
+
+      String? matchedLocale;
+      if (!_usingSystemLocale) {
+        try {
+          final locales = await _speech.locales();
+          final wanted = language.code.replaceAll('-', '_').toLowerCase();
+          final languageRoot = wanted.split('_').first;
+          for (final loc in locales) {
+            final id = loc.localeId.toLowerCase();
+            if (id == wanted ||
+                id.startsWith('${languageRoot}_') ||
+                id.startsWith('$languageRoot-')) {
+              matchedLocale = loc.localeId;
+              break;
+            }
           }
-        },
-        onError: (error) {
-          if (mounted) {
-            setState(() {
-              _isListening = false;
-              _currentSpeechText =
-                  'Voice input error (${error.errorMsg}). Tap Start Speaking to retry.';
-            });
+        } catch (_) {}
+      }
+
+      if (!mounted ||
+          generation != _listenGeneration ||
+          _isClosing ||
+          _isAgentThinking ||
+          _isAiSpeaking ||
+          _isLoadingSpeech ||
+          _audioPlayer.state == PlayerState.playing) {
+        return;
+      }
+
+      _lastRecognizedWords = '';
+      _turnCaptured = false;
+      _activeListenGeneration = generation;
+      try {
+        if (_speech.isListening) {
+          await _speech.cancel();
+        }
+      } catch (_) {}
+      if (mounted) {
+        setState(() {
+          _isListening = true;
+          if (showOptions) _showQuickActions = true;
+          if (showOptions || _allWords.isEmpty) {
+            _showTranscriptText('Listening...');
           }
-        },
-      );
+        });
+      }
+      _listenWatchdogTimer?.cancel();
+      _listenWatchdogTimer = Timer(const Duration(seconds: 52), () {
+        if (!mounted ||
+            generation != _listenGeneration ||
+            generation != _activeListenGeneration ||
+            !_isListening) {
+          return;
+        }
+        _handleListenTimeout();
+      });
+
+      try {
+        await _speech.listen(
+          listenOptions: stt.SpeechListenOptions(
+            localeId: matchedLocale,
+            listenFor: const Duration(seconds: 45),
+            pauseFor: const Duration(seconds: 5),
+            partialResults: true,
+            cancelOnError: false,
+            listenMode: stt.ListenMode.dictation,
+          ),
+          onResult: (result) {
+            if (!mounted ||
+                generation != _listenGeneration ||
+                !_isListening ||
+                _turnCaptured) {
+              return;
+            }
+            final words = result.recognizedWords.trim();
+            if (words.isNotEmpty) {
+              _listenFailureCount = 0;
+              setState(() {
+                _lastRecognizedWords = result.recognizedWords;
+                _showTranscriptText(words);
+              });
+            }
+            if (result.finalResult && words.isNotEmpty) {
+              unawaited(_finishCurrentTurnAndProcess());
+            }
+          },
+        );
+      } catch (error) {
+        if (!mounted || generation != _listenGeneration) return;
+        debugPrint('Speech listen failed: $error');
+        _handleTransientListenFailure();
+      }
+    } catch (error) {
+      debugPrint('Speech initialization failed: $error');
+      if (mounted && generation == _listenGeneration) {
+        _handleTransientListenFailure();
+      }
+    } finally {
+      _isStartingListen = false;
+    }
+  }
+
+  void _handleSpeechStatus(String status) {
+    if (!mounted || _isClosing) return;
+    if (_turnCaptured) return;
+    // Ignore stale callbacks from an older native recognizer session.
+    if (_activeListenGeneration != _listenGeneration) return;
+    if (status != 'done' && status != 'notListening') return;
+    if (_lastRecognizedWords.trim().isNotEmpty) {
+      unawaited(_finishCurrentTurnAndProcess());
+    } else {
+      unawaited(_onEmptyListenEnd());
+    }
+  }
+
+  void _handleSpeechError(SpeechRecognitionError error) {
+    if (!mounted || _isClosing) return;
+    if (_activeListenGeneration != _listenGeneration) return;
+    final msg = error.errorMsg.toLowerCase();
+    final isPermission =
+        msg.contains('permission') ||
+        msg.contains('denied') ||
+        msg.contains('not_allowed') ||
+        msg.contains('insufficient');
+    final isLanguage =
+        msg.contains('language') ||
+        msg.contains('locale') ||
+        msg.contains('not_supported') ||
+        msg.contains('unsupported');
+    final isNoMatch =
+        msg.contains('no_match') || msg.contains('speech_timeout');
+
+    if (!_turnCaptured &&
+        _lastRecognizedWords.trim().isNotEmpty &&
+        !isPermission &&
+        !isLanguage) {
+      // Some Android engines report an error after delivering useful partial
+      // speech. Process what the farmer actually said instead of dropping it.
+      unawaited(_finishCurrentTurnAndProcess());
+      return;
     }
 
-    if (!_speechInitialized) {
+    if (isLanguage && !_usingSystemLocale) {
+      // The selected language pack may not be installed. Fall back to the
+      // device's default recognizer without ending the call.
+      _usingSystemLocale = true;
+      _listenGeneration++;
+      _turnCaptured = true;
+      _listenWatchdogTimer?.cancel();
+      if (mounted) setState(() => _isListening = false);
+      _scheduleNextListen(delayMs: 350);
+      return;
+    }
+
+    if (isPermission) {
+      _listenGeneration++;
+      _turnCaptured = true;
+      _listenWatchdogTimer?.cancel();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Microphone permission is required for voice input.'),
-          ),
-        );
+        setState(() {
+          _isListening = false;
+          _handsFree = false;
+          _showTranscriptText('Tap the mic to allow microphone access.');
+        });
+      }
+      if (!_permissionPromptShown) {
+        _permissionPromptShown = true;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Microphone permission is required for voice input.',
+              ),
+            ),
+          );
       }
       return;
     }
 
-    String? matchedLocale;
-    try {
-      final locales = await _speech.locales();
-      final wanted = language.code.replaceAll('-', '_').toLowerCase();
-      for (final loc in locales) {
-        if (loc.localeId.toLowerCase() == wanted ||
-            loc.localeId.toLowerCase().startsWith(wanted.split('_').first)) {
-          matchedLocale = loc.localeId;
-          break;
-        }
-      }
-    } catch (_) {}
+    _listenGeneration++;
+    _turnCaptured = true;
+    _listenWatchdogTimer?.cancel();
+    if (mounted) setState(() => _isListening = false);
+    if (isNoMatch) {
+      _scheduleNextListen(delayMs: 450);
+      return;
+    }
+    _handleTransientListenFailure();
+  }
 
-    _lastRecognizedWords = '';
-    setState(() {
-      _isListening = true;
-      _currentSpeechText = 'Listening...';
-    });
+  void _handleTransientListenFailure() {
+    _listenGeneration++;
+    _turnCaptured = true;
+    _listenWatchdogTimer?.cancel();
+    if (mounted && _isListening) {
+      setState(() => _isListening = false);
+    } else {
+      _isListening = false;
+    }
+    _listenFailureCount++;
+    if (_handsFree && !_isClosing) {
+      final delay = (800 * (1 << math.min(_listenFailureCount - 1, 3)))
+          .clamp(800, 5000)
+          .toInt();
+      _scheduleNextListen(delayMs: delay);
+    }
+  }
 
-    await _speech.listen(
-      localeId: matchedLocale,
-      listenFor: const Duration(seconds: 25),
-      pauseFor: const Duration(seconds: 4),
-      onResult: (result) {
-        if (!mounted) return;
-        setState(() {
-          _lastRecognizedWords = result.recognizedWords;
-          if (_lastRecognizedWords.isNotEmpty) {
-            _currentSpeechText = _lastRecognizedWords;
-          }
-        });
-        if (result.finalResult && _isListening) {
-          _stopListeningAndProcess();
-        }
-      },
-    );
+  void _handleListenTimeout() {
+    if (!_isListening || _turnCaptured) return;
+    if (_lastRecognizedWords.trim().isNotEmpty) {
+      unawaited(_finishCurrentTurnAndProcess());
+    } else {
+      unawaited(_onEmptyListenEnd());
+    }
+  }
+
+  Future<void> _onEmptyListenEnd() async {
+    if (!mounted || _turnCaptured) return;
+    _turnCaptured = true;
+    _listenGeneration++;
+    _listenWatchdogTimer?.cancel();
+    if (mounted) setState(() => _isListening = false);
+    if (_speechInitialized) {
+      try {
+        await _speech.cancel();
+      } catch (_) {}
+    }
+    if (!mounted || _isClosing) return;
+    if (_handsFree) {
+      _scheduleNextListen(delayMs: 450);
+    } else if (_allWords.isEmpty) {
+      setState(() {
+        _showTranscriptText("I didn't catch that. Tap the mic to talk again.");
+      });
+    }
   }
 
   Future<void> _stopListeningAndProcess() async {
-    if (!_isListening) return;
-    await _speech.stop();
-    if (!mounted) return;
-    setState(() => _isListening = false);
+    await _finishCurrentTurnAndProcess();
+  }
 
+  Future<void> _finishCurrentTurnAndProcess() async {
+    if (!mounted || _isProcessingSpeech || _turnCaptured) return;
     final spoken = _lastRecognizedWords.trim();
     if (spoken.isEmpty) {
-      setState(() {
-        _currentSpeechText =
-            "I didn't catch that. Tap Start Speaking and try again.";
-      });
+      await _onEmptyListenEnd();
       return;
     }
 
-    await _handleUserVoiceInput(spoken);
+    _turnCaptured = true;
+    _isProcessingSpeech = true;
+    _listenGeneration++;
+    _listenRestartTimer?.cancel();
+    _listenWatchdogTimer?.cancel();
+    _wordRevealTimer?.cancel();
+    if (mounted) setState(() => _isListening = false);
+
+    try {
+      if (_speechInitialized) {
+        try {
+          await _speech.stop();
+        } catch (_) {}
+      }
+      if (!mounted) return;
+      await _handleUserVoiceInput(spoken);
+    } finally {
+      _isProcessingSpeech = false;
+    }
   }
 
   Future<void> _handleUserVoiceInput(String spokenText) async {
@@ -412,6 +882,21 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       orElse: () => _languages.first,
     );
 
+    final normalized = spokenText.toLowerCase().trim();
+    if (_isStopVoiceCommand(normalized)) {
+      _handsFree = false;
+      await _cancelListeningSilently();
+      await _speakEnglish(
+        'Voice assistant paused. Tap the mic when you want to talk again.',
+        language,
+      );
+      return;
+    }
+    if (_isCloseVoiceCommand(normalized)) {
+      await _handleClose();
+      return;
+    }
+
     // Crop adding is handled locally first so it never asks for a field and
     // still works when the backend is slow or offline.
     if (await _handleLocalCropVoice(spokenText, appState, language)) {
@@ -420,18 +905,28 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
 
     final localNav = _detectLocalNavigation(spokenText);
     if (localNav != null) {
-      await _speakEnglish('Opening .', language);
-      await _navigateToTab(localNav.tab);
+      await _speakEnglish('Opening ${localNav.label}.', language);
+      await _navigateToTab(localNav.tab, message: 'Opening ${localNav.label}');
       return;
     }
 
     if (mounted) {
       setState(() {
         _isAgentThinking = true;
-        _currentSpeechText = 'Thinking...';
         _allWords = const ['Thinking...'];
         _visibleWordCount = 1;
       });
+    }
+
+    // Demo mode and sessions without a bearer token must never hit protected
+    // /agent/message endpoints; use the public/local assistant instead.
+    final accessToken = appState.isLocalDemo
+        ? null
+        : await ApiService.getAccessToken();
+    if (accessToken == null || accessToken.isEmpty) {
+      if (mounted) setState(() => _isAgentThinking = false);
+      await _handleLegacyLocalInput(spokenText, appState, language);
+      return;
     }
 
     try {
@@ -446,14 +941,18 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
         return;
       }
     } on ApiException catch (e) {
-      // Network/config failures fall back to the old offline helper. Real
+      // Network/config/auth failures fall back to the local helper. Real
       // backend rejections (e.g. missing migration, validation) are spoken so
       // the farmer knows the action was not saved.
       final canFallback =
           e.isNetwork ||
+          e.isUnauthorized ||
+          e.code == 'missing_auth' ||
           e.statusCode == null ||
+          e.statusCode == 401 ||
           e.statusCode == 404 ||
-          e.statusCode == 405;
+          e.statusCode == 405 ||
+          (e.statusCode ?? 0) >= 500;
       if (!canFallback) {
         await _speakEnglish(
           'I could not complete that. ${e.message}',
@@ -466,6 +965,13 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     } finally {
       if (mounted) {
         setState(() => _isAgentThinking = false);
+        if (_handsFree &&
+            !_isAiSpeaking &&
+            !_isLoadingSpeech &&
+            !_isListening &&
+            _audioPlayer.state != PlayerState.playing) {
+          _scheduleNextListen(delayMs: 650);
+        }
       }
     }
 
@@ -652,22 +1158,10 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     String spokenText,
     LanguageOption language,
   ) async {
-    var agentInput = spokenText;
-    if (language.code != 'en' && RegExp(r'[^\x00-\x7F]').hasMatch(spokenText)) {
-      try {
-        final translated = await _sarvamService.translateText(
-          text: spokenText,
-          sourceLang: language.code,
-          targetLang: 'en',
-        );
-        if (translated.trim().isNotEmpty) agentInput = translated.trim();
-      } catch (_) {
-        // Keep the original speech if translation is unavailable.
-      }
-    }
-
+    // Send the farmer's original words. The backend Gemini flow understands
+    // native scripts and mixed Hindi/English better than a lossy pre-translation.
     final data = await ApiService.agentMessage(
-      message: agentInput,
+      message: spokenText,
       context: _agentContext,
       language: language.code,
       sessionId: _agentSessionId,
@@ -675,9 +1169,21 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
 
     final intent = (data['intent'] ?? '').toString();
     if (intent == 'UNKNOWN') {
-      // Let the legacy farming/help flow answer general questions the agent
-      // does not recognise (stores, drone booking, farming tips, etc.).
-      return null;
+      final lower = spokenText.toLowerCase();
+      final isBookingRequest =
+          lower.contains('book') ||
+          lower.contains('drone') ||
+          lower.contains('scan') ||
+          lower.contains('booking');
+      final hasGeminiAnswer =
+          data['source'] == 'gemini' &&
+          (data['reply'] ?? '').toString().trim().isNotEmpty;
+      // Keep the local booking/help flow for booking words. For other general
+      // questions, use Gemini's reply directly so it is not requested twice.
+      if (isBookingRequest || !hasGeminiAnswer) return null;
+      final ctx = data['context'];
+      _agentContext = ctx is Map ? Map<String, dynamic>.from(ctx) : null;
+      return data;
     }
 
     final ctx = data['context'];
@@ -750,7 +1256,14 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       if (moved) return;
     }
 
-    await _speakEnglish(reply, language);
+    final replyLanguage = (data['reply_language'] ?? '').toString().trim();
+    if (replyLanguage.isNotEmpty && data['source'] == 'gemini') {
+      // Gemini already replied in the farmer's language; do not translate it
+      // again (that used to mangle native-language answers).
+      await _playSpeech(reply, language.code);
+    } else {
+      await _speakEnglish(reply, language);
+    }
   }
 
   bool _shouldAutoExecute(
@@ -770,19 +1283,19 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       'banao',
       'bana',
       'jodo',
-      'जोड़',
-      'बना',
-      'बनाओ',
-      'नया',
-      'नई',
-      'शेत',
-      'खेत',
+      'à¤œà¥‹à¤¡à¤¼',
+      'à¤¬à¤¨à¤¾',
+      'à¤¬à¤¨à¤¾à¤“',
+      'à¤¨à¤¯à¤¾',
+      'à¤¨à¤ˆ',
+      'à¤¶à¥‡à¤¤',
+      'à¤–à¥‡à¤¤',
       'plot',
       'field',
       'crop',
       'fasal',
-      'फसल',
-      'पीक',
+      'à¤«à¤¸à¤²',
+      'à¤ªà¥€à¤•',
     ];
     return triggers.any((t) => lower.contains(t));
   }
@@ -812,6 +1325,28 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     } catch (_) {}
   }
 
+  bool _isStopVoiceCommand(String s) {
+    return s == 'stop' ||
+        s == 'pause' ||
+        s == 'stop listening' ||
+        s == 'pause listening' ||
+        s.contains('band karo') ||
+        s.contains('ruk ja') ||
+        s.contains('ruko') ||
+        s.contains('à¤¥à¤¾à¤‚à¤¬') ||
+        s.contains('à¤°à¥‹à¤•à¥‹');
+  }
+
+  bool _isCloseVoiceCommand(String s) {
+    return s == 'close' ||
+        s == 'go back' ||
+        s == 'back' ||
+        s.contains('close assistant') ||
+        s.contains('close chat') ||
+        s.contains('à¤¬à¤‚à¤¦ à¤•à¤°à¥‹') ||
+        s.contains('à¤¬à¤‚à¤¦ à¤•à¤°');
+  }
+
   _LocalNav? _detectLocalNavigation(String text) {
     final s = text.toLowerCase().trim();
     bool hasAny(List<String> words) => words.any((w) => s.contains(w));
@@ -821,10 +1356,10 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       'show',
       'take me',
       'navigate',
-      'खोल',
-      'दिखा',
-      'जा',
-      'खुले',
+      'à¤–à¥‹à¤²',
+      'à¤¦à¤¿à¤–à¤¾',
+      'à¤œà¤¾',
+      'à¤–à¥à¤²à¥‡',
     ]);
     final direct = hasAny([
       'home',
@@ -843,42 +1378,76 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       'suggestion',
       'water map',
       'health map',
-      'फसल',
-      'पीक',
+      'à¤«à¤¸à¤²',
+      'à¤ªà¥€à¤•',
     ])) {
       if (hasAny([
         'add',
         'create',
         'new',
         'register',
-        'जोड़',
-        'बना',
-        'नया',
-        'लगा',
-        'बो',
+        'à¤œà¥‹à¤¡à¤¼',
+        'à¤¬à¤¨à¤¾',
+        'à¤¨à¤¯à¤¾',
+        'à¤²à¤—à¤¾',
+        'à¤¬à¥‹',
       ]))
         return null;
       return const _LocalNav(2, 'Crop Health');
     }
-    if (hasAny(['my field', 'fields', 'field', 'खेत', 'शेत'])) {
+    if (hasAny(['my field', 'fields', 'field', 'à¤–à¥‡à¤¤', 'à¤¶à¥‡à¤¤'])) {
       // avoid catching "add field" as navigation
-      if (hasAny(['add', 'create', 'new', 'register', 'जोड़', 'बना', 'नया']))
+      if (hasAny(['add', 'create', 'new', 'register', 'à¤œà¥‹à¤¡à¤¼', 'à¤¬à¤¨à¤¾', 'à¤¨à¤¯à¤¾']))
         return null;
       return const _LocalNav(1, 'Add Crop');
     }
-    if (hasAny(['profile', 'account', 'setting', 'प्रोफाइल'])) {
+    if (hasAny(['profile', 'account', 'setting', 'à¤ªà¥à¤°à¥‹à¤«à¤¾à¤‡à¤²'])) {
       return const _LocalNav(3, 'Profile');
     }
-    if (hasAny(['home', 'dashboard', 'होम'])) {
+    if (hasAny(['home', 'dashboard', 'à¤¹à¥‹à¤®'])) {
       return const _LocalNav(0, 'Home');
     }
     return null;
   }
 
-  Future<void> _navigateToTab(int tab) async {
+  String _highlightTargetForTab(int tab) {
+    switch (tab) {
+      case 0:
+        return 'dashboard_booking';
+      case 1:
+        return 'add_crop_form';
+      case 2:
+        return 'crop_health_map';
+      case 3:
+        return 'profile';
+      default:
+        return 'home';
+    }
+  }
+
+  String _labelForTab(int tab) {
+    switch (tab) {
+      case 0:
+        return 'Home';
+      case 1:
+        return 'Add Crop';
+      case 2:
+        return 'Crop Health';
+      case 3:
+        return 'Profile';
+      default:
+        return 'Home';
+    }
+  }
+
+  Future<void> _navigateToTab(int tab, {String? message}) async {
     _speechRequestId++;
     await _audioPlayer.stop();
     if (!mounted) return;
+    AppShellController.showAiOverlay(
+      message: message ?? 'Showing ${_labelForTab(tab)}',
+      target: _highlightTargetForTab(tab),
+    );
     await _handleClose();
     AppShellController.tabIndex.value = tab;
   }
@@ -891,6 +1460,10 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       if (tab == null) continue;
       _speechRequestId++;
       await _audioPlayer.stop();
+      AppShellController.showAiOverlay(
+        message: 'Showing ${_labelForTab(tab)}',
+        target: _highlightTargetForTab(tab),
+      );
       await _handleClose();
       AppShellController.tabIndex.value = tab;
       return true;
@@ -975,9 +1548,9 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
             lower.contains('field add') ||
             lower.contains('create field') ||
             lower.contains('register field') ||
-            lower.contains('खेत जोड़') ||
-            lower.contains('नया खेत') ||
-            lower.contains('खेत बना'))) {
+            lower.contains('à¤–à¥‡à¤¤ à¤œà¥‹à¤¡à¤¼') ||
+            lower.contains('à¤¨à¤¯à¤¾ à¤–à¥‡à¤¤') ||
+            lower.contains('à¤–à¥‡à¤¤ à¤¬à¤¨à¤¾'))) {
       _addFieldStep = 'ask_name';
       replyEnglish = 'Sure! What name would you like to give your new field?';
     } else if (_addFieldStep == 'ask_name') {
@@ -1005,9 +1578,9 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
           lower.contains('confirm') ||
           lower.contains('ok') ||
           lower.contains('haan') ||
-          lower.contains('हां') ||
-          lower.contains('होय') ||
-          lower.contains('ठीक')) {
+          lower.contains('à¤¹à¤¾à¤‚') ||
+          lower.contains('à¤¹à¥‹à¤¯') ||
+          lower.contains('à¤ à¥€à¤•')) {
         final newField = CropField(
           id: 'field_${DateTime.now().millisecondsSinceEpoch}',
           name: _newFieldName,
@@ -1036,9 +1609,9 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       _addFieldStep = 'idle';
     } else if (_bookingStep == 'idle' &&
         (lower.contains('drone') ||
-            lower.contains('ड्रोन') ||
+            lower.contains('à¤¡à¥à¤°à¥‹à¤¨') ||
             lower.contains('book') ||
-            lower.contains('बुक'))) {
+            lower.contains('à¤¬à¥à¤•'))) {
       _bookingStep = 'ask_field';
       final fieldNames = appState.fields.map((f) => f.name).join(', ');
       replyEnglish = fieldNames.isNotEmpty
@@ -1078,9 +1651,9 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
           lower.contains('confirm') ||
           lower.contains('ok') ||
           lower.contains('haan') ||
-          lower.contains('हां') ||
-          lower.contains('होय') ||
-          lower.contains('ठीक')) {
+          lower.contains('à¤¹à¤¾à¤‚') ||
+          lower.contains('à¤¹à¥‹à¤¯') ||
+          lower.contains('à¤ à¥€à¤•')) {
         final fieldName = _bookingFieldName.isNotEmpty
             ? _bookingFieldName
             : 'your field';
@@ -1088,7 +1661,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
         final bookingDt =
             lower.contains('tomorrow') ||
                 _bookingDate.toLowerCase().contains('tomorrow') ||
-                _bookingDate.contains('कल')
+                _bookingDate.contains('à¤•à¤²')
             ? now.add(const Duration(days: 1))
             : now;
         await appState.requestDroneScan(
@@ -1110,8 +1683,8 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     } else if (lower.contains('soil health') ||
         lower.contains('soil card') ||
         lower.contains('soil report') ||
-        lower.contains('मिट्टी') ||
-        lower.contains('मृदा')) {
+        lower.contains('à¤®à¤¿à¤Ÿà¥à¤Ÿà¥€') ||
+        lower.contains('à¤®à¥ƒà¤¦à¤¾')) {
       final targetField =
           _matchField(spokenText, appState.fields) ??
           (appState.fields.isNotEmpty ? appState.fields.first : null);
@@ -1137,10 +1710,10 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
         lower.contains('shop') ||
         lower.contains('fertilizer') ||
         lower.contains('seed') ||
-        lower.contains('दुकान') ||
-        lower.contains('स्टोर') ||
-        lower.contains('खाद') ||
-        lower.contains('बीज')) {
+        lower.contains('à¤¦à¥à¤•à¤¾à¤¨') ||
+        lower.contains('à¤¸à¥à¤Ÿà¥‹à¤°') ||
+        lower.contains('à¤–à¤¾à¤¦') ||
+        lower.contains('à¤¬à¥€à¤œ')) {
       replyEnglish = 'Nearby agricultural stores on the Stores map: 1. Agri Input Store for Seeds and Fertilizer. 2. Farm Supply Center for Tools and Irrigation. 3. Village Krushi Seva Kendra for Crop protection and Seeds.';
     } else if (lower.contains('report') ||
         lower.contains('wrong') ||
@@ -1148,9 +1721,9 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
         lower.contains('issue') ||
         lower.contains('suggestion') ||
         lower.contains('advice') ||
-        lower.contains('समस्या') ||
-        lower.contains('रिपोर्ट') ||
-        lower.contains('सुझाव')) {
+        lower.contains('à¤¸à¤®à¤¸à¥à¤¯à¤¾') ||
+        lower.contains('à¤°à¤¿à¤ªà¥‹à¤°à¥à¤Ÿ') ||
+        lower.contains('à¤¸à¥à¤à¤¾à¤µ')) {
       final targetField =
           _matchField(spokenText, appState.fields) ??
           (appState.fields.isNotEmpty ? appState.fields.first : null);
@@ -1166,6 +1739,18 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
             'Report for ${targetField.name} (${targetField.crop}): Health score is ${targetField.healthScore.toStringAsFixed(0)} percent, moisture is ${targetField.moistureStatus}. ${problemZones.isNotEmpty ? 'Issues found in $problemZones. ' : 'No major zone issues detected. '}${alerts.isNotEmpty ? 'Alerts: $alerts. ' : ''}Suggestion: Monitor irrigation and book a multispectral drone scan if stress increases.';
       }
     } else {
+      // Prefer Gemini (read-only endpoint) because it understands natural
+      // language, native scripts and mixed Hindi/English far better.
+      final aiReply = await _sarvamService.askGemini(
+        query: spokenText,
+        languageCode: language.code,
+        profile: appState.currentProfile,
+        fields: appState.fields,
+      );
+      if (aiReply != null && aiReply.trim().isNotEmpty) {
+        await _playSpeech(aiReply.trim(), language.code);
+        return;
+      }
       final response = await _sarvamService.generateFarmerResponse(
         query: spokenText,
         languageCode: language.code,
@@ -1180,30 +1765,93 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
   }
 
   Widget _buildQuickActions() {
+    if (!_showQuickActions) return const SizedBox.shrink();
     final items = const [
-      ('Crop Health', 'open crop health'),
-      ('Add Crop', 'add crop'),
-      ('Book Drone', 'book drone'),
-      ('Profile', 'open profile'),
+      ('Crop Health', 'open crop health', Icons.spa_rounded),
+      ('Add Crop', 'add crop', Icons.add_circle_outline_rounded),
+      ('Book Drone', 'book drone', Icons.flight_takeoff_rounded),
+      ('Profile', 'open profile', Icons.person_outline_rounded),
     ];
     return Wrap(
       alignment: WrapAlignment.center,
-      spacing: 8,
-      runSpacing: 8,
+      spacing: 10,
+      runSpacing: 10,
       children: [
         for (final item in items)
-          ActionChip(
-            label: Text(
-              item.$1,
-              style: const TextStyle(color: Colors.white, fontSize: 12),
-            ),
-            backgroundColor: Colors.white.withValues(alpha: 0.10),
-            side: BorderSide(color: Colors.white.withValues(alpha: 0.20)),
-            onPressed: () async {
+          _glassQuickAction(
+            icon: item.$3,
+            label: item.$1,
+            onTap: () async {
+              // Hide the options as soon as one is chosen. They come back only
+              // when the farmer starts a fresh prompt (mic tap).
+              setState(() => _showQuickActions = false);
+              HapticFeedback.selectionClick();
+              await _cancelListeningSilently();
               await _handleUserVoiceInput(item.$2);
             },
           ),
       ],
+    );
+  }
+
+  Widget _glassQuickAction({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(22),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(22),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(22),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    const Color(0xFF3B82F6).withValues(alpha: 0.42),
+                    const Color(0xFF1E3A8A).withValues(alpha: 0.55),
+                  ],
+                ),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.62),
+                  width: 1.2,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF60A5FA).withValues(alpha: 0.24),
+                    blurRadius: 16,
+                    offset: const Offset(0, 5),
+                  ),
+                ],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, color: const Color(0xFFBFDBFE), size: 17),
+                  const SizedBox(width: 7),
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.15,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -1258,191 +1906,190 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
           }
         }
       },
-      child: AnimatedBuilder(
-        animation: _revealAnimation,
-        builder: (context, child) {
-          final progress = _revealAnimation.value;
-          if (progress >= 0.999) {
-            return child!;
-          }
-
-          return ClipPath(
-            clipper: BottomCircleRevealClipper(progress: progress),
-            child: child,
-          );
-        },
-        child: Scaffold(
-          backgroundColor: _bgDeepDark,
-          body: Stack(
-            children: [
-              // 1. Deep dark radial base gradient
-              Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: RadialGradient(
-                      center: const Alignment(0.0, -0.25),
-                      radius: 1.25,
-                      colors: [
-                        _bgMidDark,
-                        _bgDeepDark,
-                        const Color(0xFF020814),
-                      ],
-                      stops: const [0.0, 0.58, 1.0],
-                    ),
+      child: Scaffold(
+        backgroundColor: _bgDeepDark,
+        body: Stack(
+          children: [
+            // 1. Deep dark radial base gradient
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: const Alignment(0.0, -0.25),
+                    radius: 1.25,
+                    colors: [_bgMidDark, _bgDeepDark, const Color(0xFF020814)],
+                    stops: const [0.0, 0.58, 1.0],
                   ),
                 ),
               ),
+            ),
 
-              // 2. Smooth Gemini-style bottom blue radial glow
-              Positioned.fill(
-                child: AnimatedBuilder(
-                  animation: _glowController,
-                  builder: (context, _) {
-                    final angle = _glowController.value * 2 * math.pi;
-                    final driftX1 = math.sin(angle) * 0.55;
-                    final driftX2 = math.cos(angle * 0.8) * 0.50;
-                    final pulse = 0.5 + 0.5 * math.sin(angle * 3);
+            // 2. Smooth Gemini-style bottom blue radial glow
+            Positioned.fill(
+              child: AnimatedBuilder(
+                animation: _glowController,
+                builder: (context, _) {
+                  final angle = _glowController.value * 2 * math.pi;
+                  final driftX1 = math.sin(angle) * 0.55;
+                  final driftX2 = math.cos(angle * 0.8) * 0.50;
+                  final pulse = 0.5 + 0.5 * math.sin(angle * 3);
 
-                    final baseOpacity = !_isSpeakerOn
-                        ? 0.10
-                        : _isAiSpeaking
-                        ? (0.50 + 0.14 * pulse)
-                        : (0.35 + 0.08 * pulse);
+                  final baseOpacity = !_isSpeakerOn
+                      ? 0.10
+                      : _isAiSpeaking
+                      ? (0.50 + 0.14 * pulse)
+                      : (0.35 + 0.08 * pulse);
 
-                    return IgnorePointer(
-                      child: Stack(
-                        children: [
-                          // Primary drifting bottom light lobe
-                          Align(
-                            alignment: Alignment.bottomCenter,
-                            child: Container(
-                              height: MediaQuery.of(context).size.height * 0.52,
-                              decoration: BoxDecoration(
-                                gradient: RadialGradient(
-                                  center: Alignment(driftX1, 1.18),
-                                  radius: 1.15 + 0.10 * pulse,
-                                  colors: [
-                                    _glowGreenLight.withValues(
-                                      alpha: baseOpacity,
-                                    ),
-                                    _glowGreenMid.withValues(
-                                      alpha: baseOpacity * 0.55,
-                                    ),
-                                    Colors.transparent,
-                                  ],
-                                  stops: const [0.0, 0.48, 1.0],
-                                ),
-                              ),
-                            ),
-                          ),
-                          // Secondary counter-drifting light-blue lobe
-                          Align(
-                            alignment: Alignment.bottomCenter,
-                            child: Container(
-                              height: MediaQuery.of(context).size.height * 0.42,
-                              decoration: BoxDecoration(
-                                gradient: RadialGradient(
-                                  center: Alignment(driftX2, 1.22),
-                                  radius: 0.95,
-                                  colors: [
-                                    const Color(0xFF93C5FD)
-                                        .withValues(alpha: baseOpacity * 0.75),
-                                    _glowGreenLight.withValues(
-                                      alpha: baseOpacity * 0.35,
-                                    ),
-                                    Colors.transparent,
-                                  ],
-                                  stops: const [0.0, 0.45, 1.0],
-                                ),
-                              ),
-                            ),
-                          ),
-                          // Soft bottom-edge linear mist
-                          Align(
-                            alignment: Alignment.bottomCenter,
-                            child: Container(
-                              height: 110,
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.bottomCenter,
-                                  end: Alignment.topCenter,
-                                  colors: [
-                                    _glowGreenLight.withValues(
-                                      alpha: baseOpacity * 0.65,
-                                    ),
-                                    Colors.transparent,
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ),
-
-              // 3. Minimal Foreground Voice UI
-              SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 12,
-                  ),
-                  child: Column(
-                    children: [
-                      // TOP BAR: Language trigger (left) & Close X (right)
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          _buildLanguageTrigger(activeLangObj),
-                          _buildCloseButton(),
-                        ],
-                      ),
-
-                      // CENTER STAGE: Voice transcript or inline game-style language wheel
-                      Expanded(
-                        child: Center(
-                          child: AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 340),
-                            switchInCurve: Curves.easeOutCubic,
-                            switchOutCurve: Curves.easeInCubic,
-                            transitionBuilder: (child, animation) {
-                              return FadeTransition(
-                                opacity: animation,
-                                child: ScaleTransition(
-                                  scale: Tween<double>(
-                                    begin: 0.92,
-                                    end: 1.0,
-                                  ).animate(animation),
-                                  child: child,
-                                ),
-                              );
-                            },
-                            child: _isSelectingLanguage
-                                ? _buildInlineLanguageWheel(appState)
-                                : Padding(
-                                    key: const ValueKey('voice_transcript'),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 14,
-                                    ),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        _buildWordByWordText(),
-                                        const SizedBox(height: 18),
-                                        _buildQuickActions(),
-                                      ],
-                                    ),
+                  return IgnorePointer(
+                    child: Stack(
+                      children: [
+                        // Primary drifting bottom light lobe
+                        Align(
+                          alignment: Alignment.bottomCenter,
+                          child: Container(
+                            height: MediaQuery.of(context).size.height * 0.52,
+                            decoration: BoxDecoration(
+                              gradient: RadialGradient(
+                                center: Alignment(driftX1, 1.18),
+                                radius: 1.15 + 0.10 * pulse,
+                                colors: [
+                                  _glowGreenLight.withValues(
+                                    alpha: baseOpacity,
                                   ),
+                                  _glowGreenMid.withValues(
+                                    alpha: baseOpacity * 0.55,
+                                  ),
+                                  Colors.transparent,
+                                ],
+                                stops: const [0.0, 0.48, 1.0],
+                              ),
+                            ),
                           ),
                         ),
-                      ),
+                        // Secondary counter-drifting light-blue lobe
+                        Align(
+                          alignment: Alignment.bottomCenter,
+                          child: Container(
+                            height: MediaQuery.of(context).size.height * 0.42,
+                            decoration: BoxDecoration(
+                              gradient: RadialGradient(
+                                center: Alignment(driftX2, 1.22),
+                                radius: 0.95,
+                                colors: [
+                                  const Color(0xFF93C5FD)
+                                      .withValues(alpha: baseOpacity * 0.75),
+                                  _glowGreenLight.withValues(
+                                    alpha: baseOpacity * 0.35,
+                                  ),
+                                  Colors.transparent,
+                                ],
+                                stops: const [0.0, 0.45, 1.0],
+                              ),
+                            ),
+                          ),
+                        ),
+                        // Soft bottom-edge linear mist
+                        Align(
+                          alignment: Alignment.bottomCenter,
+                          child: Container(
+                            height: 110,
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.bottomCenter,
+                                end: Alignment.topCenter,
+                                colors: [
+                                  _glowGreenLight.withValues(
+                                    alpha: baseOpacity * 0.65,
+                                  ),
+                                  Colors.transparent,
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
 
-                      // BOTTOM 3-BUTTON DOCK
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 24),
+            // 3. Minimal Foreground Voice UI
+            SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 12,
+                ),
+                child: Column(
+                  children: [
+                    // TOP BAR: Language trigger (left) & Close X (right)
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        _buildLanguageTrigger(activeLangObj),
+                        _buildCloseButton(),
+                      ],
+                    ),
+
+                    // CENTER STAGE: Voice transcript or inline game-style language wheel
+                    Expanded(
+                      child: Center(
+                        child: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 340),
+                          switchInCurve: Curves.easeOutCubic,
+                          switchOutCurve: Curves.easeInCubic,
+                          transitionBuilder: (child, animation) {
+                            return FadeTransition(
+                              opacity: animation,
+                              child: ScaleTransition(
+                                scale: Tween<double>(
+                                  begin: 0.92,
+                                  end: 1.0,
+                                ).animate(animation),
+                                child: child,
+                              ),
+                            );
+                          },
+                          child: _isSelectingLanguage
+                              ? _buildInlineLanguageWheel(appState)
+                              : Padding(
+                                  key: const ValueKey('voice_transcript'),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      ConstrainedBox(
+                                        constraints: BoxConstraints(
+                                          maxHeight:
+                                              MediaQuery.of(context).size.height *
+                                              0.42,
+                                        ),
+                                        child: SingleChildScrollView(
+                                          reverse: true,
+                                          physics:
+                                              const BouncingScrollPhysics(),
+                                          child: _buildWordByWordText(),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 18),
+                                      _buildQuickActions(),
+                                    ],
+                                  ),
+                                ),
+                        ),
+                      ),
+                    ),
+
+                    if (_showTextChat) _buildTextChatInput(),
+                    const SizedBox(height: 10),
+                    // BOTTOM 4-BUTTON DOCK
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 20),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           crossAxisAlignment: CrossAxisAlignment.center,
@@ -1455,17 +2102,38 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                               activeColor: _glowGreenLight,
                               onTap: _toggleSpeaker,
                             ),
-                            const SizedBox(width: 28),
+                            const SizedBox(width: 14),
+                            _buildSideControlButton(
+                              icon: _showTextChat
+                                  ? Icons.keyboard_hide_rounded
+                                  : Icons.chat_bubble_outline_rounded,
+                              isActive: _showTextChat,
+                              activeColor: _glowGreenLight,
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                setState(() => _showTextChat = !_showTextChat);
+                              },
+                            ),
+                            const SizedBox(width: 14),
                             _buildCenterVoiceButton(),
+                            const SizedBox(width: 14),
+                            _buildSideControlButton(
+                              icon: _handsFree
+                                  ? Icons.graphic_eq_rounded
+                                  : Icons.mic_off_rounded,
+                              isActive: _handsFree,
+                              activeColor: _glowGreenLight,
+                              onTap: _toggleHandsFree,
+                            ),
                           ],
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -1703,41 +2371,136 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
 
   Widget _buildWordByWordText() {
     final visibleWords = _allWords.take(_visibleWordCount).toList();
+    if (visibleWords.isEmpty) return const SizedBox.shrink();
 
-    return Wrap(
-      alignment: WrapAlignment.center,
-      spacing: 7,
-      runSpacing: 9,
-      children: [
-        for (int i = 0; i < visibleWords.length; i++)
-          TweenAnimationBuilder<double>(
-            key: ValueKey('${_allWords.hashCode}_$i'),
-            duration: const Duration(milliseconds: 280),
-            curve: Curves.easeOutCubic,
-            tween: Tween<double>(begin: 0.0, end: 1.0),
-            builder: (context, value, child) {
-              return Opacity(
-                opacity: value,
-                child: Transform.translate(
-                  offset: Offset(0, 10 * (1 - value)),
-                  child: child,
+    // Group visible words into short 1-2 line chunks (~6 words per line)
+    // so only the most recent 2-3 lines are shown, fading out as they move up.
+    const int wordsPerLine = 6;
+    final List<List<String>> lines = [];
+    for (int i = 0; i < visibleWords.length; i += wordsPerLine) {
+      final end = (i + wordsPerLine < visibleWords.length)
+          ? i + wordsPerLine
+          : visibleWords.length;
+      lines.add(visibleWords.sublist(i, end));
+    }
+
+    // Keep at most the last 3 lines; older lines have scrolled up and disappeared
+    final int startIdx = lines.length > 3 ? lines.length - 3 : 0;
+    final visibleLines = lines.sublist(startIdx);
+
+    return ShaderMask(
+      shaderCallback: (Rect bounds) {
+        return const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Colors.transparent, Colors.white, Colors.white],
+          stops: [0.0, 0.35, 1.0],
+        ).createShader(bounds);
+      },
+      blendMode: BlendMode.dstIn,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (int lineIdx = 0; lineIdx < visibleLines.length; lineIdx++)
+            Builder(
+              builder: (context) {
+                final int distFromBottom = visibleLines.length - 1 - lineIdx;
+                final double lineOpacity = distFromBottom == 0
+                    ? 1.0
+                    : distFromBottom == 1
+                        ? 0.55
+                        : 0.18;
+                final double fontSize = distFromBottom == 0 ? 24 : 20;
+
+                return AnimatedOpacity(
+                  key: ValueKey('line_${startIdx + lineIdx}'),
+                  duration: const Duration(milliseconds: 320),
+                  curve: Curves.easeOutCubic,
+                  opacity: lineOpacity,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Text(
+                      visibleLines[lineIdx].join(' '),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: !_isSpeakerOn
+                            ? Colors.white.withValues(alpha: 0.65)
+                            : Colors.white,
+                        fontSize: fontSize,
+                        fontWeight: distFromBottom == 0
+                            ? FontWeight.w600
+                            : FontWeight.w400,
+                        height: 1.35,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _sendTypedMessage() async {
+    final text = _chatController.text.trim();
+    if (text.isEmpty || _isAgentThinking) return;
+    _chatController.clear();
+    FocusScope.of(context).unfocus();
+    await _cancelListeningSilently();
+    setState(() {
+      _showQuickActions = false;
+      _showTranscriptText(text, animate: true);
+    });
+    await _handleUserVoiceInput(text);
+  }
+
+  Widget _buildTextChatInput() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.20)),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _chatController,
+                    style: const TextStyle(color: Colors.white, fontSize: 14),
+                    textInputAction: TextInputAction.send,
+                    onSubmitted: (_) => _sendTypedMessage(),
+                    minLines: 1,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      hintText: 'Type your question...',
+                      hintStyle: TextStyle(color: Colors.white60),
+                      border: InputBorder.none,
+                      isDense: true,
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 10,
+                      ),
+                    ),
+                  ),
                 ),
-              );
-            },
-            child: Text(
-              visibleWords[i],
-              style: TextStyle(
-                color: !_isSpeakerOn
-                    ? Colors.white.withValues(alpha: 0.55)
-                    : Colors.white,
-                fontSize: 26,
-                fontWeight: FontWeight.w500,
-                height: 1.38,
-                letterSpacing: -0.35,
-              ),
+                IconButton(
+                  onPressed: _sendTypedMessage,
+                  icon: const Icon(Icons.send_rounded, color: Color(0xFF93C5FD)),
+                ),
+              ],
             ),
           ),
-      ],
+        ),
+      ),
     );
   }
 
@@ -1789,7 +2552,9 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       animation: _voiceWaveController,
       builder: (context, _) {
         final wave = _voiceWaveController.value;
-        final ringScale = _isAiSpeaking ? (1.0 + 0.08 * wave) : 1.0;
+        final ringScale = (_isAiSpeaking || _isCallListening)
+            ? (1.0 + 0.08 * wave)
+            : 1.0;
 
         return GestureDetector(
           onTap: _onCenterVoiceAction,
@@ -1873,9 +2638,16 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                                   color: _bgDeepDark,
                                   size: 32,
                                 )
+                              : _isCallListening
+                              ? const Icon(
+                                  Icons.mic_rounded,
+                                  key: ValueKey('listening_voice'),
+                                  color: _bgDeepDark,
+                                  size: 32,
+                                )
                               : const Icon(
-                                  Icons.volume_up_rounded,
-                                  key: ValueKey('play_voice'),
+                                  Icons.mic_rounded,
+                                  key: ValueKey('start_voice'),
                                   color: _bgDeepDark,
                                   size: 31,
                                 ),
@@ -1899,12 +2671,16 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                   ),
                 ),
                 child: Text(
-                  _isListening
-                      ? 'Stop Listening'
-                      : _isLoadingSpeech
-                      ? 'Loading...'
-                      : _isAiSpeaking
-                      ? 'Stop Speaking'
+                  _isAiSpeaking
+                      ? 'Speaking Â· tap to interrupt'
+                      : _isLoadingSpeech || _isAgentThinking
+                      ? 'Thinking...'
+                      : _isCallListening
+                      ? 'Live call Â· Listening'
+                      : _isListening
+                      ? 'Listening...'
+                      : _handsFree
+                      ? 'Live call Â· tap to talk'
                       : 'Start Speaking',
                   style: const TextStyle(
                     color: Colors.white,

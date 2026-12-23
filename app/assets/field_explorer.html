@@ -412,7 +412,12 @@
         [sw.lng - lngPad, sw.lat - latPad],
         [ne.lng + lngPad, ne.lat + latPad]
       ]);
-      map.fitBounds(bounds, { padding: { top: 74, bottom: 170, left: 38, right: 38 }, duration: 700, maxZoom: 19 });
+      const viewHeight = (map.getCanvas() && map.getCanvas().clientHeight) || 480;
+      const compact = viewHeight < 430;
+      const padding = compact
+        ? { top: 42, bottom: 42, left: 32, right: 32 }
+        : { top: 74, bottom: 170, left: 38, right: 38 };
+      map.fitBounds(bounds, { padding, duration: 700, maxZoom: 19 });
     }
   }
 

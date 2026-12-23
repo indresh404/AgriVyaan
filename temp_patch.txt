@@ -1,0 +1,77 @@
+﻿import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../core/config/app_config.dart';
+import '../models/models.dart';
+
+class SarvamApiException implements Exception {
+  final String message;
+
+  const SarvamApiException(this.message);
+
+  @override
+  String toString() => message;
+}
+
+class SarvamService {
+  static final SarvamService _instance = SarvamService._internal();
+  factory SarvamService() => _instance;
+  SarvamService._internal();
+
+  List<String> get _backendBaseUrls {
+    final urls = <String>[];
+    void add(String? raw) {
+      if (raw == null) return;
+      final v = raw.trim().replaceFirst(RegExp(r'/+$'), '');
+      if (v.isEmpty) return;
+      final uri = Uri.tryParse(v);
+      if (uri == null || uri.host.isEmpty) return;
+      if (!urls.contains(v)) urls.add(v);
+    }
+    if (dotenv.isInitialized) {
+      add(dotenv.env['BACKEND_URL']);
+      add(dotenv.env['SARVAM_BACKEND_URL']);
+    }
+    add(AppConfig.backendUrl);
+    if (dotenv.isInitialized) add(dotenv.env['PRODUCTION_BACKEND_URL']);
+    return urls;
+  }
+
+  String get _backendBaseUrl => _backendBaseUrls.isEmpty ? '' : _backendBaseUrls.first;
+
+  Future<http.Response> _postWithFallback(
+    String path, {
+    required Map<String, String> headers,
+    required Object body,
+    Duration timeout = const Duration(seconds: 20),
+  }) async {
+    final bases = _backendBaseUrls;
+    if (bases.isEmpty) {
+      throw const SarvamApiException('Backend URL is not configured.');
+    }
+    Object? lastError;
+    for (var i = 0; i < bases.length; i++) {
+      final base = bases[i];
+      try {
+        final res = await http
+            .post(Uri.parse('$base$path'), headers: headers, body: body)
+            .timeout(timeout);
+        // Retry next backend for transient/server/network-side failures.
+        if (i < bases.length - 1 && (res.statusCode >= 500 || res.statusCode == 404)) {
+          lastError = SarvamApiException('HTTP ${res.statusCode}');
+          continue;
+        }
+        return res;
+      } catch (e) {
+        lastError = e;
+        if (i == bases.length - 1) break;
+      }
+    }
+    throw lastError ?? const SarvamApiException('Backend request failed.');
+  }
+
+  Uri _endpoint(String path) => Uri.parse('$_backendBaseUrl$path');

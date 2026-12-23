@@ -4,11 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../models/drone_type.dart';
+import '../models/models.dart';
 import '../services/app_state.dart';
 import '../widgets/dashboard/drone_3d_showcase.dart';
 import '../widgets/dashboard/drone_info_card.dart';
 import '../widgets/dashboard/drone_type_selector.dart';
 import 'scans_screen.dart';
+import '../widgets/ai_highlight_anchor.dart';
 import 'soil_health_card_screen.dart';
 import 'soil_health_card_upload_screen.dart';
 
@@ -218,6 +220,13 @@ class _DroneDashboardScreenState extends State<DroneDashboardScreen> {
                           _PrimaryGlassCta(
                             label: 'Book a drone service',
                             onTap: () => _onBookService(appState),
+                          ),
+                          const SizedBox(height: 18),
+                          AiHighlightAnchor(
+                            targetKey: 'dashboard_booking',
+                            child: _DroneBookingProgressCard(
+                              scans: appState.scans,
+                            ),
                           ),
                         ],
                       ),
@@ -458,6 +467,370 @@ class _DroneDashboardScreenState extends State<DroneDashboardScreen> {
                 ),
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+enum _BookingPhaseState { completed, active, upcoming }
+
+class _BookingPhaseInfo {
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final _BookingPhaseState state;
+
+  const _BookingPhaseInfo({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.state,
+  });
+}
+
+/// Home-screen tracker that shows every drone booking phase and an overall
+/// determinate progress bar for the latest booking.
+class _DroneBookingProgressCard extends StatelessWidget {
+  final List<DroneScan> scans;
+
+  const _DroneBookingProgressCard({required this.scans});
+
+  static const _inkPrimary = Color(0xFF0B1F3A);
+  static const _inkSecondary = Color(0xFF3A5374);
+  static const _brandBlue = Color(0xFF0A66FF);
+
+  @override
+  Widget build(BuildContext context) {
+    DroneScan? scan;
+    for (final s in scans) {
+      if (s.status != DroneScanStatus.cancelled) {
+        scan = s;
+        break;
+      }
+    }
+    scan ??= scans.isNotEmpty ? scans.first : null;
+
+    final status = scan?.status;
+    final cancelled = status == DroneScanStatus.cancelled;
+    const lateStatuses = {
+      DroneScanStatus.inProgress,
+      DroneScanStatus.processing,
+      DroneScanStatus.aiAnalysis,
+      DroneScanStatus.verification,
+      DroneScanStatus.reportReady,
+    };
+    const analysisStatuses = {
+      DroneScanStatus.processing,
+      DroneScanStatus.aiAnalysis,
+      DroneScanStatus.verification,
+      DroneScanStatus.reportReady,
+    };
+
+    final requestDone = scan != null && !cancelled;
+    final adminDone = requestDone && status != DroneScanStatus.requested;
+    final pilotDone = requestDone && lateStatuses.contains(status);
+    final pilotActive =
+        !cancelled &&
+        (status == DroneScanStatus.scheduled ||
+            status == DroneScanStatus.droneAssigned);
+    final arriveDone = requestDone && analysisStatuses.contains(status);
+    final arriveActive = !cancelled && status == DroneScanStatus.inProgress;
+    final reportDone = requestDone && status == DroneScanStatus.reportReady;
+    final reportActive =
+        !cancelled &&
+        (status == DroneScanStatus.processing ||
+            status == DroneScanStatus.aiAnalysis ||
+            status == DroneScanStatus.verification);
+
+    _BookingPhaseState stateOf({required bool done, required bool active}) {
+      if (done) return _BookingPhaseState.completed;
+      if (active) return _BookingPhaseState.active;
+      return _BookingPhaseState.upcoming;
+    }
+
+    final double progress;
+    switch (status) {
+      case DroneScanStatus.requested:
+        progress = 0.22;
+        break;
+      case DroneScanStatus.scheduled:
+        progress = 0.44;
+        break;
+      case DroneScanStatus.droneAssigned:
+        progress = 0.56;
+        break;
+      case DroneScanStatus.inProgress:
+        progress = 0.72;
+        break;
+      case DroneScanStatus.processing:
+      case DroneScanStatus.aiAnalysis:
+      case DroneScanStatus.verification:
+        progress = 0.90;
+        break;
+      case DroneScanStatus.reportReady:
+        progress = 1.0;
+        break;
+      case DroneScanStatus.cancelled:
+      case null:
+        progress = 0.0;
+        break;
+    }
+
+    final phases = <_BookingPhaseInfo>[
+      _BookingPhaseInfo(
+        title: 'Request Confirmed',
+        subtitle: scan != null
+            ? 'Scan request received for ${scan.scanType}'
+            : 'Waiting for a drone booking',
+        icon: Icons.check_circle_rounded,
+        state: stateOf(done: requestDone, active: false),
+      ),
+      _BookingPhaseInfo(
+        title: adminDone ? 'Admin Approved' : 'Admin Approval',
+        subtitle: adminDone
+            ? 'Approved by hub centre â€¢ Pilot ${scan.operatorName}'
+            : (stateOf(done: adminDone, active: requestDone) ==
+                      _BookingPhaseState.active
+                  ? 'Queued for admin approval and drone allocation'
+                  : 'Pending request confirmation'),
+        icon: adminDone
+            ? Icons.check_circle_rounded
+            : Icons.hourglass_top_rounded,
+        state: stateOf(done: adminDone, active: requestDone),
+      ),
+      _BookingPhaseInfo(
+        title: 'Pilot Dispatched',
+        subtitle: pilotDone
+            ? 'Pilot reached the farm location'
+            : (pilotActive
+                  ? 'Pilot ${scan?.operatorName ?? '-'} assigned â€¢ ETA 45 mins'
+                  : 'Pending admin approval'),
+        icon: pilotDone ? Icons.check_circle_rounded : Icons.flight_rounded,
+        state: stateOf(done: pilotDone, active: pilotActive),
+      ),
+      _BookingPhaseInfo(
+        title: 'Arrive & Calibration',
+        subtitle: arriveDone
+            ? 'Field boundaries mapped and sensors calibrated'
+            : (arriveActive
+                  ? 'Drone calibration and boundary alignment underway'
+                  : 'Awaiting pilot arrival at farm'),
+        icon: arriveDone
+            ? Icons.check_circle_rounded
+            : Icons.location_on_outlined,
+        state: stateOf(done: arriveDone, active: arriveActive),
+      ),
+      _BookingPhaseInfo(
+        title: reportDone ? 'Report Ready' : 'Flight & AI Report',
+        subtitle: reportDone
+            ? 'Full aerial scan completed and AI report verified'
+            : (reportActive
+                  ? 'AI is processing imagery and calculating crop indices'
+                  : 'Autonomous multi-spectral crop scan flight'),
+        icon: reportDone ? Icons.verified_rounded : Icons.radar_outlined,
+        state: stateOf(done: reportDone, active: reportActive),
+      ),
+    ];
+
+    final percent = (progress * 100).round();
+    final accent = cancelled ? const Color(0xFFDC2626) : _brandBlue;
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.96),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: _brandBlue.withValues(alpha: 0.18)),
+        boxShadow: [
+          BoxShadow(
+            color: _brandBlue.withValues(alpha: 0.08),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEAF2FF),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Icon(
+                  cancelled
+                      ? Icons.cancel_outlined
+                      : Icons.flight_takeoff_rounded,
+                  color: accent,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Drone booking progress',
+                      style: TextStyle(
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.w800,
+                        color: _inkPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      cancelled
+                          ? 'Latest booking was cancelled'
+                          : (scan != null
+                                ? '${scan.fieldName ?? 'Field'} â€¢ ${scan.date}${scan.time.isNotEmpty ? ' â€¢ ${scan.time}' : ''}'
+                                : 'Book a drone service to start tracking'),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: _inkSecondary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  cancelled ? 'CANCELLED' : '$percent%',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: accent,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: 0, end: progress),
+              duration: const Duration(milliseconds: 650),
+              curve: Curves.easeOutCubic,
+              builder: (context, value, _) {
+                return LinearProgressIndicator(
+                  value: value,
+                  minHeight: 10,
+                  backgroundColor: const Color(0xFFE6EFFF),
+                  valueColor: AlwaysStoppedAnimation<Color>(accent),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 18),
+          for (int i = 0; i < phases.length; i++)
+            _buildPhaseRow(phases[i], isLast: i == phases.length - 1),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPhaseRow(_BookingPhaseInfo phase, {required bool isLast}) {
+    final bool done = phase.state == _BookingPhaseState.completed;
+    final bool active = phase.state == _BookingPhaseState.active;
+    final Color color = done
+        ? _brandBlue
+        : (active ? const Color(0xFF1D4ED8) : const Color(0xFF94A3B8));
+    final Color bg = done
+        ? const Color(0xFFEAF2FF)
+        : (active ? const Color(0xFFDBEAFE) : const Color(0xFFF1F5F9));
+    final String label = done ? 'DONE' : (active ? 'IN PROGRESS' : 'UPCOMING');
+
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 34,
+            child: Column(
+              children: [
+                Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+                  child: Icon(phase.icon, size: 16, color: color),
+                ),
+                if (!isLast)
+                  Expanded(
+                    child: Container(
+                      width: 2,
+                      margin: const EdgeInsets.symmetric(vertical: 3),
+                      color: done
+                          ? _brandBlue.withValues(alpha: 0.35)
+                          : const Color(0xFFE2E8F0),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(bottom: isLast ? 0 : 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          phase.title,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: active
+                                ? const Color(0xFF1D4ED8)
+                                : (done ? _inkPrimary : _inkSecondary),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        label,
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.4,
+                          color: color,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    phase.subtitle,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      height: 1.3,
+                      color: _inkSecondary,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );

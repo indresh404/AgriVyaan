@@ -1,6 +1,8 @@
-import 'dart:ui';
+﻿import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+
 import 'services/supabase_service.dart';
 import 'services/app_state.dart';
 import 'services/app_shell_controller.dart';
@@ -350,10 +352,16 @@ class _AppShellState extends State<AppShell> {
         case 0:
           activeContent = DroneDashboardScreen(
             onPushScreen: (screen) {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => screen),
-              );
+              if (screen is ChatScreen) {
+                Navigator.of(context).push(
+                  ChatScreen.route(prefilledPrompt: screen.prefilledPrompt),
+                );
+              } else {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (context) => screen),
+                );
+              }
             },
           );
           break;
@@ -453,6 +461,29 @@ class _AppShellState extends State<AppShell> {
                         valueColor: AlwaysStoppedAnimation<Color>(
                           AppBlueColors.primaryBlue,
                         ),
+                      ),
+                    ),
+                  if (appState.currentRole == 'FARMER')
+                    Positioned(
+                      right: 16,
+                      bottom: isDesktop ? 24 : 104,
+                      child: ValueListenableBuilder<bool>(
+                        valueListenable: AppShellController.aiOverlayVisible,
+                        builder: (context, visible, _) {
+                          if (!visible) return const SizedBox.shrink();
+                          return ValueListenableBuilder<String?>(
+                            valueListenable: AppShellController.aiOverlayMessage,
+                            builder: (context, message, __) {
+                              return _AiLiveFloatingButton(
+                                message: message ?? 'AI assistant is active',
+                                onTap: () {
+                                  Navigator.of(context).push(ChatScreen.route());
+                                },
+                                onClose: AppShellController.hideAiOverlay,
+                              );
+                            },
+                          );
+                        },
                       ),
                     ),
                 ],
@@ -571,15 +602,8 @@ class _AppShellState extends State<AppShell> {
                           shape: const CircleBorder(),
                           child: InkWell(
                             customBorder: const CircleBorder(),
-                            onTap: () => Navigator.push(
-                              context,
-                              PageRouteBuilder(
-                                opaque: false,
-                                transitionDuration: Duration.zero,
-                                reverseTransitionDuration: Duration.zero,
-                                pageBuilder: (_, __, ___) => const ChatScreen(),
-                              ),
-                            ),
+                            onTap: () =>
+                                Navigator.of(context).push(ChatScreen.route()),
                             child: const Padding(
                               padding: EdgeInsets.all(15),
                               child: Icon(
@@ -599,7 +623,6 @@ class _AppShellState extends State<AppShell> {
           : null,
     );
   }
-
   Widget _buildBottomNavItem(
     BuildContext context,
     AppState appState,
@@ -645,3 +668,181 @@ class _AppShellState extends State<AppShell> {
     );
   }
 }
+
+
+class _AiLiveFloatingButton extends StatelessWidget {
+  final String message;
+  final VoidCallback onTap;
+  final VoidCallback onClose;
+
+  const _AiLiveFloatingButton({
+    required this.message,
+    required this.onTap,
+    required this.onClose,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 280),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: const Color(0xFF0B1F3A).withValues(alpha: 0.94),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+          boxShadow: [
+            BoxShadow(
+              color: AppBlueColors.primaryBlue.withValues(alpha: 0.28),
+              blurRadius: 18,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(18),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        colors: [Color(0xFF60A5FA), Color(0xFF2563EB)],
+                      ),
+                    ),
+                    child: const Icon(
+                      Icons.graphic_eq_rounded,
+                      color: Colors.white,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 170),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'AgriVyaan AI Live',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          message,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Color(0xFFBFDBFE),
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 4),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+              onPressed: onClose,
+              icon: const Icon(
+                Icons.close_rounded,
+                color: Colors.white70,
+                size: 18,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FloatingAiVoiceCircle extends StatelessWidget {
+  final VoidCallback onTap;
+  final VoidCallback onCancel;
+
+  const _FloatingAiVoiceCircle({
+    required this.onTap,
+    required this.onCancel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        GestureDetector(
+          onTap: onTap,
+          child: Container(
+            width: 58,
+            height: 58,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: const LinearGradient(
+                colors: [Color(0xFF1D4ED8), Color(0xFF3B82F6)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF3B82F6).withValues(alpha: 0.45),
+                  blurRadius: 16,
+                  spreadRadius: 2,
+                ),
+              ],
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.65),
+                width: 2,
+              ),
+            ),
+            child: const Icon(
+              Icons.graphic_eq_rounded,
+              color: Colors.white,
+              size: 28,
+            ),
+          ),
+        ),
+        Positioned(
+          top: -6,
+          right: -6,
+          child: GestureDetector(
+            onTap: onCancel,
+            child: Container(
+              width: 22,
+              height: 22,
+              decoration: BoxDecoration(
+                color: const Color(0xFF0F172A),
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 1.5),
+              ),
+              child: const Icon(
+                Icons.close_rounded,
+                color: Colors.white,
+                size: 13,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+

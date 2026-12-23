@@ -81,7 +81,7 @@ async def tts(text: str, lang: str = "en-IN", speaker: str = "ritu") -> Dict[str
         "target_language_code": lang_code,
         "speaker": speaker,
         "model": "bulbul:v3",
-        "pace": 1.0,
+        "pace": 1.2,
         "speech_sample_rate": 22050,
         "enable_preprocessing": True,
     }

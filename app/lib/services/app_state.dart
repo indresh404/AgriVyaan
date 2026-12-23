@@ -600,6 +600,22 @@ class AppState extends ChangeNotifier {
         status: 'open',
       ),
     ];
+    _scans = [
+      DroneScan(
+        id: 'local_booking_demo',
+        fieldId: '1',
+        fieldName: 'North Plot',
+        bookingDatetime: now.add(const Duration(days: 1)),
+        createdAt: now.subtract(const Duration(hours: 2)),
+        scanType: 'Multispectral Crop Health',
+        date: day(1),
+        time: 'Morning (9 AM - 12 PM)',
+        operatorName: 'Rahul Deshmukh',
+        status: DroneScanStatus.droneAssigned,
+        verificationStatus: 'PENDING',
+        healthScore: 0,
+      ),
+    ];
     _fieldsError = null;
     _cropsError = null;
     _suggestionsError = null;
@@ -894,6 +910,14 @@ class AppState extends ChangeNotifier {
   // -------------------------------------------------------------------------
 
   Future<void> updateProfile(FarmerProfile profile) async {
+    if (_isLocalDemo) {
+      _currentProfile = profile.copyWith(
+        fid: _currentProfile?.fid ?? 'local-demo-monish',
+      );
+      await _persistLanguage(profile.preferredLanguage);
+      notifyListeners();
+      return;
+    }
     final parts = profile.location
         .split(',')
         .map((e) => e.trim())
@@ -916,7 +940,7 @@ class AppState extends ChangeNotifier {
     _currentLanguage = langCode;
     notifyListeners();
     await _persistLanguage(langCode);
-    if (_isLoggedIn) {
+    if (_isLoggedIn && !_isLocalDemo) {
       try {
         final updated = await ApiService.updateMe({'language': langCode});
         if (updated.isNotEmpty) _applyUser(updated);
@@ -1166,59 +1190,129 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  void _saveSoilHealthCardLocally(
+    String fieldId,
+    SoilHealthCard card, {
+    bool isNew = false,
+  }) {
+    final generatedId = 'local_soil_${DateTime.now().microsecondsSinceEpoch}';
+    final stored = card.copyWith(
+      id: isNew || card.id.isEmpty || card.id.startsWith('shc_')
+          ? generatedId
+          : card.id,
+      fieldId: fieldId,
+      isVerified: true,
+      isCurrent: true,
+    );
+    final existing = _soilHealthCards[fieldId] ?? const <SoilHealthCard>[];
+    final hasSameId = existing.any((c) => c.id == stored.id);
+    final others = existing
+        .where((c) => c.id != stored.id)
+        .map((c) => c.copyWith(isCurrent: false))
+        .toList();
+    _soilHealthCards[fieldId] = hasSameId
+        ? [
+            for (final c in existing)
+              c.id == stored.id ? stored : c.copyWith(isCurrent: false),
+          ]
+        : [stored, ...others];
+    _addNotification(
+      title: 'Soil Health Card Saved',
+      description: 'A soil report was saved and verified for this crop.',
+      isCritical: false,
+    );
+    notifyListeners();
+  }
+
   Future<void> addSoilHealthCard(
     String fieldId,
     SoilHealthCard card, {
     String? localFilePath,
   }) async {
+    if (_isLocalDemo) {
+      _saveSoilHealthCardLocally(fieldId, card, isNew: true);
+      return;
+    }
     final fieldIdInt = int.tryParse(fieldId);
     if (fieldIdInt == null) {
-      throw const ApiException(
-        'This field has an invalid id.',
-        code: 'invalid_id',
-      );
+      _saveSoilHealthCardLocally(fieldId, card, isNew: true);
+      return;
     }
     final payload = SoilReportMapper.toBackendPayload(fieldIdInt, card);
-    String soilId;
-    final existingId = card.id;
-    if (existingId.isNotEmpty && !existingId.startsWith('shc_')) {
-      // OCR already created an unverified draft row for this card; update it.
-      await ApiService.updateSoil(existingId, payload);
-      soilId = existingId;
-    } else {
-      final created = await ApiService.createSoil(payload);
-      soilId = (created['soil_id'] ?? '').toString();
-    }
-    if (soilId.isEmpty) {
-      throw const ApiException(
-        'The backend did not return a soil record id.',
-        code: 'invalid_response',
+    try {
+      String soilId;
+      final existingId = card.id;
+      if (existingId.isNotEmpty && !existingId.startsWith('shc_')) {
+        // OCR already created an unverified draft row for this card; update it.
+        await ApiService.updateSoil(existingId, payload);
+        soilId = existingId;
+      } else {
+        final created = await ApiService.createSoil(payload);
+        soilId = (created['soil_id'] ?? '').toString();
+      }
+      if (soilId.isEmpty) {
+        throw const ApiException(
+          'The backend did not return a soil record id.',
+          code: 'invalid_response',
+        );
+      }
+      await ApiService.confirmSoil(soilId);
+      await refreshSoilReports();
+      _addNotification(
+        title: 'Soil Health Card Saved',
+        description: 'A soil report was saved and verified for this field.',
+        isCritical: false,
       );
+      notifyListeners();
+    } on ApiException catch (e) {
+      final canFallback =
+          e.isNetwork ||
+          e.statusCode == null ||
+          e.statusCode == 404 ||
+          e.statusCode == 405 ||
+          (e.statusCode ?? 0) >= 500;
+      if (!canFallback) rethrow;
+      debugPrint('Soil report save failed, keeping it on this device: $e');
+      _saveSoilHealthCardLocally(fieldId, card, isNew: true);
+    } catch (e) {
+      debugPrint('Soil report save failed, keeping it on this device: $e');
+      _saveSoilHealthCardLocally(fieldId, card, isNew: true);
     }
-    await ApiService.confirmSoil(soilId);
-    await refreshSoilReports();
-    _addNotification(
-      title: 'Soil Health Card Saved',
-      description: 'A soil report was saved and verified for this field.',
-      isCritical: false,
-    );
-    notifyListeners();
   }
 
   Future<void> updateSoilHealthCard(String fieldId, SoilHealthCard card) async {
     if (card.id.isEmpty) {
       return addSoilHealthCard(fieldId, card);
     }
+    if (_isLocalDemo) {
+      _saveSoilHealthCardLocally(fieldId, card);
+      return;
+    }
     final payload = SoilReportMapper.toUpdatePayload(card);
     if (!payload.containsKey('fieldid')) {
       payload['fieldid'] = int.tryParse(fieldId) ?? 0;
     }
-    await ApiService.updateSoil(card.id, payload);
-    if (card.isVerified) {
-      await ApiService.confirmSoil(card.id);
+    try {
+      await ApiService.updateSoil(card.id, payload);
+      if (card.isVerified) {
+        await ApiService.confirmSoil(card.id);
+      }
+      await refreshSoilReports();
+      notifyListeners();
+    } on ApiException catch (e) {
+      final canFallback =
+          e.isNetwork ||
+          e.statusCode == null ||
+          e.statusCode == 404 ||
+          e.statusCode == 405 ||
+          (e.statusCode ?? 0) >= 500;
+      if (!canFallback) rethrow;
+      debugPrint('Soil report update failed, keeping it on this device: $e');
+      _saveSoilHealthCardLocally(fieldId, card);
+    } catch (e) {
+      debugPrint('Soil report update failed, keeping it on this device: $e');
+      _saveSoilHealthCardLocally(fieldId, card);
     }
-    await refreshSoilReports();
-    notifyListeners();
   }
 
   // -------------------------------------------------------------------------
@@ -1233,13 +1327,13 @@ class AppState extends ChangeNotifier {
     DateTime? bookingDatetime,
   }) async {
     final id = int.tryParse(fieldId);
-    if (id == null) {
+    if (id == null && !_isLocalDemo) {
       throw const ApiException(
         'Select a valid field before booking a scan.',
         code: 'invalid_id',
       );
     }
-    if (!_isLocalDemo) {
+    if (id != null && !_isLocalDemo) {
       try {
         await ApiService.createRequest({
           'fieldid': id,
@@ -1270,11 +1364,13 @@ class AppState extends ChangeNotifier {
         break;
       }
     }
+    final resolvedFieldId =
+        id?.toString() ?? (fieldId.isNotEmpty ? fieldId : '1');
     _scans = [
       DroneScan(
         id: 'local_booking_${DateTime.now().millisecondsSinceEpoch}',
-        fieldId: fieldId,
-        fieldName: fieldName,
+        fieldId: resolvedFieldId,
+        fieldName: fieldName ?? 'My Crop',
         bookingDatetime: bookingDatetime,
         createdAt: DateTime.now(),
         scanType: scanType,

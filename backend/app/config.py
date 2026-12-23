@@ -55,7 +55,7 @@ class Settings(BaseSettings):
     sarvam_api_key: str = Field(default="", alias="SARVAM_API_KEY")
     llm_provider: str = Field(default="gemini", alias="LLM_PROVIDER")  # gemini|sarvam
     google_api_key: str = Field(default="", alias="GOOGLE_API_KEY")
-    gemini_model: str = Field(default="gemini-2.0-flash", alias="GEMINI_MODEL")
+    gemini_model: str = Field(default="gemini-flash-lite-latest", alias="GEMINI_MODEL")
     hf_token: str = Field(default="", alias="HF_TOKEN")
     enable_hf_classifier: bool = Field(default=False, alias="ENABLE_HF_CLASSIFIER")
 

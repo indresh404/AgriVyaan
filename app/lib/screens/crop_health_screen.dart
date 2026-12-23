@@ -6,7 +6,9 @@ import '../models/models.dart';
 import '../services/app_shell_controller.dart';
 import '../services/app_state.dart';
 import '../services/sarvam_service.dart';
-import 'field_explorer_screen.dart';
+import '../widgets/crop_field_map.dart';
+import 'stores_screen.dart';
+import '../widgets/ai_highlight_anchor.dart';
 
 class CropHealthScreen extends StatefulWidget {
   const CropHealthScreen({super.key});
@@ -74,14 +76,6 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
         ),
         actions: [
           IconButton(
-            tooltip: 'Selected crop map',
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const FieldExplorerScreen()),
-            ),
-            icon: const Icon(Icons.map_outlined),
-          ),
-          IconButton(
             tooltip: 'Explain by voice',
             onPressed: selected == null
                 ? null
@@ -112,11 +106,17 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
             else ...[
               _buildFieldSelector(fields, selected),
               const SizedBox(height: 12),
-              _buildCropSummaryCard(selected, appState),
+              AiHighlightAnchor(
+                targetKey: 'crop_health_summary',
+                child: _buildCropSummaryCard(selected, appState),
+              ),
               const SizedBox(height: 12),
               _buildSoilConditionCard(selected),
               const SizedBox(height: 12),
-              _buildMapCard(selected),
+              AiHighlightAnchor(
+                targetKey: 'crop_health_map',
+                child: _buildMapCard(selected),
+              ),
               const SizedBox(height: 12),
               _buildSuggestionsCard(context, selected, appState),
             ],
@@ -373,7 +373,7 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.grid_on_rounded, color: Color(0xFF0A66FF)),
+              const Icon(Icons.satellite_alt_rounded, color: Color(0xFF0A66FF)),
               const SizedBox(width: 8),
               const Expanded(
                 child: Text(
@@ -385,48 +385,33 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
                   ),
                 ),
               ),
-              TextButton.icon(
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const FieldExplorerScreen(),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEAF2FF),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Text(
+                  'Live map',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF0A66FF),
                   ),
                 ),
-                icon: const Icon(Icons.open_in_full_rounded, size: 16),
-                label: const Text('Open map'),
               ),
             ],
           ),
           const SizedBox(height: 6),
           Text(
             waterZones.isEmpty && pestZones.isEmpty
-                ? 'Field looks stable. Keep monitoring.'
-                : '${waterZones.length} zone(s) need water, ${pestZones.length} zone(s) need pest check.',
+                ? 'Only ${field.name} is shown. Field looks stable. Keep monitoring.'
+                : 'Only ${field.name} is shown. ${waterZones.length} zone(s) need water, ${pestZones.length} zone(s) need pest check.',
             style: const TextStyle(color: Color(0xFF5B6B82), height: 1.35),
           ),
-          const SizedBox(height: 14),
-          AspectRatio(
-            aspectRatio: 1.35,
-            child: Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: const Color(0xFF0B1F3A),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: GridView.builder(
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  mainAxisSpacing: 8,
-                  crossAxisSpacing: 8,
-                  childAspectRatio: 1.05,
-                ),
-                itemCount: zones.length,
-                itemBuilder: (context, i) => _zoneCell(zones[i]),
-              ),
-            ),
-          ),
           const SizedBox(height: 12),
+          CropFieldMap(fieldName: field.name, healthScore: field.healthScore),
+          const SizedBox(height: 10),
           const Wrap(
             spacing: 10,
             runSpacing: 8,
@@ -439,79 +424,6 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
           ),
           const SizedBox(height: 12),
           ...zones.map(_zoneTile),
-        ],
-      ),
-    );
-  }
-
-  Widget _zoneCell(_ZoneView z) {
-    final color = z.color;
-    final icon = z.action == ZoneAction.water
-        ? Icons.water_drop
-        : z.action == ZoneAction.spray
-        ? Icons.bug_report
-        : z.action == ZoneAction.drain
-        ? Icons.waves
-        : Icons.check_circle;
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            color.withValues(alpha: 0.95),
-            color.withValues(alpha: 0.70),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.75),
-          width: 1.2,
-        ),
-      ),
-      child: Stack(
-        children: [
-          Positioned(
-            left: 8,
-            top: 8,
-            child: Text(
-              z.name,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w800,
-                fontSize: 12,
-              ),
-            ),
-          ),
-          Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, color: Colors.white, size: 28),
-                const SizedBox(height: 4),
-                Text(
-                  z.actionLabel,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 11,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Positioned(
-            right: 8,
-            bottom: 8,
-            child: Text(
-              '${z.moisture.round()}%',
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
         ],
       ),
     );
@@ -653,6 +565,48 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
             )
           else
             ...items.take(6).map((s) => _suggestionTile(s)),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const StoresScreen(),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.storefront_outlined, size: 18),
+                  label: const Text('Nearby Stores'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF0A66FF),
+                    side: const BorderSide(color: Color(0xFFBFDBFE)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: () => _showPrintableReport(context, items),
+                  icon: const Icon(Icons.print_rounded, size: 18),
+                  label: const Text('Print Report'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF0A66FF),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );
@@ -1005,6 +959,66 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
         );
       }
     }
+  }
+
+  void _showPrintableReport(
+    BuildContext context,
+    List<_DerivedSuggestion> items,
+  ) {
+    final buffer = StringBuffer()
+      ..writeln('AgriVyaan Crop Health Report')
+      ..writeln('Generated: ${DateTime.now().toLocal().toString().split('.').first}')
+      ..writeln('----------------------------------------');
+    if (items.isEmpty) {
+      buffer.writeln('No active issues or suggestions.');
+    } else {
+      for (final s in items) {
+        buffer.writeln('• [${s.priority.toUpperCase()}] ${s.title}');
+        buffer.writeln('  ${s.detail}');
+      }
+    }
+    final reportText = buffer.toString();
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.print_rounded, color: Color(0xFF0A66FF)),
+            SizedBox(width: 8),
+            Text('Crop Health Report'),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: SelectableText(
+            reportText,
+            style: const TextStyle(fontSize: 13, height: 1.45),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Close'),
+          ),
+          ElevatedButton.icon(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Report prepared for printing / sharing.'),
+                ),
+              );
+            },
+            icon: const Icon(Icons.check_rounded, size: 18),
+            label: const Text('Print / Save'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF0A66FF),
+              foregroundColor: Colors.white,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

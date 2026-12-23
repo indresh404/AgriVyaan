@@ -24,6 +24,11 @@ class AppConfig {
 
   static String get appEnv => _env('APP_ENV', fallback: 'development');
 
+  static String get google3dTilesKey => _env(
+        'NEXT_PUBLIC_GOOGLE_3D_TILES_KEY',
+        fallback: 'AIzaSyAehlK4zvlpA8mkWPyplFuIOvbOOVECkus',
+      );
+
   static bool get isProductionEnv => appEnv.toLowerCase() == 'production';
 
   static bool get useProductionBackend {

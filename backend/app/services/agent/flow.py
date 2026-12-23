@@ -19,6 +19,7 @@ from app.deps import AuthUser, assert_farmer_owns_field
 from app.schemas.crop import CropCreate, CropUpdate
 from app.schemas.fields import FieldCreate
 from app.services.agent.guardrails import check_guardrails
+from app.services.agent.llm import ask_gemini
 
 ALLOWED_ACTIONS = {"create_field", "create_crop", "update_crop"}
 
@@ -263,6 +264,39 @@ def _get_user_crops(user: AuthUser) -> List[dict]:
         q = q.eq("fid", user.fid)
     res = q.order("created_at", desc=True).execute()
     return list(res.data or [])
+
+
+def _farm_context_for_llm(user: AuthUser, max_items: int = 8) -> str:
+    """Compact, read-only farm summary used to ground Gemini answers."""
+    try:
+        fields = _get_user_fields(user)[:max_items]
+        crops = _get_user_crops(user)[:max_items]
+    except Exception:
+        return ""
+    lines: List[str] = []
+    if fields:
+        lines.append("Fields:")
+        for field in fields:
+            parts = [str(field.get("name") or "Unnamed field")]
+            if field.get("area_ha") not in (None, ""):
+                parts.append(f"{field.get('area_ha')} ha")
+            if field.get("crop_type"):
+                parts.append(f"crop {field.get('crop_type')}")
+            lines.append("- " + ", ".join(parts))
+    if crops:
+        lines.append("Crops:")
+        for crop in crops:
+            parts = [str(crop.get("crop_name") or "crop")]
+            if crop.get("variety"):
+                parts.append(f"variety {crop.get('variety')}")
+            if crop.get("growth_stage"):
+                parts.append(f"stage {crop.get('growth_stage')}")
+            if crop.get("sowing_date"):
+                parts.append(f"sown {crop.get('sowing_date')}")
+            lines.append("- " + ", ".join(parts))
+    if not lines:
+        return ""
+    return "\n".join(lines)
 
 
 def _field_label(f: dict) -> str:
@@ -1370,6 +1404,21 @@ def handle_message(message: str, user: AuthUser, context: Optional[dict] = None,
         return _response(reply=reply, intent=intent, context=_fresh_context(), extra=extra)
 
     if intent == "ASK_QUESTION":
+        # Gemini understands the farmer's own language and mixed phrasing much
+        # better than keyword rules. It is read-only; writes never go through it.
+        ai_reply = ask_gemini(
+            msg,
+            language=language or "en",
+            farm_context=_farm_context_for_llm(user),
+        )
+        if ai_reply:
+            return _response(
+                reply=ai_reply,
+                intent=intent,
+                context=_fresh_context(),
+                extra={**extra, "reply_language": language or "en", "source": "gemini"},
+            )
+
         reply = (
             "I can only give general, safe guidance from your saved data. For specific crop problems, upload or open a "
             "verified soil report, or contact your local agriculture officer or Kisan Call Centre (1800-180-1551). "
@@ -1398,7 +1447,20 @@ def handle_message(message: str, user: AuthUser, context: Optional[dict] = None,
             )
         return _response(reply=reply, intent=intent, context=_fresh_context(), extra=extra)
 
-    # fallback
+    # fallback: free-form conversation (Gemini), then a short app-help reply
+    ai_reply = ask_gemini(
+        msg,
+        language=language or "en",
+        farm_context=_farm_context_for_llm(user),
+    )
+    if ai_reply:
+        return _response(
+            reply=ai_reply,
+            intent="UNKNOWN",
+            context=_fresh_context(),
+            extra={**extra, "reply_language": language or "en", "source": "gemini"},
+        )
+
     reply = (
         "I can help you add or update a crop, add a field, show your fields, crops or suggestions, or guide you to "
         "upload a soil health card. Could you rephrase that?"
