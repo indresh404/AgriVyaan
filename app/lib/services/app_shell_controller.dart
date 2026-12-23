@@ -15,6 +15,25 @@ class AppShellController {
     null,
   );
   static final ValueNotifier<int> highlightPulse = ValueNotifier<int>(0);
+  static final ValueNotifier<int?> pendingAutoExplainTab = ValueNotifier<int?>(
+    null,
+  );
+  static final ValueNotifier<String?> pendingAutoExplainMessage =
+      ValueNotifier<String?>(null);
+
+  static void requestPostNavExplain(int tab, {String? message}) {
+    debugPrint('[NAV] Navigation requested -> tab=$tab');
+    pendingAutoExplainMessage.value = message;
+    pendingAutoExplainTab.value = tab;
+  }
+
+  static String? consumePostNavExplain(int tab) {
+    if (pendingAutoExplainTab.value != tab) return null;
+    final msg = pendingAutoExplainMessage.value ?? '';
+    pendingAutoExplainTab.value = null;
+    pendingAutoExplainMessage.value = null;
+    return msg;
+  }
 
   static void showAiOverlay({String? message, String? target}) {
     aiOverlayMessage.value = message;
@@ -31,6 +50,8 @@ class AppShellController {
     aiOverlayVisible.value = false;
     aiOverlayMessage.value = null;
     highlightTarget.value = null;
+    pendingAutoExplainTab.value = null;
+    pendingAutoExplainMessage.value = null;
   }
 
   static int? tabForRoute(String route) {

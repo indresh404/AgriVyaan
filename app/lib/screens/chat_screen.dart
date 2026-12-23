@@ -1481,9 +1481,11 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
   }
 
   Future<void> _navigateToTab(int tab, {String? message}) async {
+    debugPrint('[NAV] Command recognized -> tab=$tab (${_labelForTab(tab)})');
     _speechRequestId++;
     await _audioPlayer.stop();
     if (!mounted) return;
+    AppShellController.requestPostNavExplain(tab, message: message);
     AppShellController.showAiOverlay(
       message: message ?? 'Showing ${_labelForTab(tab)}',
       target: _highlightTargetForTab(tab),
@@ -1498,8 +1500,10 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       final route = (command['route'] ?? '').toString();
       final tab = AppShellController.tabForRoute(route);
       if (tab == null) continue;
+      debugPrint('[NAV] Command recognized (agent) -> route=$route tab=$tab');
       _speechRequestId++;
       await _audioPlayer.stop();
+      AppShellController.requestPostNavExplain(tab);
       AppShellController.showAiOverlay(
         message: 'Showing ${_labelForTab(tab)}',
         target: _highlightTargetForTab(tab),

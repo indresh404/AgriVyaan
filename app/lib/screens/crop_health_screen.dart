@@ -35,27 +35,114 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
       MethodChannel('com.example.app/screen');
 
   @override
+  void initState() {
+    super.initState();
+    AppShellController.pendingAutoExplainTab.addListener(_onPendingAutoExplain);
+  }
+
+  void _onPendingAutoExplain() {
+    if (!mounted) return;
+    if (AppShellController.pendingAutoExplainTab.value != 2) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _maybeAutoExplain(AppStateProvider.of(context));
+    });
+  }
+
+  Future<void> _maybeAutoExplain(AppState appState) async {
+    if (!mounted) return;
+    if (AppShellController.pendingAutoExplainTab.value != 2) return;
+    if (appState.isLoadingFields || appState.isLoadingCrops) {
+      debugPrint('[NAV] Waiting for Crop Health data to finish loading...');
+      return;
+    }
+    final consumed = AppShellController.consumePostNavExplain(2);
+    if (consumed == null) return;
+    debugPrint('[NAV] Destination ready (Crop Health)');
+    final fields = appState.fields;
+    if (fields.isEmpty) {
+      debugPrint('[NAV] Data unavailable (no fields added yet)');
+      await _speakPlainText(
+        'Crop Health is open. No field is added yet. Use the Add Crop tab to add your first crop.',
+        appState.currentLanguage,
+      );
+      return;
+    }
+    final selected = fields.firstWhere(
+      (f) => f.id == _selectedFieldId,
+      orElse: () => fields.first,
+    );
+    debugPrint('[NAV] Data ready (field=${selected.name}) -> Speech requested');
+    await _explainByVoice(selected, appState);
+  }
+
+  Future<void> _speakPlainText(String text, String lang) async {
+    debugPrint('[TTS] Speech requested (plain, lang=$lang)');
+    try {
+      final spoken = lang == 'en'
+          ? text
+          : await _sarvam.translateText(
+              text: text,
+              sourceLang: 'en',
+              targetLang: lang,
+            );
+      final audio = await _sarvam
+          .textToSpeech(text: spoken, languageCode: lang)
+          .timeout(const Duration(seconds: 15));
+      if (audio != null && audio.isNotEmpty) {
+        await _player.setVolume(1.0);
+        final tempFile = File(
+          '${Directory.systemTemp.path}/agrivyaan_nav_tts.wav',
+        );
+        await tempFile.writeAsBytes(audio, flush: true);
+        await _player.play(DeviceFileSource(tempFile.path));
+        debugPrint('[TTS] Speech started');
+        return;
+      }
+    } catch (e) {
+      debugPrint('[TTS] Sarvam plain TTS failed ($e), trying native');
+    }
+    try {
+      await _screenChannel.invokeMethod<bool>('speakText', {
+        'text': text,
+        'language': lang,
+      });
+    } catch (_) {}
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_requestedInitialLoad) return;
-    _requestedInitialLoad = true;
     final appState = AppStateProvider.of(context);
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted || !appState.isLoggedIn) return;
-      if (appState.fields.isEmpty && !appState.isLoadingFields) {
-        await appState.refreshFields();
-      }
-      if (appState.crops.isEmpty && !appState.isLoadingCrops) {
-        await appState.refreshCrops();
-      }
-      if (appState.suggestions.isEmpty && !appState.isLoadingSuggestions) {
-        await appState.refreshSuggestions();
-      }
-    });
+    if (!_requestedInitialLoad) {
+      _requestedInitialLoad = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted || !appState.isLoggedIn) {
+          if (mounted) await _maybeAutoExplain(appState);
+          return;
+        }
+        if (appState.fields.isEmpty && !appState.isLoadingFields) {
+          await appState.refreshFields();
+        }
+        if (appState.crops.isEmpty && !appState.isLoadingCrops) {
+          await appState.refreshCrops();
+        }
+        if (appState.suggestions.isEmpty && !appState.isLoadingSuggestions) {
+          await appState.refreshSuggestions();
+        }
+        if (mounted) await _maybeAutoExplain(appState);
+      });
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _maybeAutoExplain(appState);
+      });
+    }
   }
 
   @override
   void dispose() {
+    AppShellController.pendingAutoExplainTab
+        .removeListener(_onPendingAutoExplain);
     _player.dispose();
     super.dispose();
   }

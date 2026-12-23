@@ -1,11 +1,16 @@
-﻿import 'dart:ui';
+﻿import 'dart:async';
+import 'dart:io';
+import 'dart:ui';
 
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 import 'services/supabase_service.dart';
 import 'services/app_state.dart';
 import 'services/app_shell_controller.dart';
+import 'services/sarvam_service.dart';
 import 'screens/auth_screen.dart';
 import 'screens/add_crop_screen.dart';
 import 'screens/crop_health_screen.dart';
@@ -294,16 +299,76 @@ class _AppShellState extends State<AppShell> {
     AppShellController.tabIndex.addListener(_onExternalTabChange);
   }
 
+  static final AudioPlayer _navAudioPlayer = AudioPlayer();
+  static const MethodChannel _screenChannel =
+      MethodChannel('com.example.app/screen');
+
   @override
   void dispose() {
     AppShellController.tabIndex.removeListener(_onExternalTabChange);
     super.dispose();
   }
 
+  Future<void> _speakPostNavForNonCropTab(int index) async {
+    if (index == 2) return; // Handled by CropHealthScreen with live field data.
+    final customMsg = AppShellController.consumePostNavExplain(index);
+    if (customMsg == null || !mounted) return;
+    final appState = AppStateProvider.of(context);
+    final lang = appState.currentLanguage;
+    final text = customMsg.isNotEmpty
+        ? customMsg
+        : switch (index) {
+            0 => 'Showing Home dashboard.',
+            1 => 'Add Crop is open. Tap Add New Crop to enter your crop details.',
+            3 => 'Profile screen is open.',
+            _ => '',
+          };
+    if (text.isEmpty) return;
+    debugPrint('[NAV] Destination ready (tab=$index) -> Speech requested');
+    try {
+      await _navAudioPlayer.stop();
+      final sarvam = SarvamService();
+      final spoken = lang == 'en'
+          ? text
+          : await sarvam.translateText(
+              text: text,
+              sourceLang: 'en',
+              targetLang: lang,
+            );
+      final audio = await sarvam
+          .textToSpeech(text: spoken, languageCode: lang)
+          .timeout(const Duration(seconds: 15));
+      if (audio != null && audio.isNotEmpty && mounted) {
+        await _navAudioPlayer.setVolume(1.0);
+        final tempFile = File(
+          '${Directory.systemTemp.path}/agrivyaan_shell_tts.wav',
+        );
+        await tempFile.writeAsBytes(audio, flush: true);
+        await _navAudioPlayer.play(DeviceFileSource(tempFile.path));
+        debugPrint('[TTS] Post-nav speech started (tab=$index)');
+        return;
+      }
+    } catch (e) {
+      debugPrint('[TTS] Post-nav Sarvam TTS failed ($e), trying native');
+    }
+    try {
+      await _screenChannel.invokeMethod<bool>('speakText', {
+        'text': text,
+        'language': lang,
+      });
+    } catch (_) {}
+  }
+
   void _onExternalTabChange() {
     if (_handlingExternalTab) return;
     final requested = AppShellController.tabIndex.value;
-    if (!mounted || requested == _currentTabIndex) return;
+    if (!mounted) return;
+    if (requested == _currentTabIndex) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_speakPostNavForNonCropTab(requested));
+      });
+      return;
+    }
     _handlingExternalTab = true;
     _onSelectTab(requested);
     _handlingExternalTab = false;
@@ -315,7 +380,12 @@ class _AppShellState extends State<AppShell> {
       AppShellController.tabIndex.value = index;
       _handlingExternalTab = false;
     }
-    if (_currentTabIndex == index) return;
+    if (_currentTabIndex == index) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_speakPostNavForNonCropTab(index));
+      });
+      return;
+    }
     setState(() {
       _currentTabIndex = index;
       _isSwitchingTab = true;
@@ -325,6 +395,7 @@ class _AppShellState extends State<AppShell> {
         setState(() {
           _isSwitchingTab = false;
         });
+        unawaited(_speakPostNavForNonCropTab(index));
       }
     });
   }
