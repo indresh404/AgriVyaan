@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import '../models/backend_models.dart';
 import '../models/models.dart';
 import '../services/app_shell_controller.dart';
+import '../services/api_service.dart';
 import '../services/app_state.dart';
 import '../services/sarvam_service.dart';
 import '../widgets/crop_field_map.dart';
@@ -222,6 +223,8 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
                 ),
                 const SizedBox(height: 12),
                 _buildSuggestionsCard(context, selected, appState),
+                const SizedBox(height: 12),
+                _buildDroneBookingHistoryCard(context, selected, appState),
               ],
             ],
           ),
@@ -778,6 +781,166 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
         ],
       ),
     );
+  }
+
+  Widget _buildDroneBookingHistoryCard(
+    BuildContext context,
+    CropField field,
+    AppState appState,
+  ) {
+    final bookings = appState.scans
+        .where((scan) => scan.fieldId == field.id)
+        .toList();
+
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.flight_takeoff_rounded, color: Color(0xFF0A66FF)),
+              SizedBox(width: 8),
+              Text(
+                'Drone Booking History',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF0B1F3A),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (bookings.isEmpty)
+            Text(
+              'No drone bookings for ${field.name} yet.',
+              style: const TextStyle(color: Color(0xFF5B6B82)),
+            )
+          else
+            ...bookings.map((scan) {
+              final canCancelStatus =
+                  scan.status == DroneScanStatus.requested ||
+                  scan.status == DroneScanStatus.scheduled ||
+                  scan.status == DroneScanStatus.droneAssigned;
+              final canCancel = scan.canCancelAt(DateTime.now());
+              return Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF7FAFF),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFDBE7F8)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            scan.scanType,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF0B1F3A),
+                            ),
+                          ),
+                        ),
+                        Text(
+                          scan.status.displayName,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF0A66FF),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Scheduled: ${scan.date} @ ${scan.time}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF5B6B82),
+                      ),
+                    ),
+                    if (scan.status != DroneScanStatus.cancelled)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed: canCancel
+                              ? () => _confirmDroneBookingCancellation(
+                                  context,
+                                  appState,
+                                  scan,
+                                )
+                              : null,
+                          icon: const Icon(Icons.cancel_outlined, size: 18),
+                          label: Text(
+                            canCancel
+                                ? 'Cancel booking'
+                                : canCancelStatus && scan.createdAt != null
+                                ? 'Cancellation window closed (8 hours)'
+                                : 'Cancellation unavailable',
+                          ),
+                          style: TextButton.styleFrom(
+                            foregroundColor: const Color(0xFFD84315),
+                            disabledForegroundColor: const Color(0xFF8290A3),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            }),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _confirmDroneBookingCancellation(
+    BuildContext context,
+    AppState appState,
+    DroneScan scan,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Cancel drone booking?'),
+        content: const Text(
+          'You can cancel a drone booking only within 8 hours of placing it.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Keep booking'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Cancel booking'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    try {
+      final cancelled = await appState.cancelDroneScan(scan.id);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            cancelled
+                ? 'Drone booking cancelled.'
+                : 'Unable to cancel. The 8-hour window may have expired.',
+          ),
+        ),
+      );
+    } on ApiException catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.message)));
+    }
   }
 
   Widget _card({required Widget child}) => Container(

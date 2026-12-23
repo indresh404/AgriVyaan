@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -84,6 +84,23 @@ def update_request(booking_id: int, payload: BookingUpdate, user: AuthUser = Dep
             raise HTTPException(status_code=403, detail={"error": {"code": "forbidden", "message": "Farmers can only update preferences, notes, or cancel"}})
         if "status" in updates and updates["status"] != "Cancelled":
             raise HTTPException(status_code=403, detail={"error": {"code": "forbidden", "message": "Farmers can only set status to Cancelled"}})
+        if updates.get("status") == "Cancelled":
+            if row.get("status", "Pending") not in {"Pending", "Reviewed", "Scheduled"}:
+                raise HTTPException(status_code=409, detail={"error": {"code": "cancellation_unavailable", "message": "This booking can no longer be cancelled"}})
+            created_at = row.get("created_at")
+            try:
+                booked_at = (
+                    created_at
+                    if isinstance(created_at, datetime)
+                    else datetime.fromisoformat(str(created_at).replace("Z", "+00:00"))
+                )
+            except (TypeError, ValueError):
+                raise HTTPException(status_code=409, detail={"error": {"code": "cancellation_unavailable", "message": "The booking time is unavailable, so this booking cannot be cancelled"}})
+            if booked_at.tzinfo is None:
+                booked_at = booked_at.replace(tzinfo=timezone.utc)
+            now = datetime.now(timezone.utc)
+            if booked_at > now or now - booked_at >= timedelta(hours=8):
+                raise HTTPException(status_code=409, detail={"error": {"code": "cancellation_window_expired", "message": "Bookings can only be cancelled within 8 hours of placing them"}})
 
     updates["updated_at"] = datetime.now(timezone.utc).isoformat()
     out = db.table("bookings").update(updates).eq("booking_id", booking_id).execute()
