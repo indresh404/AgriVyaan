@@ -4,6 +4,10 @@ import 'dart:io';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:share_plus/share_plus.dart';
 
 import '../models/backend_models.dart';
 import '../models/models.dart';
@@ -707,7 +711,8 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
               const SizedBox(width: 10),
               Expanded(
                 child: ElevatedButton.icon(
-                  onPressed: () => _showPrintableReport(context, items),
+                  onPressed: () =>
+                      _showPrintableReport(context, field, items),
                   icon: const Icon(Icons.print_rounded, size: 18),
                   label: const Text('Print Report'),
                   style: ElevatedButton.styleFrom(
@@ -1593,63 +1598,473 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
     }
   }
 
-  void _showPrintableReport(
+  Future<void> _showPrintableReport(
     BuildContext context,
+    CropField field,
     List<_DerivedSuggestion> items,
-  ) {
-    final buffer = StringBuffer()
-      ..writeln('AgriVyaan Crop Health Report')
-      ..writeln('Generated: ${DateTime.now().toLocal().toString().split('.').first}')
-      ..writeln('----------------------------------------');
-    if (items.isEmpty) {
-      buffer.writeln('No active issues or suggestions.');
-    } else {
-      for (final s in items) {
-        buffer.writeln('• [${s.priority.toUpperCase()}] ${s.title}');
-        buffer.writeln('  ${s.detail}');
-      }
-    }
-    final reportText = buffer.toString();
-
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(Icons.print_rounded, color: Color(0xFF0A66FF)),
-            SizedBox(width: 8),
-            Text('Crop Health Report'),
-          ],
-        ),
-        content: SingleChildScrollView(
-          child: SelectableText(
-            reportText,
-            style: const TextStyle(fontSize: 13, height: 1.45),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Close'),
-          ),
-          ElevatedButton.icon(
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Report prepared for printing / sharing.'),
-                ),
-              );
-            },
-            icon: const Icon(Icons.check_rounded, size: 18),
-            label: const Text('Print / Save'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF0A66FF),
-              foregroundColor: Colors.white,
+  ) async {
+    try {
+      final pdf = pw.Document();
+      final generatedAt = DateTime.now().toLocal().toString().split('.').first;
+      pdf.addPage(
+        pw.MultiPage(
+          pageFormat: PdfPageFormat.a4,
+          margin: const pw.EdgeInsets.fromLTRB(32, 30, 32, 34),
+          footer: (context) => pw.Container(
+            alignment: pw.Alignment.centerRight,
+            padding: const pw.EdgeInsets.only(top: 8),
+            decoration: const pw.BoxDecoration(
+              border: pw.Border(
+                top: pw.BorderSide(color: PdfColors.grey300, width: 0.5),
+              ),
+            ),
+            child: pw.Text(
+              'AgriVyaan Crop Health Report  |  Page ${context.pageNumber}',
+              style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey600),
             ),
           ),
-        ],
+          build: (_) => [
+            pw.Container(
+              padding: const pw.EdgeInsets.all(20),
+              decoration: const pw.BoxDecoration(
+                color: PdfColors.blue900,
+                borderRadius: pw.BorderRadius.all(pw.Radius.circular(14)),
+              ),
+              child: pw.Row(
+                crossAxisAlignment: pw.CrossAxisAlignment.center,
+                children: [
+                  pw.Expanded(
+                    child: pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        pw.Text(
+                          'AGRIVYAAN',
+                          style: pw.TextStyle(
+                            fontSize: 10,
+                            letterSpacing: 1.5,
+                            fontWeight: pw.FontWeight.bold,
+                            color: PdfColors.lightBlue200,
+                          ),
+                        ),
+                        pw.SizedBox(height: 5),
+                        pw.Text(
+                          'Crop Health Report',
+                          style: pw.TextStyle(
+                            fontSize: 22,
+                            fontWeight: pw.FontWeight.bold,
+                            color: PdfColors.white,
+                          ),
+                        ),
+                        pw.SizedBox(height: 4),
+                        pw.Text(
+                          'Generated $generatedAt',
+                          style: const pw.TextStyle(
+                            fontSize: 9,
+                            color: PdfColors.blue100,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  pw.Container(
+                    padding: const pw.EdgeInsets.symmetric(
+                      horizontal: 15,
+                      vertical: 10,
+                    ),
+                    decoration: const pw.BoxDecoration(
+                      color: PdfColors.white,
+                      borderRadius: pw.BorderRadius.all(pw.Radius.circular(10)),
+                    ),
+                    child: pw.Column(
+                      children: [
+                        pw.Text(
+                          '${field.healthScore}',
+                          style: pw.TextStyle(
+                            fontSize: 25,
+                            fontWeight: pw.FontWeight.bold,
+                            color: PdfColors.blue900,
+                          ),
+                        ),
+                        pw.Text(
+                          'HEALTH / 100',
+                          style: const pw.TextStyle(
+                            fontSize: 7,
+                            color: PdfColors.grey700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            pw.SizedBox(height: 18),
+            pw.Row(
+              children: [
+                _reportInfoCard('FIELD', field.name),
+                pw.SizedBox(width: 8),
+                _reportInfoCard('CROP', field.crop),
+                pw.SizedBox(width: 8),
+                _reportInfoCard('GROWTH STAGE', field.cropStage),
+              ],
+            ),
+            pw.SizedBox(height: 18),
+            pw.Row(
+              crossAxisAlignment: pw.CrossAxisAlignment.end,
+              children: [
+                pw.Expanded(
+                  flex: 3,
+                  child: pw.Container(
+                    padding: const pw.EdgeInsets.all(16),
+                    decoration: pw.BoxDecoration(
+                      color: PdfColors.blue50,
+                      border: pw.Border.all(color: PdfColors.blue100),
+                      borderRadius: const pw.BorderRadius.all(
+                        pw.Radius.circular(12),
+                      ),
+                    ),
+                    child: pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        pw.Text(
+                          'Crop health comparison',
+                          style: pw.TextStyle(
+                            fontSize: 13,
+                            fontWeight: pw.FontWeight.bold,
+                            color: PdfColors.blue900,
+                          ),
+                        ),
+                        pw.SizedBox(height: 3),
+                        pw.Text(
+                          'Previous score compared with the current field score',
+                          style: const pw.TextStyle(
+                            fontSize: 8,
+                            color: PdfColors.grey700,
+                          ),
+                        ),
+                        pw.SizedBox(height: 14),
+                        pw.Container(
+                          height: 112,
+                          child: pw.Row(
+                            mainAxisAlignment:
+                                pw.MainAxisAlignment.spaceEvenly,
+                            crossAxisAlignment: pw.CrossAxisAlignment.end,
+                            children: [
+                              _buildHealthScoreBar(
+                                'Previous',
+                                field.prevHealthScore,
+                                PdfColors.lightBlue400,
+                              ),
+                              _buildHealthScoreBar(
+                                'Current',
+                                field.healthScore,
+                                PdfColors.blue800,
+                              ),
+                            ],
+                          ),
+                        ),
+                        pw.SizedBox(height: 8),
+                        pw.Text(
+                          'Change: ${field.healthScore - field.prevHealthScore >= 0 ? '+' : ''}${field.healthScore - field.prevHealthScore} points',
+                          style: pw.TextStyle(
+                            fontSize: 9,
+                            fontWeight: pw.FontWeight.bold,
+                            color: field.healthScore >= field.prevHealthScore
+                                ? PdfColors.green800
+                                : PdfColors.red800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                pw.SizedBox(width: 10),
+                pw.Expanded(
+                  flex: 2,
+                  child: pw.Container(
+                    padding: const pw.EdgeInsets.all(14),
+                    decoration: pw.BoxDecoration(
+                      color: PdfColors.grey100,
+                      borderRadius: const pw.BorderRadius.all(
+                        pw.Radius.circular(12),
+                      ),
+                    ),
+                    child: pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        pw.Text(
+                          'FIELD SNAPSHOT',
+                          style: pw.TextStyle(
+                            fontSize: 9,
+                            fontWeight: pw.FontWeight.bold,
+                            color: PdfColors.blue900,
+                          ),
+                        ),
+                        pw.SizedBox(height: 10),
+                        _reportSnapshotRow('Moisture', field.moistureStatus),
+                        pw.SizedBox(height: 8),
+                        _reportSnapshotRow('Last scan', field.lastScanDate),
+                        pw.SizedBox(height: 8),
+                        _reportSnapshotRow(
+                          'Active alerts',
+                          '${field.activeAlerts.length}',
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            pw.SizedBox(height: 22),
+            pw.Row(
+              children: [
+                pw.Container(
+                  width: 4,
+                  height: 18,
+                  decoration: const pw.BoxDecoration(
+                    color: PdfColors.blue600,
+                    borderRadius: pw.BorderRadius.all(pw.Radius.circular(2)),
+                  ),
+                ),
+                pw.SizedBox(width: 8),
+                pw.Text(
+                  'Recommendations for this crop',
+                  style: pw.TextStyle(
+                    fontSize: 15,
+                    fontWeight: pw.FontWeight.bold,
+                    color: PdfColors.blue900,
+                  ),
+                ),
+              ],
+            ),
+            pw.SizedBox(height: 5),
+            pw.Text(
+              'Review these suggestions alongside field conditions and local agricultural guidance.',
+              style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
+            ),
+            pw.SizedBox(height: 12),
+            if (items.isEmpty)
+              pw.Container(
+                padding: const pw.EdgeInsets.all(14),
+                decoration: pw.BoxDecoration(
+                  color: PdfColors.green50,
+                  border: pw.Border.all(color: PdfColors.green200),
+                  borderRadius: const pw.BorderRadius.all(
+                    pw.Radius.circular(10),
+                  ),
+                ),
+                child: pw.Text(
+                  'No active suggestions at this time. Continue monitoring the crop.',
+                  style: const pw.TextStyle(
+                    fontSize: 10,
+                    color: PdfColors.green900,
+                  ),
+                ),
+              )
+            else
+              ...items.map((suggestion) {
+                final priority = suggestion.priority.toLowerCase();
+                final priorityColor = priority == 'high'
+                    ? PdfColors.red700
+                    : priority == 'medium'
+                    ? PdfColors.orange700
+                    : PdfColors.blue700;
+                final priorityBackground = priority == 'high'
+                    ? PdfColors.red50
+                    : priority == 'medium'
+                    ? PdfColors.orange50
+                    : PdfColors.blue50;
+                return pw.Container(
+                  margin: const pw.EdgeInsets.only(bottom: 9),
+                  padding: const pw.EdgeInsets.all(12),
+                  decoration: pw.BoxDecoration(
+                    color: PdfColors.white,
+                    border: pw.Border.all(color: PdfColors.grey300),
+                    borderRadius: const pw.BorderRadius.all(
+                      pw.Radius.circular(10),
+                    ),
+                  ),
+                  child: pw.Row(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      pw.Container(
+                        width: 4,
+                        height: 36,
+                        decoration: pw.BoxDecoration(
+                          color: priorityColor,
+                          borderRadius: const pw.BorderRadius.all(
+                            pw.Radius.circular(2),
+                          ),
+                        ),
+                      ),
+                      pw.SizedBox(width: 10),
+                      pw.Expanded(
+                        child: pw.Column(
+                          crossAxisAlignment: pw.CrossAxisAlignment.start,
+                          children: [
+                            pw.Text(
+                              suggestion.title,
+                              style: pw.TextStyle(
+                                fontSize: 10,
+                                fontWeight: pw.FontWeight.bold,
+                                color: PdfColors.blue900,
+                              ),
+                            ),
+                            pw.SizedBox(height: 4),
+                            pw.Text(
+                              suggestion.detail,
+                              style: const pw.TextStyle(
+                                fontSize: 9,
+                                color: PdfColors.grey800,
+                                lineSpacing: 2,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      pw.SizedBox(width: 8),
+                      pw.Container(
+                        padding: const pw.EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 4,
+                        ),
+                        decoration: pw.BoxDecoration(
+                          color: priorityBackground,
+                          borderRadius: const pw.BorderRadius.all(
+                            pw.Radius.circular(8),
+                          ),
+                        ),
+                        child: pw.Text(
+                          priority.toUpperCase(),
+                          style: pw.TextStyle(
+                            fontSize: 7,
+                            fontWeight: pw.FontWeight.bold,
+                            color: priorityColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+            pw.SizedBox(height: 8),
+            pw.Text(
+              'This report is based on the crop and field information currently available in AgriVyaan.',
+              style: const pw.TextStyle(
+                fontSize: 8,
+                color: PdfColors.grey600,
+              ),
+            ),
+          ],
+        ),
+      );
+
+      final pdfBytes = await pdf.save();
+      final tempDir = await getTemporaryDirectory();
+      final safeFieldName = field.name.replaceAll(
+        RegExp(r'[^A-Za-z0-9_-]'),
+        '_',
+      );
+      final file = File(
+        '${tempDir.path}/agrivyaan_crop_health_$safeFieldName.pdf',
+      );
+      await file.writeAsBytes(pdfBytes, flush: true);
+      if (!context.mounted) return;
+      await Share.shareXFiles(
+        [XFile(file.path, mimeType: 'application/pdf')],
+        subject: 'Crop Health Report - ${field.name}',
+      );
+    } on Exception catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not create or share the report: $e')),
+      );
+    }
+  }
+
+  pw.Widget _reportInfoCard(String label, String value) {
+    return pw.Expanded(
+      child: pw.Container(
+        padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+        decoration: pw.BoxDecoration(
+          color: PdfColors.grey100,
+          borderRadius: const pw.BorderRadius.all(pw.Radius.circular(9)),
+        ),
+        child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Text(
+              label,
+              style: const pw.TextStyle(fontSize: 7, color: PdfColors.grey600),
+            ),
+            pw.SizedBox(height: 4),
+            pw.Text(
+              value,
+              maxLines: 1,
+              overflow: pw.TextOverflow.clip,
+              style: pw.TextStyle(
+                fontSize: 9,
+                fontWeight: pw.FontWeight.bold,
+                color: PdfColors.blue900,
+              ),
+            ),
+          ],
+        ),
       ),
+    );
+  }
+
+  pw.Widget _reportSnapshotRow(String label, String value) {
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.Text(
+          label,
+          style: const pw.TextStyle(fontSize: 7, color: PdfColors.grey600),
+        ),
+        pw.Text(
+          value,
+          style: pw.TextStyle(
+            fontSize: 9,
+            fontWeight: pw.FontWeight.bold,
+            color: PdfColors.grey900,
+          ),
+        ),
+      ],
+    );
+  }
+
+  pw.Widget _buildHealthScoreBar(String label, int score, PdfColor color) {
+    final normalizedScore = score.clamp(0, 100);
+    final barHeight = (normalizedScore / 100 * 72).toDouble();
+    return pw.Column(
+      mainAxisAlignment: pw.MainAxisAlignment.end,
+      children: [
+        pw.Text(
+          '$score',
+          style: pw.TextStyle(
+            fontSize: 10,
+            fontWeight: pw.FontWeight.bold,
+            color: PdfColors.blue900,
+          ),
+        ),
+        pw.SizedBox(height: 4),
+        pw.Container(
+          width: 48,
+          height: barHeight < 2 ? 2 : barHeight,
+          decoration: pw.BoxDecoration(
+            color: color,
+            borderRadius: const pw.BorderRadius.vertical(
+              top: pw.Radius.circular(5),
+            ),
+          ),
+        ),
+        pw.SizedBox(height: 6),
+        pw.Text(
+          label,
+          style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
+        ),
+      ],
     );
   }
 }
