@@ -1,0 +1,640 @@
+"""Analysis pipeline: inputs -> Stage 1 -> Stage 2 -> records / DB -> change,
+weather from cache -> fusion -> causes -> health -> crops -> report -> manifest.
+
+``analyze`` never touches the network. Weather comes only from the local cache
+written by ``fetch-online``; no cache means "weather unknown" and all weather
+rules are skipped.
+"""
+from __future__ import annotations
+
+import json
+import secrets
+from datetime import date, datetime, timezone
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from . import causes as causes_mod
+from . import change as change_mod
+from . import fusion as fusion_mod
+from . import growth as growth_mod
+from . import guide as guide_mod
+from . import health as health_mod
+from . import proof as proof_mod
+from . import report as report_mod
+from . import stage1 as stage1_mod
+from . import stage2 as stage2_mod
+from .timing import StepTimer
+from .util import ensure_dir, now_iso, now_utc, parse_date, read_json, sha256_json, write_json
+from ..models import inference as model_inference
+from ..online import network as network_mod
+from ..online import weather as weather_mod
+from ..records import prepare_records
+from ..store import local_db
+
+
+# ---------------------------------------------------------------------------
+# inputs
+# ---------------------------------------------------------------------------
+def _first_glob(directory: Path, pattern: str) -> Optional[Path]:
+    hits = sorted(p for p in directory.glob(pattern) if p.is_file())
+    return hits[0] if hits else None
+
+
+def _exif(path: Path) -> Dict[str, Any]:
+    """Read EXIF date fields with Pillow when present. Never raises."""
+    out: Dict[str, Any] = {}
+    try:
+        from PIL import Image
+
+        with Image.open(path) as im:
+            ex = im.getexif() if hasattr(im, "getexif") else {}
+            for tag, name in ((36867, "DateTimeOriginal"), (306, "DateTime"), (271, "Make"), (272, "Model")):
+                val = ex.get(tag) if ex else None
+                if val:
+                    out[name] = str(val).strip("\x00 ")
+    except Exception:  # noqa: BLE001
+        return {}
+    return out
+
+
+def resolve_inputs(cfg, inputs_dir: Optional[Path] = None) -> Dict[str, Any]:
+    """Locate input files inside inputs/. Missing optional files are simply absent."""
+    d = Path(inputs_dir or cfg.inputs_dir)
+    if not d.is_absolute():
+        d = (cfg.engine_dir / d).resolve()
+    full = None
+    for pat in cfg.get("inputs.full_crop_globs", ["full_crop.*"]):
+        full = _first_glob(d, pat)
+        if full:
+            break
+    closeups: List[Dict[str, Any]] = []
+    for pat in cfg.get("inputs.closeup_globs", []):
+        p = _first_glob(d, pat)
+        if p:
+            closeups.append({"key": p.stem, "path": p, "file": p.name, "exif": _exif(p)})
+    kml_path = d / str(cfg.get("inputs.kml", "crop.kml"))
+    crop_json_path = d / str(cfg.get("inputs.crop_json", "crop.json"))
+    crop = read_json(crop_json_path, {}) if crop_json_path.is_file() else {}
+    placements_path = d / str(cfg.get("inputs.placements_json", "placements.json"))
+    corners_path = d / str(cfg.get("inputs.corners_json", "corners.json"))
+    neighbours_path = d / str(cfg.get("inputs.neighbours_json", "neighbours.json"))
+    return {
+        "dir": d,
+        "full_crop": {"path": full, "file": full.name, "exif": _exif(full)} if full else None,
+        "closeups": closeups,
+        "kml": {"path": kml_path, "file": kml_path.name} if kml_path.is_file() else None,
+        "crop": crop or {},
+        "crop_json": {"path": crop_json_path, "file": crop_json_path.name} if crop_json_path.is_file() else None,
+        "placements_path": placements_path,
+        "placements_file": placements_path if placements_path.is_file() else None,
+        "corners_path": corners_path,
+        "corners_file": corners_path if corners_path.is_file() else None,
+        "neighbours_path": neighbours_path,
+        "neighbours_file": neighbours_path if neighbours_path.is_file() else None,
+    }
+
+
+def _input_records(cfg, resolved: Dict[str, Any], *, extra: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
+    """Input records with sha256 and origin for run.json and manifest.json."""
+    items: List[Dict[str, Any]] = []
+
+    def add(path: Optional[Path], role: str, origin: str) -> None:
+        if path is None or not Path(path).is_file():
+            return
+        rec = proof_mod.file_record(Path(path), cfg.engine_dir, role=role, origin=origin)
+        rec["file"] = Path(path).name
+        items.append(rec)
+
+    if resolved.get("full_crop"):
+        add(resolved["full_crop"]["path"], "whole-crop survey photo", "captured")
+    for c in resolved.get("closeups") or []:
+        add(c["path"], f"close-up photo ({c['key']})", "captured")
+    if resolved.get("kml"):
+        add(resolved["kml"]["path"], "crop boundary KML", "captured")
+    if resolved.get("crop_json"):
+        add(resolved["crop_json"]["path"], "crop details (entered)", "entered")
+    add(resolved.get("placements_file"), "manual close-up placements (optional)", "entered")
+    add(resolved.get("corners_file"), "matched corner points (optional)", "entered")
+    add(resolved.get("neighbours_file"), "local neighbour records (optional, labelled simulated)", "entered")
+    add(cfg.records_dir / "soil_card.json", "Soil Health Card baseline (entered)", "entered")
+    for e in extra or []:
+        items.append(e)
+    return items
+
+
+# ---------------------------------------------------------------------------
+# helpers
+# ---------------------------------------------------------------------------
+def _new_run_id(now: datetime) -> str:
+    return "run_" + now.strftime("%Y%m%d_%H%M%S") + "_" + secrets.token_hex(2)
+
+
+def _scan_findings(run_id: str, stage1: Dict[str, Any], created_at: str) -> tuple[str, Dict[str, Any], List[Dict[str, Any]]]:
+    scan_id = f"scan_{run_id}"
+    zones = []
+    for z in (stage1.get("zones") or {}).get("list", []):
+        if z.get("no_data"):
+            continue
+        zones.append({k: z.get(k) for k in ("zone_id", "x_m", "y_m", "green_pct", "dry_pct", "soil_pct", "yellow_pct",
+                                             "brown_pct", "exg_mean", "vari_mean", "poor_cell_count", "valid_px")})
+    findings: List[Dict[str, Any]] = []
+    for z in zones:
+        evidence = {
+            "zone_id": z["zone_id"],
+            "exg_mean": 0.0 if z.get("exg_mean") is None else float(z["exg_mean"]),
+            "vari_mean": 0.0 if z.get("vari_mean") is None else float(z["vari_mean"]),
+            "yellow_pct": float(z.get("yellow_pct") or 0.0) / 100.0,
+            "brown_pct": float(z.get("brown_pct") or 0.0) / 100.0,
+            "green_pct": z.get("green_pct"),
+            "dry_pct": z.get("dry_pct"),
+            "poor_cell_count": z.get("poor_cell_count", 0),
+            "x_m": z.get("x_m"),
+            "y_m": z.get("y_m"),
+        }
+        findings.append({
+            "finding_id": f"{scan_id}_zone_{z['zone_id']}",
+            "zone_id": z["zone_id"],
+            "kind": "zone",
+            "label": "zone colour features (measured)",
+            "score": z.get("green_pct"),
+            "evidence": evidence,
+            "origin": "captured",
+            "created_at": created_at,
+        })
+    for a in stage1.get("areas") or []:
+        findings.append({
+            "finding_id": f"{scan_id}_area_{a['area_id']}",
+            "zone_id": a.get("zone_id"),
+            "area_id": a["area_id"],
+            "kind": "area",
+            "label": "possible weak area (not a diagnosis)",
+            "score": a.get("priority_score"),
+            "lng": (a.get("centroid_lonlat") or [None])[0],
+            "lat": (a.get("centroid_lonlat") or [None, None])[1],
+            "geometry": a.get("geojson"),
+            "evidence": {
+                "area_id": a["area_id"], "zone_id": a.get("zone_id"), "rank": a.get("rank"), "area_m2": a.get("area_m2"),
+                "x_m": a.get("x_m"), "y_m": a.get("y_m"), "mean_green_pct": a.get("mean_green_pct"),
+                "mean_dry_pct": a.get("mean_dry_pct"), "mean_brown_pct": a.get("mean_brown_pct"),
+                "severity": a.get("severity"), "priority_score": a.get("priority_score"),
+                "confidence": a.get("confidence"), "position_error_m": a.get("position_error_m"),
+            },
+            "origin": "captured",
+            "created_at": created_at,
+        })
+    summary = {
+        **(stage1.get("summary") or {}),
+        "zones": zones,
+        "areas": [{"area_id": a["area_id"], "zone_id": a.get("zone_id"), "area_m2": a.get("area_m2"),
+                   "x_m": a.get("x_m"), "y_m": a.get("y_m"), "severity": a.get("severity"),
+                   "priority_score": a.get("priority_score"), "rank": a.get("rank")} for a in (stage1.get("areas") or [])],
+        "kml_acres": (stage1.get("kml") or {}).get("geodesic_area_acres"),
+        "kml_area_m2": (stage1.get("kml") or {}).get("geodesic_area_m2"),
+        "classes": stage1.get("classes"),
+        "quality_passed": (stage1.get("quality") or {}).get("passed"),
+        "georef_mode": (stage1.get("georef") or {}).get("mode"),
+        "anchor_date": stage1.get("anchor_date"),
+    }
+    return scan_id, summary, findings
+
+
+def _weather_missing(cfg, *, anchor_date: str, last_water: Optional[str], error: Optional[str] = None) -> Dict[str, Any]:
+    """Fallback context used only if reading the cache fails unexpectedly."""
+    now = now_utc()
+    advice = weather_mod.water_advice(cfg, balance_mm=None, soil_moisture=None, forecast_rain_3d_mm=None,
+                                      last_watering_date=last_water, reference_date=anchor_date)
+    return {
+        "origin": None, "attribution": str(cfg.get("weather.attribution", "Weather data by Open-Meteo.com")),
+        "thresholds_status": "STARTING VALUES in config.yaml; rules not reviewed by an agronomist",
+        "source": "Open-Meteo.com (gridded weather model data). Not an on-site measurement.",
+        "status": "missing", "label": "weather unknown", "rules_skipped": True,
+        "reason": "No cached weather could be read. Run fetch-online, then analyze again.",
+        "fetched_at": None, "age_hours": None, "stale": False, "cache": {"forecast": None, "archive": None},
+        "indicators": None, "archive_summary": None, "soil_moisture": None, "soil_temperature_c": None,
+        "soil_moisture_label": "unknown", "water_advice": advice, "blight": None, "charts": None,
+        "unknowns": ["weather data (not cached)"], "error": error, "now": now.isoformat(),
+    }
+
+
+# ---------------------------------------------------------------------------
+# main analysis
+# ---------------------------------------------------------------------------
+def analyze(
+    cfg,
+    *,
+    run_id: Optional[str] = None,
+    now: Optional[datetime] = None,
+    inputs_dir: Optional[Path] = None,
+    outputs_dir: Optional[Path] = None,
+    offline_probe: bool = False,
+    anchor_override: Optional[str] = None,
+    write_report: bool = True,
+    probe: bool = True,
+) -> Dict[str, Any]:
+    """Run the full offline analysis and write outputs/<run_id>/."""
+    now = now or now_utc()
+    started_at = now.replace(microsecond=0).isoformat()
+    rid = run_id or _new_run_id(now)
+    out_root = ensure_dir(Path(outputs_dir or cfg.outputs_dir))
+    run_dir = ensure_dir(out_root / rid)
+    ensure_dir(run_dir / "images")
+    slow_s = float(cfg.get("report.slow_step_s", 30.0))
+    timer = StepTimer(slow_s)
+    partial_reasons: List[str] = []
+    health_mod.start_preload()
+
+    # -- inputs -------------------------------------------------------------
+    with timer.step("inputs", "Read inputs, EXIF dates and SHA-256 hashes") as st:
+        resolved = resolve_inputs(cfg, inputs_dir)
+        if not resolved.get("full_crop") or not resolved.get("kml"):
+            raise FileNotFoundError("inputs need a full-crop photo (full_crop.*) and crop.kml")
+        crop = resolved.get("crop") or {}
+        base_inputs = _input_records(cfg, resolved)
+        survey_date = crop.get("survey_date")
+        if anchor_override and parse_date(anchor_override):
+            anchor_d = parse_date(anchor_override)
+            anchor_source = "anchor date supplied on the command line"
+        elif parse_date(survey_date):
+            anchor_d = parse_date(survey_date)
+            anchor_source = "survey_date entered in crop.json"
+        else:
+            anchor_d = now.date()
+            anchor_source = "run date used as the as-of anchor because survey_date is unknown in crop.json"
+        anchor_iso = anchor_d.isoformat()
+        exif_dates = {k: v for k, v in ((resolved.get("full_crop") or {}).get("exif") or {}).items() if "Date" in k}
+        timer.mark(st, counts={"files": len(base_inputs), "closeups": len(resolved["closeups"])},
+                   detail=f"{len(base_inputs)} input file(s); anchor {anchor_iso} ({anchor_source}); "
+                          f"EXIF dates: {exif_dates or 'none'}")
+
+    # -- network probe (short, never blocks the analysis) --------------------
+    probe_res: Dict[str, Any]
+    if probe:
+        with timer.step("network_probe", "Short network reachability probe (analysis stays offline)", mode="offline") as st:
+            probe_res = network_mod.probe_network(cfg, offline=offline_probe)
+            timer.mark(st, status="ok" if probe_res.get("online") else "warn", counts={"online": probe_res.get("online")},
+                       detail=probe_res.get("detail", ""))
+    else:
+        probe_res = {"online": False, "detail": "probe skipped", "checked_at": now_iso()}
+
+    # -- DB + crop row (needed before stage 1? only after) -------------------
+    conn = local_db.connect(cfg.db_path)
+    try:
+        crop_key = prepare_records._crop_key(crop)
+
+        # -- Stage 1 ----------------------------------------------------------
+        stage_inputs = {
+            "full_crop": resolved["full_crop"],
+            "kml": resolved["kml"],
+            "crop": crop,
+            "corners_path": resolved["corners_path"],
+            "placements_path": resolved["placements_path"],
+            "closeups": resolved["closeups"],
+        }
+        stage1 = stage1_mod.run_stage1(cfg, timer, rid, run_dir, stage_inputs, anchor_iso)
+        runtime = stage1.pop("_runtime", None) or {}
+
+        # -- Stage 2 ----------------------------------------------------------
+        stage2 = stage2_mod.run_stage2(cfg, timer, rid, run_dir, stage_inputs, stage1, runtime)
+        closeups = stage2.get("closeups") or []
+        with_spots = [c for c in closeups if int(c.get("spot_count") or 0) > 0]
+        st2_summary = {
+            "closeup_count": len(closeups),
+            "closeups_with_spots": len(with_spots),
+            "total_spots": int(sum(int(c.get("spot_count") or 0) for c in closeups)),
+            "max_affected_share_pct": round(max([float(c.get("affected_share_pct") or 0.0) for c in closeups], default=0.0), 3),
+            "placed_count": sum(1 for c in closeups if (c.get("location") or {}).get("status") == "placed"),
+        }
+        stage2["max_affected_share_pct"] = st2_summary["max_affected_share_pct"]
+        stage2["closeups_with_spots"] = st2_summary["closeups_with_spots"]
+        stage2["total_spots"] = st2_summary["total_spots"]
+        stage2["summary"] = st2_summary
+        if stage2.get("status") == "skipped":
+            partial_reasons.append("Stage 2 skipped: no close-up images in inputs")
+
+        kml_info = stage1.get("kml") or {}
+        centroid = kml_info.get("centroid_lonlat") or [None, None]
+        ring = kml_info.get("closed_ring_lonlat") or []
+        boundary_geojson = {"type": "Polygon", "coordinates": [ring]} if len(ring) >= 4 else None
+        if not (stage1.get("quality") or {}).get("passed"):
+            partial_reasons.append("whole-crop photo failed the quality gate (" + str((stage1.get("quality") or {}).get("label", "")) + ")")
+        for c in closeups:
+            if c.get("error"):
+                partial_reasons.append(f"{c.get('closeup_id')}: {c.get('error')}")
+        if (stage1.get("georef") or {}).get("mode") != "corner_homography":
+            partial_reasons.append("georeference is approximate (no accepted corners.json); position error is larger")
+
+        # -- crops for every area + save stage 1 --------------------------------
+        with timer.step("area_crops", "Save one photo crop per ranked weak area") as st:
+            crop_res = proof_mod.save_area_crops(stage1, runtime, run_dir)
+            crops_index = [{"area_id": a["area_id"], "zone_id": a.get("zone_id"), "crop_image": a.get("crop_image"),
+                            "crop_px": a.get("crop_px"), "source_bbox_px": a.get("crop_source_bbox_px")}
+                           for a in stage1.get("areas") or []]
+            write_json(run_dir / "crops.json", crops_index)
+            timer.mark(st, counts={"saved": crop_res.get("saved", 0)}, detail=f"{crop_res.get('saved', 0)} crop image(s) in crops/")
+
+        # -- store current scan, entered records, history ------------------------
+        with timer.step("records_db", "Write current scan and entered records to store/local.db") as st:
+            crop_id = local_db.upsert_crop(conn, {
+                "crop_key": crop_key, "name": crop.get("name", "Crop A"), "crop_name": crop.get("crop", "potato"),
+                "variety": crop.get("variety", "unknown"), "acres": crop.get("acres"),
+                "sowing_date": crop.get("sowing_date", "unknown"), "survey_date": crop.get("survey_date", "unknown"),
+                "irrigation_type": crop.get("irrigation_type", "unknown"), "village": crop.get("village", "unknown"),
+                "district": crop.get("district", "unknown"), "lat": centroid[1], "lon": centroid[0],
+                "origin": "entered", "boundary_geojson": boundary_geojson,
+            })
+            scan_id, scan_summary, findings = _scan_findings(rid, stage1, started_at)
+            local_db.record_scan(conn, {
+                "scan_id": scan_id, "crop_id": crop_id, "stage": 1, "status": "processed", "flown_at": started_at,
+                "image_count": 1 + len(closeups),
+                "rejected_blur_count": (0 if (stage1.get("quality") or {}).get("passed") else 1)
+                + sum(1 for c in closeups if c.get("quality") and not c["quality"].get("passed")),
+                "summary": scan_summary, "model_version": "engine-rules-v1", "origin": "captured", "created_at": now_iso(),
+            }, findings)
+            rec = prepare_records.ensure_records(cfg, conn, crop_id, anchor_d, stage1=stage1, crop=crop)
+            history = rec.get("history") or {}
+            timer.mark(st, counts={"findings": len(findings), "earlier_scans": len(rec.get("scan_ids") or []),
+                                   "memory_rows": rec.get("memory_count", 0)},
+                       detail=f"scan {scan_id}: {len(findings)} findings; {len(rec.get('scan_ids') or [])} earlier entered scans; "
+                              f"{rec.get('memory_count', 0)} memory rows; soil card row: {'yes' if rec.get('soil_card') else 'no'}")
+
+        # -- memory lookups ---------------------------------------------------
+        with timer.step("memory", "Read crop memory (watering, last check) with 180-day expiry") as st:
+            mem_all = local_db.memory_list(conn, crop_id, at=started_at)
+            watering = [m for m in mem_all if m.get("event_type") == "watering"]
+            checked = [m for m in mem_all if m.get("event_type") == "crop_checked"]
+            last_watering = None
+            if watering:
+                last_watering = (watering[-1].get("payload") or {}).get("date") or str(watering[-1].get("event_at", ""))[:10]
+            last_checked_iso = checked[-1].get("event_at") if checked else None
+            records_out = {
+                "history": history,
+                "scans": history.get("scans") or [],
+                "memory": mem_all,
+                "last_watering_date": last_watering,
+                "last_checked_at": last_checked_iso,
+                "retention_days": int(cfg.get("records.memory_retention_days", 180)),
+                "origin": "entered",
+            }
+            timer.mark(st, counts={"memory_rows": len(mem_all), "watering": len(watering)},
+                       detail=f"last watering {last_watering or 'not recorded'}; last crop check {last_checked_iso or 'not recorded'}")
+
+        # -- change vs previous scan -----------------------------------------
+        with timer.step("change", "Compare zone features with the previous scan in local.db") as st:
+            change = change_mod.compute_change(cfg, conn, crop_id, current_scan_id=scan_id, current_flown_at=started_at, stage1=stage1)
+            timer.mark(st, status="ok" if change.get("status") == "ok" else "warn",
+                       counts={"worse": (change.get("summary") or {}).get("worse", 0)},
+                       detail=change.get("label", ""))
+
+        # -- weather from cache only -------------------------------------------
+        with timer.step("weather_cache", "Read cached weather and derive indicators (no network)", mode="cache") as st:
+            lat, lon = (centroid[1], centroid[0]) if centroid and centroid[0] is not None else (None, None)
+            try:
+                weather = weather_mod.build_weather_context(cfg, lat=float(lat), lon=float(lon), anchor_date=anchor_iso,
+                                                            last_watering_date=last_watering, now=now)
+                weather["now"] = now.replace(microsecond=0).isoformat()
+            except Exception as exc:  # noqa: BLE001
+                weather = _weather_missing(cfg, anchor_date=anchor_iso, last_water=last_watering, error=f"{type(exc).__name__}: {exc}")
+            timer.mark(st, status="ok" if weather.get("status") == "ok" else ("warn" if weather.get("status") == "partial" else "warn"),
+                       counts={"weather_status": weather.get("status")}, detail=str(weather.get("label", "")))
+            if weather.get("status") == "missing":
+                partial_reasons.append("weather unknown (no cached weather; weather rules skipped)")
+            elif weather.get("status") == "partial":
+                partial_reasons.append("weather partly cached: " + ", ".join(weather.get("unknowns") or []))
+
+        # -- soil card (confirmed file only) -------------------------------------
+        with timer.step("soil_card", "Read confirmed Soil Health Card baseline (records/soil_card.json)", mode="entered") as st:
+            card = read_json(cfg.records_dir / "soil_card.json", None)
+            if isinstance(card, dict) and card.get("status") == "confirmed" and isinstance(card.get("values"), dict):
+                soil_card = card
+                soil = {
+                    "status": "confirmed",
+                    "origin": "entered",
+                    "soil_card": card,
+                    "summary": {"parameters": len(card["values"]),
+                                "low_ratings": [k for k, v in card["values"].items() if isinstance(v, dict) and v.get("rating") == "Low"],
+                                "days_before_survey": (card.get("test_date") or {}).get("days_before_survey"),
+                                "note": "Entered baseline only; not today's soil. Drafts never feed advice."},
+                }
+                detail = f"confirmed card, {len(card['values'])} values, origin=entered, baseline only"
+                status = "ok"
+            else:
+                soil_card = None
+                soil = {"status": "not_entered", "origin": None, "soil_card": None,
+                        "summary": {"note": "No confirmed soil card in records/soil_card.json. Drafts are ignored."}}
+                partial_reasons.append("soil card not confirmed/entered")
+                detail = "no confirmed soil card"
+                status = "warn"
+            timer.mark(st, status=status, detail=detail)
+
+        # -- growth stage, fusion, causes, health --------------------------------
+        with timer.step("growth_stage", "Look up growth stage from sowing date") as st:
+            stage = growth_mod.growth_stage(cfg, crop.get("sowing_date"), anchor_iso)
+            timer.mark(st, status="ok" if stage.get("stage") != "unknown" else "warn", detail=f"stage {stage.get('stage')} (STARTING VALUE rules)")
+
+        with timer.step("fusion", "Zone priority fusion (STARTING VALUE weights)") as st:
+            anc_dt = datetime.combine(anchor_d, datetime.min.time(), tzinfo=timezone.utc).isoformat()
+            fusion = fusion_mod.compute_fusion(
+                cfg, stage1=stage1, change=change, weather=weather, stage=stage,
+                last_checked_iso=last_checked_iso, anchor_iso=anc_dt,
+                neighbours_path=resolved.get("neighbours_path") if resolved.get("neighbours_file") else None,
+            )
+            top = ", ".join(f"{z['zone_id']}" for z in fusion.get("top_three") or [])
+            timer.mark(st, counts={"zones": len(fusion.get("zones") or [])}, detail=f"top zones: {top or 'none'}; neighbour data: {'yes (simulated local)' if (fusion.get('neighbour') or {}).get('available') else 'none'}")
+
+        with timer.step("causes", "Evaluate possible-cause rules (not reviewed)") as st:
+            ctx = causes_mod.build_context(weather=weather, soil=soil_card, stage=stage, stage2=stage2, stage1=stage1, change=change)
+            causes = causes_mod.evaluate_rules(cfg, ctx)
+            timer.mark(st, counts={"causes": len(causes.get("causes") or [])},
+                       detail=f"{len(causes.get('causes') or [])} possible cause(s); {causes.get('reviewed_label')}")
+
+        with timer.step("health", "Build crop health card, summaries and readability") as st:
+            model_status = model_inference.all_model_status(cfg)
+            health = health_mod.build_health(
+                cfg, stage1=stage1, stage2=stage2, change=change, weather=weather, soil=soil_card,
+                fusion=fusion, causes=causes, stage=stage, model_status=model_status, data_sources=base_inputs,
+            )
+            summ = health.get("summaries") or {}
+            timer.mark(st, counts={"next_steps": len(health.get("next_steps") or []),
+                                   "fog": (summ.get("readability_en") or {}).get("gunning_fog")},
+                       detail=f"English Fog {(summ.get('readability_en') or {}).get('gunning_fog')}; longest sentence {summ.get('en_max_words_in_sentence')} words; sentence limit ok: {summ.get('sentence_limit_ok')}")
+            if summ and not summ.get("sentence_limit_ok"):
+                partial_reasons.append("summary sentence length exceeded the limit")
+
+        # -- write run JSON files ------------------------------------------------
+        with timer.step("write_outputs", "Write run JSON files (stage 1, stage 2, change, weather, soil, fusion, causes, health, models)") as st:
+            write_json(run_dir / "stage1.json", stage1)
+            write_json(run_dir / "stage2.json", stage2)
+            write_json(run_dir / "kml.json", stage1.get("kml") or {})
+            write_json(run_dir / "georef.json", stage1.get("georef") or {})
+            write_json(run_dir / "change.json", change)
+            write_json(run_dir / "weather.json", weather)
+            write_json(run_dir / "soil.json", soil)
+            write_json(run_dir / "fusion.json", fusion)
+            write_json(run_dir / "causes.json", causes)
+            write_json(run_dir / "health.json", health)
+            write_json(run_dir / "records.json", records_out)
+            write_json(run_dir / "models.json", [
+                {k: v for k, v in m.items() if k != "metrics"} for m in model_status
+            ])
+            write_json(run_dir / "config_used.json", cfg.public_snapshot())
+            timer.mark(st, counts={"files": 13})
+
+        status = "partial" if partial_reasons else "complete"
+        net = {
+            "offline_only": network_mod.offline_only(cfg),
+            "probe": probe_res,
+            "mode": "online data used (cached weather from Open-Meteo.com)" if weather.get("status") in ("ok", "partial") else "offline (no weather used)",
+        }
+        run: Dict[str, Any] = {
+            "schema": 1,
+            "run_id": rid,
+            "started_at": started_at,
+            "finished_at": None,
+            "status": status,
+            "partial_reasons": partial_reasons,
+            "anchor_date": anchor_iso,
+            "anchor_source": anchor_source,
+            "network": net,
+            "slow_step_s": slow_s,
+            "timings": [],
+            "slow_steps": [],
+            "inputs": [{k: i.get(k) for k in ("file", "path", "role", "origin", "origin_plain", "bytes", "sha256")} for i in base_inputs],
+            "outputs": {
+                "report": "report.html", "index": "index.json", "manifest": "manifest.json",
+                "stage1": "stage1.json", "stage2": "stage2.json", "change": "change.json", "weather": "weather.json",
+                "soil": "soil.json", "fusion": "fusion.json", "causes": "causes.json", "health": "health.json",
+                "records": "records.json", "models": "models.json", "crops": "crops.json", "config_used": "config_used.json",
+            },
+            "limitations": [
+                "Position accuracy depends on the image and, when present, on matched corner points (corners.json).",
+                "Stage 1 shows less vegetation or colour difference, not a diagnosis.",
+                "Three close-up photos cannot measure accuracy; visible affected area is not yield loss.",
+                "Models from leaf-level public datasets are not validated on this survey; they stay disabled until weights and metrics exist.",
+                "Weather is gridded model data (about 1 km cell), not an on-farm measurement; no weather is fetched during analyze.",
+                "Soil card values are an operator-entered baseline, not today's soil; earlier scans and watering are entered records.",
+                "Growth-stage, blight-weather, cause and water-advice rules are STARTING VALUES and need agronomist/KVK review.",
+                "This is a possible pattern, not a lab test. No accuracy is claimed for this survey.",
+            ],
+        }
+        run["timings"] = timer.to_list()
+        run["slow_steps"] = [s["step"] for s in timer.slow_steps()]
+        finished = now_utc()
+        run["finished_at"] = finished.replace(microsecond=0).isoformat()
+        write_json(run_dir / "run.json", run)
+
+        # -- guide, report, manifest ----------------------------------------------
+        with timer.step("guide", "Build walk-through map data (guide.json, ground image)") as st:
+            try:
+                guide = guide_mod.build_guide(cfg, run_dir)
+                tcounts = guide.get("target_counts") or {}
+                timer.mark(st, counts={"targets": len(guide.get("targets") or [])},
+                           detail=f"targets water={tcounts.get('water_needed',0)} pest={tcounts.get('pest_damaged',0)} healthy={tcounts.get('healthy',0)} weak={tcounts.get('weak_growth',0)}")
+            except Exception as exc:  # noqa: BLE001
+                timer.mark(st, status="failed", detail=f"guide failed: {type(exc).__name__}: {exc}")
+                reasons.append(f"walk-through map not built: {type(exc).__name__}")
+
+        with timer.step("report", "Render self-contained HTML report (relative images, inline SVG, no network)") as st:
+            if write_report:
+                rep = report_mod.build_report(cfg, run_dir)
+                size = rep.stat().st_size
+                timer.mark(st, counts={"bytes": int(size)}, detail=f"report.html {size} bytes")
+            else:
+                timer.mark(st, status="skipped", detail="report skipped")
+        run["timings"] = timer.to_list()
+        run["slow_steps"] = [s["step"] for s in timer.slow_steps()]
+        write_json(run_dir / "run.json", run)
+
+        with timer.step("index_manifest", "Write index.json, outputs/index.html and manifest.json (SHA-256)") as st:
+            config_snapshot = cfg.public_snapshot()
+            meta = {
+                "run_id": rid, "started_at": started_at, "finished_at": run["finished_at"], "status": status,
+                "reasons": partial_reasons, "anchor_date": anchor_iso, "anchor_source": anchor_source,
+                "report_href": "report.html",
+                "headline": {
+                    "crop_name": (stage1.get("crop") or {}).get("name", "unknown"),
+                    "poor_area_count": (stage1.get("summary") or {}).get("poor_area_count"),
+                    "poor_area_total_m2": (stage1.get("summary") or {}).get("poor_area_total_m2"),
+                    "green_pct": (stage1.get("summary") or {}).get("green_pct"),
+                    "weather_label": weather.get("label", "weather unknown"),
+                    "georef_mode": (stage1.get("georef") or {}).get("mode"),
+                    "position_error_m": (stage1.get("summary") or {}).get("position_error_m"),
+                    "soil_status": soil.get("status"),
+                    "closeup_count": st2_summary["closeup_count"],
+                    "slow_steps": run["slow_steps"],
+                },
+            }
+            proof_mod.write_run_index(cfg, run_dir, meta)
+            manifest = proof_mod.build_manifest(
+                cfg, run_dir, run_id=rid, inputs=base_inputs, config_snapshot=config_snapshot,
+                extra={"status": status, "partial_reasons": partial_reasons, "anchor_date": anchor_iso, "anchor_source": anchor_source},
+            )
+            timer.mark(st, counts={"output_files": len(manifest.get("outputs") or []), "input_files": len(manifest.get("inputs") or [])},
+                       detail=f"{len(manifest.get('outputs') or [])} output files hashed")
+
+        # -- runs table ----------------------------------------------------------------
+        run["timings"] = timer.to_list()
+        run["slow_steps"] = [s["step"] for s in timer.slow_steps()]
+        write_json(run_dir / "run.json", run)
+        proof_mod.refresh_manifest_entry(run_dir, manifest, "run.json")
+        local_db.upsert_run(conn, {
+            "run_id": rid, "crop_id": crop_id, "started_at": started_at, "finished_at": run["finished_at"],
+            "status": status, "phase": "analyze", "config_hash": sha256_json(cfg.public_snapshot()),
+            "summary": {**meta["headline"], "reasons": partial_reasons}, "outputs_dir": str(run_dir), "origin": "captured",
+        })
+        return {
+            "run_id": rid, "run_dir": run_dir, "run": run, "stage1": stage1, "stage2": stage2, "change": change,
+            "weather": weather, "soil": soil, "fusion": fusion, "causes": causes, "health": health,
+            "timings": run["timings"], "slow_steps": run["slow_steps"], "status": status, "partial_reasons": partial_reasons,
+        }
+    finally:
+        conn.close()
+
+
+# ---------------------------------------------------------------------------
+# fetch-online step (separate from analyze)
+# ---------------------------------------------------------------------------
+def fetch_online(cfg, *, now: Optional[datetime] = None, include_geocode: bool = False) -> Dict[str, Any]:
+    """Fetch Open-Meteo forecast + archive for the KML centroid into the local cache. Never raises."""
+    now = now or now_utc()
+    from ..online import geocode as geocode_mod
+    from . import kml as kml_mod
+
+    if network_mod.offline_only(cfg):
+        return {
+            "status": "offline", "kind": "weather", "origin": "none",
+            "detail": "OFFLINE_ONLY is set; nothing was fetched",
+            "fetched_at": None, "grid_key": None, "kinds": {},
+        }
+    kml_path = cfg.inputs_dir / str(cfg.get("inputs.kml", "crop.kml"))
+    parsed = kml_mod.parse_kml(kml_path)
+    poly = kml_mod.largest_polygon(parsed)
+    if not poly:
+        return {"status": "failed", "error": "no polygon in crop.kml; nothing fetched"}
+    summary = kml_mod.polygon_summary(poly["ring"])
+    lon, lat = summary["centroid_lonlat"]
+    crop = read_json(cfg.inputs_dir / str(cfg.get("inputs.crop_json", "crop.json")), {}) or {}
+    anchor = parse_date(crop.get("survey_date"))
+    anchor_source = "survey_date in crop.json"
+    if anchor is None:
+        anchor = now.date()
+        anchor_source = "run date (survey_date is unknown)"
+    report = weather_mod.fetch_online(cfg, lat, lon, anchor.isoformat(), now=now)
+    report["anchor_date"] = anchor.isoformat()
+    report["anchor_source"] = anchor_source
+    report["kind"] = "weather"
+    if include_geocode:
+        try:
+            report["geocode"] = geocode_mod.geocode(cfg, lat, lon)
+        except Exception as exc:  # noqa: BLE001
+            report["geocode"] = {"status": "failed", "error": f"{type(exc).__name__}: {exc}"}
+    return report
+
+
+def print_timeline(timings: List[Dict[str, Any]], slow_s: float = 30.0) -> None:
+    print(f"{'step':<16} {'mode':<8} {'status':<7} {'seconds':>8}  detail")
+    for st in timings:
+        flag = "  [OVER " + f"{slow_s:g} s]" if st.get("slow") else ""
+        print(f"{str(st.get('step')):<16} {str(st.get('mode')):<8} {str(st.get('status')):<7} {float(st.get('duration_s') or 0):>8.3f}  {str(st.get('detail') or '')[:110]}{flag}")
+    total = sum(float(st.get("duration_s") or 0.0) for st in timings)
+    slow = [st.get("step") for st in timings if st.get("slow")]
+    print(f"total measured steps: {total:.3f} s; steps over {slow_s:g} s: {', '.join(slow) if slow else 'none'}")

@@ -1,0 +1,8 @@
+{
+  "note": "Optional manual placements for close-ups. Use either px (pixel on the full-crop image as analysed), lon/lat (WGS84), x_m/y_m (local frame metres from corner A) or zone_id. Leave an entry null to let the engine say 'location not set'. These values are entered by the operator (origin: entered).",
+  "placements": {
+    "closeup_1": null,
+    "closeup_2": null,
+    "closeup_3": null
+  }
+}

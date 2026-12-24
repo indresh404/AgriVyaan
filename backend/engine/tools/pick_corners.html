@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Corner picker · AgriVyaan engine</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f6f7f4; --fg:#1c241c; --card:#ffffff; --line:#c9d2c7; --accent:#2e7d32; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#121612; --fg:#e7efe6; --card:#1b211b; --line:#3a463a; --accent:#7cc47f; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--fg); line-height: 1.45; }
+  h1 { font-size: 1.25rem; margin: 0 0 6px; }
+  p { margin: 6px 0; max-width: 70ch; }
+  .layout { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) 320px; align-items: start; }
+  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+  .canvas-wrap { overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: #000; }
+  canvas { display: block; max-width: 100%; height: auto; cursor: crosshair; touch-action: none; }
+  label { display: block; font-weight: 600; margin-top: 10px; font-size: .9rem; }
+  input[type=file], select, button { font: inherit; margin-top: 4px; }
+  select, button { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--fg); }
+  button { cursor: pointer; }
+  button.primary { background: var(--accent); color: #fff; border-color: transparent; font-weight: 600; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  ol { padding-left: 20px; margin: 8px 0; }
+  li { margin: 4px 0; font-variant-numeric: tabular-nums; }
+  .hint { font-size: .88rem; opacity: .85; }
+  .warn { color: #b45309; font-weight: 600; }
+  pre { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; overflow: auto; font-size: .78rem; max-height: 220px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+</style>
+</head>
+<body>
+<h1>Corner picker for the whole-crop photo</h1>
+<p>Click the crop boundary corners on the photo in the same order as the vertices in <code>crop.kml</code> (A, B, C, …). The engine needs at least four accepted corner matches. Without them Stage 1 uses the approximate placement rectangle and a larger position error.</p>
+<div class="layout">
+  <div class="panel">
+    <label for="imageFile">Whole-crop photo (use full_crop.jpeg)</label>
+    <input id="imageFile" type="file" accept="image/*">
+    <div class="row">
+      <button id="undoBtn" type="button">Remove last point</button>
+      <button id="clearBtn" type="button">Clear points</button>
+    </div>
+    <div class="canvas-wrap" style="margin-top:10px">
+      <canvas id="canvas" width="900" height="600"></canvas>
+    </div>
+    <p class="hint" id="sizeHint">Load the photo to begin. Clicks are stored in the photo's own pixel coordinates.</p>
+  </div>
+  <div class="panel">
+    <label for="vertexSel">Boundary vertex for the next click</label>
+    <select id="vertexSel"></select>
+    <p class="hint">Vertex index 0 is the first coordinate in the KML polygon ring; the boundary is drawn on the crop map with letters A, B, C, D for indices 0–3.</p>
+    <label>Picked points</label>
+    <ol id="pointList"><li class="hint">none yet</li></ol>
+    <p id="status" class="hint">Pick at least four corners.</p>
+    <div class="row">
+      <button id="saveBtn" type="button" class="primary" disabled>Download corners.json</button>
+      <button id="copyBtn" type="button" disabled>Copy JSON</button>
+    </div>
+    <label>corners.json preview</label>
+    <pre id="preview">{}</pre>
+    <p class="hint">Save the downloaded file as <code>engine/inputs/corners.json</code>, then run <code>python -m engine.cli analyze</code>. A corner pair whose reprojection error is above the configured limit is rejected as a whole and the approximate placement is used instead.</p>
+  </div>
+</div>
+<script>
+(function () {
+  var canvas = document.getElementById('canvas');
+  var ctx = canvas.getContext('2d');
+  var img = null;
+  var imageName = 'full_crop.jpeg';
+  var points = [];
+  var vertexSel = document.getElementById('vertexSel');
+  var pointList = document.getElementById('pointList');
+  var statusEl = document.getElementById('status');
+  var preview = document.getElementById('preview');
+  var saveBtn = document.getElementById('saveBtn');
+  var copyBtn = document.getElementById('copyBtn');
+  var sizeHint = document.getElementById('sizeHint');
+
+  for (var i = 0; i < 12; i++) {
+    var opt = document.createElement('option');
+    opt.value = String(i);
+    opt.textContent = 'Vertex ' + i + ' (' + String.fromCharCode(65 + i) + ')';
+    vertexSel.appendChild(opt);
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (!img) {
+      ctx.fillStyle = '#222';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#ddd';
+      ctx.font = '16px system-ui, sans-serif';
+      ctx.fillText('Choose the whole-crop photo above', 24, 40);
+      return;
+    }
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    var sx = canvas.width / img.naturalWidth;
+    var sy = canvas.height / img.naturalHeight;
+    if (points.length > 1) {
+      ctx.beginPath();
+      points.forEach(function (p, idx) {
+        var x = p.px[0] * sx, y = p.px[1] * sy;
+        if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.closePath();
+      ctx.strokeStyle = '#ffd54f';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    points.forEach(function (p, idx) {
+      var x = p.px[0] * sx, y = p.px[1] * sy;
+      ctx.beginPath();
+      ctx.arc(x, y, 6, 0, Math.PI * 2);
+      ctx.fillStyle = '#2e7d32';
+      ctx.fill();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      var label = 'v' + p.vertex;
+      ctx.fillStyle = '#000';
+      ctx.fillRect(x + 8, y - 20, 8 + label.length * 8, 18);
+      ctx.fillStyle = '#fff';
+      ctx.font = '13px system-ui, sans-serif';
+      ctx.fillText(label, x + 12, y - 6);
+    });
+  }
+
+  function payload() {
+    var sorted = points.slice().sort(function (a, b) { return a.vertex - b.vertex; });
+    return { image: imageName, points: sorted };
+  }
+
+  function refresh() {
+    pointList.innerHTML = '';
+    if (!points.length) {
+      var none = document.createElement('li');
+      none.className = 'hint';
+      none.textContent = 'none yet';
+      pointList.appendChild(none);
+    }
+    points.forEach(function (p) {
+      var li = document.createElement('li');
+      li.textContent = 'vertex ' + p.vertex + ' → px [' + p.px[0].toFixed(1) + ', ' + p.px[1].toFixed(1) + ']';
+      pointList.appendChild(li);
+    });
+    var ok = points.length >= 4;
+    saveBtn.disabled = !ok;
+    copyBtn.disabled = !ok;
+    statusEl.textContent = ok
+      ? points.length + ' corner(s) picked. Ready to download corners.json.'
+      : 'Pick at least four corners (' + points.length + ' picked).';
+    statusEl.className = ok ? 'hint' : 'warn';
+    preview.textContent = JSON.stringify(payload(), null, 2);
+    draw();
+  }
+
+  document.getElementById('imageFile').addEventListener('change', function (ev) {
+    var file = ev.target.files && ev.target.files[0];
+    if (!file) return;
+    imageName = file.name || 'full_crop.jpeg';
+    var url = URL.createObjectURL(file);
+    var next = new Image();
+    next.onload = function () {
+      img = next;
+      var maxW = 1100;
+      var scale = Math.min(1, maxW / img.naturalWidth);
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      sizeHint.textContent = 'Photo ' + img.naturalWidth + ' × ' + img.naturalHeight + ' px. Clicks are stored in original pixel coordinates.';
+      URL.revokeObjectURL(url);
+      refresh();
+    };
+    next.src = url;
+  });
+
+  canvas.addEventListener('click', function (ev) {
+    if (!img) return;
+    var rect = canvas.getBoundingClientRect();
+    var cx = (ev.clientX - rect.left) * (canvas.width / rect.width);
+    var cy = (ev.clientY - rect.top) * (canvas.height / rect.height);
+    var px = cx * (img.naturalWidth / canvas.width);
+    var py = cy * (img.naturalHeight / canvas.height);
+    px = Math.max(0, Math.min(img.naturalWidth, px));
+    py = Math.max(0, Math.min(img.naturalHeight, py));
+    var vertex = parseInt(vertexSel.value, 10) || 0;
+    points = points.filter(function (p) { return p.vertex !== vertex; });
+    points.push({ px: [Math.round(px * 10) / 10, Math.round(py * 10) / 10], vertex: vertex });
+    var used = points.map(function (p) { return p.vertex; });
+    for (var v = 0; v < 12; v++) {
+      if (used.indexOf(v) < 0) { vertexSel.value = String(v); break; }
+    }
+    refresh();
+  });
+
+  document.getElementById('undoBtn').addEventListener('click', function () { points.pop(); refresh(); });
+  document.getElementById('clearBtn').addEventListener('click', function () { points = []; refresh(); });
+
+  saveBtn.addEventListener('click', function () {
+    var blob = new Blob([JSON.stringify(payload(), null, 2) + '\n'], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'corners.json';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  });
+
+  copyBtn.addEventListener('click', function () {
+    var text = JSON.stringify(payload(), null, 2);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { statusEl.textContent = 'JSON copied.'; });
+    }
+  });
+
+  refresh();
+})();
+</script>
+</body>
+</html>

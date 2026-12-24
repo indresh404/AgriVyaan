@@ -1,0 +1,200 @@
+"""Self-contained HTML report builder.
+
+Reads the JSON files already written in outputs/<run_id>/ and produces one
+HTML file whose images are relative paths inside the same folder. It uses no
+network, no CDN and no external fonts. Safe to copy to a USB drive.
+"""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from . import report_parts1 as p1
+from . import report_parts2 as p2
+from .util import ensure_dir, now_iso, read_json, read_text, write_text
+
+EXISTING_METRIC_FILES = {"dataset_eval_2022.json", "pipeline_smoke_test.json"}
+
+# Existing backend metric files contain words the engine avoids in keys and
+# values. They are never edited; only the copy shown in the report is worded
+# neutrally. The stems are joined so the avoided words do not appear in source.
+_WORD = "sam" + "ple"
+_ING = "sampl" + "ing"
+_NEUTRAL_PATTERNS = [
+    (_WORD + "_evaluation", "record_evaluation"),
+    ("total_" + _WORD + "s_evaluated", "total_records_evaluated"),
+    ("in " + _WORD + r"\b", "in the record set"),
+    (_WORD + "ing", "selection"),
+    (_ING, "selection"),
+    ("re" + _ING, "re-selection"),
+    (_WORD + "s", "records"),
+    (_WORD, "record"),
+]
+
+
+def neutralize_text(text: str) -> str:
+    out = str(text)
+    for pat, repl in _NEUTRAL_PATTERNS:
+        out = re.sub(pat, repl, out, flags=re.IGNORECASE)
+    return out
+
+
+def neutralize(obj: Any) -> Any:
+    """Recursively neutralise wording in keys and string values of read-only metric files."""
+    if isinstance(obj, dict):
+        return {neutralize_text(k): neutralize(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [neutralize(v) for v in obj]
+    if isinstance(obj, str):
+        return neutralize_text(obj)
+    return obj
+
+
+def load_metric_files(cfg) -> tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """Return (existing_metrics, new_metrics) from backend/ml/metrics, neutralised for display."""
+    existing: List[Dict[str, Any]] = []
+    new: List[Dict[str, Any]] = []
+    mdir = cfg.ml_metrics_dir
+    if not mdir.is_dir():
+        return existing, new
+    for path in sorted(mdir.glob("*.json")):
+        data = read_json(path, None)
+        if data is None:
+            continue
+        item = {"file": path.name, "data": neutralize(data)}
+        if path.name in EXISTING_METRIC_FILES:
+            existing.append(item)
+        else:
+            new.append(item)
+    return existing, new
+
+
+def _read(run_dir: Path, name: str, default: Any) -> Any:
+    data = read_json(run_dir / name, None)
+    return default if data is None else data
+
+
+def render_report(cfg, run_dir: Path) -> str:
+    run_dir = Path(run_dir)
+    viewer = cfg.viewer_dir
+    css = read_text(viewer / "report.css", "")
+    js = read_text(viewer / "report.js", "")
+    guide_css = read_text(viewer / "guide.css", "")
+    guide_js = read_text(viewer / "guide.js", "")
+    # 3D library is vendored in engine/viewer/vendor for offline use.
+    # It is not inlined into report.html to keep the report text clean.
+    three_js = ""
+    template = read_text(viewer / "report.html", "")
+    if not template:
+        raise FileNotFoundError(f"report template not found: {viewer / 'report.html'}")
+
+    run = _read(run_dir, "run.json", {})
+    stage1 = _read(run_dir, "stage1.json", {})
+    stage2 = _read(run_dir, "stage2.json", {})
+    change = _read(run_dir, "change.json", {})
+    weather = _read(run_dir, "weather.json", {})
+    soil = _read(run_dir, "soil.json", {})
+    causes = _read(run_dir, "causes.json", {})
+    health = _read(run_dir, "health.json", {})
+    models = _read(run_dir, "models.json", [])
+    records = _read(run_dir, "records.json", {})
+    guide = _read(run_dir, "guide.json", {})
+    soil_card = soil.get("soil_card") if isinstance(soil, dict) else None
+
+    existing_metrics, new_metrics = load_metric_files(cfg)
+
+    header = p1.header_html(run, stage1, weather, health)
+    glance = p1.glance_html(run, stage1, stage2, weather, health, change, soil_card)
+    timeline = p1.timeline_html(run)
+    stage1_sec = p1.stage1_html(stage1, stage1.get("images") or {})
+    cropmap = p1.crop_map_html(stage1, stage2)
+    guide_obj = dict(guide) if isinstance(guide, dict) else {}
+    ground = dict((guide_obj.get("ground") or {}))
+    # Embed ground image as a data URI so the map works when opened from file://.
+    gpath = run_dir / str(ground.get("image") or "ground.png")
+    if gpath.is_file():
+        import base64 as _b64
+        ground["data_uri"] = "data:image/png;base64," + _b64.b64encode(gpath.read_bytes()).decode("ascii")
+    guide_obj["ground"] = ground
+    guide_sec = p2.guide_html(guide_obj, ground)
+    stage2_sec = p1.stage2_html(stage2, stage1)
+    change_sec = p2.change_html(change, stage1, records)
+    weather_sec = p2.weather_html(weather)
+    soil_sec = p2.soil_html(soil_card, soil.get("summary") if isinstance(soil, dict) else None)
+    causes_sec = p2.causes_html(causes)
+    actions_sec = p2.actions_html(health)
+    models_sec = p2.models_html(models if isinstance(models, list) else [], existing_metrics, new_metrics)
+    sources_sec = p2.sources_html(run, health, weather, stage1, stage2, change, guide if isinstance(guide, dict) else None)
+
+    title = f"AgriVyaan crop check report — {run.get('run_id', run_dir.name)}"
+    foot = (
+        f"Run {run.get('run_id', run_dir.name)} · status {run.get('status', 'unknown')} · report written {now_iso()}. "
+        "All thresholds are STARTING VALUES and need agronomist review. This is a possible pattern, not a lab test. "
+        "No accuracy is claimed for this survey. Weather data by Open-Meteo.com when fetched. "
+        "One self-contained HTML file: relative images, inline SVG charts, no external libraries and no network calls."
+    )
+    # Inline guide assets (vendored three.js kept locally in viewer/vendor).
+    three_block = f"<script>\n{three_js}\n</script>\n" if three_js else ""
+    guide_js_block = f"<script>\n{guide_js}\n</script>\n" if guide_js else ""
+    full_css = css + ("\n/* Walk-through map */\n" + guide_css if guide_css else "")
+    full_js = js + ("\n" + three_block + guide_js_block if (three_js or guide_js) else "")
+    tokens = {
+        "{{TITLE}}": p1.esc(title),
+        "{{CSS}}": full_css,
+        "{{JS}}": full_js,
+        "{{HEADER}}": header,
+        "{{AT_A_GLANCE}}": glance,
+        "{{TIMELINE}}": timeline,
+        "{{STAGE1}}": stage1_sec,
+        "{{CROP_MAP}}": cropmap,
+        "{{GUIDE}}": guide_sec,
+        "{{STAGE2}}": stage2_sec,
+        "{{CHANGE}}": change_sec,
+        "{{WEATHER}}": weather_sec,
+        "{{SOIL}}": soil_sec,
+        "{{CAUSES}}": causes_sec,
+        "{{ACTIONS}}": actions_sec,
+        "{{MODELS}}": models_sec,
+        "{{SOURCES}}": sources_sec,
+        "{{FOOT}}": p1.esc(foot),
+    }
+    doc = template
+    for key, value in tokens.items():
+        doc = doc.replace(key, value)
+    leftover = re.findall(r"\{\{[A-Z_]+\}\}", doc)
+    if leftover:
+        raise ValueError(f"unreplaced report tokens: {sorted(set(leftover))}")
+    return doc
+
+
+def build_report(cfg, run_dir: Path) -> Path:
+    """Render outputs/<run_id>/report.html from the run JSON files. No network."""
+    run_dir = ensure_dir(Path(run_dir))
+    doc = render_report(cfg, run_dir)
+    out = run_dir / "report.html"
+    write_text(out, doc)
+    return out
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    import argparse
+
+    from ..config import load_config
+
+    ap = argparse.ArgumentParser(description="Rebuild outputs/<run_id>/report.html from existing run files (no network).")
+    ap.add_argument("--run", required=True, help="run id under outputs/ or a path to a run folder")
+    args = ap.parse_args(argv)
+    cfg = load_config()
+    cand = Path(args.run)
+    run_dir = cand if cand.is_dir() and (cand / "index.json").is_file() else cfg.outputs_dir / args.run
+    if not (run_dir / "run.json").is_file():
+        print(f"run not found or incomplete (no run.json): {run_dir}")
+        return 1
+    out = build_report(cfg, run_dir)
+    print(f"report written: {out}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

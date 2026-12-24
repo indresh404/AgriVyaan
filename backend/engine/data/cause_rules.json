@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "agronomist_reviewed": false,
+  "note": "STARTING VALUES. Cause rules are NOT reviewed by an agronomist. Each rule lists observable signals, a weight per signal and what would confirm the cause. Causes are possibilities, never diagnoses. Signal syntax: dotted paths into the run context built by core/causes.py.",
+  "rules": [
+    {
+      "id": "water_stress",
+      "label": "Water stress (possible)",
+      "source": "General agronomy guidance (TO VERIFY with an agronomist or KVK)",
+      "would_confirm": "A soil moisture reading at root depth and a watering record from the last week.",
+      "min_score": 0.3,
+      "conditions": [
+        {"signal": "weather.water_advice.action", "in": ["Water now"], "text": "water advice says to water now", "weight": 0.45},
+        {"signal": "weather.indicators.dry_spell_days", "op": ">=", "value": 3, "text": "dry spell of several days", "weight": 0.2},
+        {"signal": "weather.soil_moisture_label", "in": ["likely dry"], "text": "topsoil moisture looks likely dry in the gridded weather data", "weight": 0.2},
+        {"signal": "weather.indicators.dry_spell_days", "op": "<", "value": 3, "text": "no long dry spell in the weather data", "weight": 0.0}
+      ]
+    },
+    {
+      "id": "low_nitrogen",
+      "label": "Low nitrogen at the time of the soil test (baseline, not today)",
+      "source": "Soil Health Card values entered by the operator (baseline only; TO VERIFY with a fresh test)",
+      "would_confirm": "A fresh soil or leaf test this season.",
+      "min_score": 0.25,
+      "conditions": [
+        {"signal": "soil.values.N.rating", "in": ["Low"], "text": "nitrogen rating on the soil card is Low", "weight": 0.6},
+        {"signal": "soil.values.OC.rating", "in": ["Low"], "text": "organic carbon rating on the soil card is Low", "weight": 0.15},
+        {"signal": "weather.indicators.dry_spell_days", "op": "<", "value": 3, "text": "no long dry spell in the weather data", "weight": 0.0}
+      ]
+    },
+    {
+      "id": "blight_compatible_pattern",
+      "label": "Pattern compatible with blight (possible, not a diagnosis)",
+      "source": "Weather rules are unreviewed STARTING VALUES; close-up evidence is rule-based",
+      "would_confirm": "An agronomist or KVK inspects the spots and a lab test identifies the cause.",
+      "min_score": 0.3,
+      "conditions": [
+        {"signal": "weather.blight.weather_risk", "op": ">=", "value": 0.45, "text": "weather pattern that can favour blight", "weight": 0.4},
+        {"signal": "stage.risk_factor", "op": ">=", "value": 0.6, "text": "crop at a growth stage more sensitive to stress", "weight": 0.15},
+        {"signal": "stage2.max_affected_share_pct", "op": ">=", "value": 0.5, "text": "brown or dark regions visible in at least one close-up", "weight": 0.25},
+        {"signal": "stage2.closeups_with_spots", "op": ">=", "value": 1, "text": "fewer than one close-up had spots", "weight": 0.0}
+      ]
+    },
+    {
+      "id": "drainage_or_other",
+      "label": "Drainage or another local problem (possible)",
+      "source": "General agronomy guidance (TO VERIFY with an agronomist or KVK)",
+      "would_confirm": "Check low-lying patches after rain or irrigation and note where water stands.",
+      "min_score": 0.3,
+      "conditions": [
+        {"signal": "weather.soil_moisture_label", "in": ["likely wet"], "text": "topsoil moisture looks likely wet in the gridded weather data", "weight": 0.4},
+        {"signal": "weather.indicators.rain_7d_mm", "op": ">=", "value": 25, "text": "high rain total over the last week", "weight": 0.25}
+      ]
+    }
+  ],
+  "fallback": {
+    "id": "unknown",
+    "label": "Unknown (not enough evidence)",
+    "would_confirm": "A field visit and a fresh soil test."
+  }
+}

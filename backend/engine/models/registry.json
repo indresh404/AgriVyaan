@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "note": "Model registry for the standalone engine. Weights in models/onnx/ are never committed. A model runs only when enabled is true AND its weights file exists AND its metrics file exists with trained=true. refresh_registry() keeps the flag in step with the files.",
+  "models": [
+    {
+      "name": "leaf_classifier",
+      "kind": "tile_classifier",
+      "version": "0.0.0-untrained",
+      "classes": [
+        "early_blight",
+        "late_blight",
+        "healthy"
+      ],
+      "input_size": 224,
+      "path": "models/onnx/leaf_classifier.onnx",
+      "metrics_path": "../ml/metrics/leaf_classifier.json",
+      "enabled": false,
+      "trained": false,
+      "notes": "Close-up leaf-level tile classifier. Trained on leaf-level public datasets; not validated on this survey.",
+      "disabled_reason": "no trained weights recorded; weights file not found; metrics file not found"
+    },
+    {
+      "name": "aerial_patch_classifier",
+      "kind": "patch_classifier",
+      "version": "0.0.0-untrained",
+      "classes": [
+        "alternaria_compatible",
+        "healthy"
+      ],
+      "input_size": 224,
+      "path": "models/onnx/aerial_patch_classifier.onnx",
+      "metrics_path": "../ml/metrics/aerial_patch_classifier.json",
+      "enabled": false,
+      "trained": false,
+      "notes": "Whole-crop patch classifier for UAV data. Not wired into Stage 1 rules.",
+      "disabled_reason": "no trained weights recorded; weights file not found; metrics file not found"
+    },
+    {
+      "name": "yolo_blight",
+      "kind": "detector",
+      "version": "0.0.0-untrained",
+      "classes": [
+        "blight_lesion"
+      ],
+      "input_size": 640,
+      "path": "models/onnx/yolo_blight.onnx",
+      "metrics_path": "../ml/metrics/yolo_blight.json",
+      "enabled": false,
+      "trained": false,
+      "requires_box_labels": true,
+      "notes": "Only when box labels exist (optional Wageningen data); same split and evaluation rules.",
+      "disabled_reason": "no trained weights recorded; weights file not found; metrics file not found"
+    }
+  ]
+}

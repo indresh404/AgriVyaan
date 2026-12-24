@@ -1,0 +1,1750 @@
+{
+  "schema": 1,
+  "origin": "entered",
+  "generated_for_anchor": "2026-12-24",
+  "seed": 42,
+  "rule_note": "Entered records prepared from the operator's notes and the measured current scan. Earlier scans follow the config growth curve (lower canopy) and shrink weak areas. Fixed seed, STARTING VALUES. Not measured by this engine.",
+  "config_rules": {
+    "history_offsets_days": [
+      7,
+      14,
+      21
+    ],
+    "green_shrink_by_offset": {
+      "7": 0.08,
+      "14": 0.17,
+      "21": 0.28
+    },
+    "area_scale_by_offset": {
+      "7": 0.88,
+      "14": 0.72,
+      "21": 0.5
+    },
+    "zone_noise_sd": 0.012,
+    "area_radius_shift_m": 0.3,
+    "memory_retention_days": 180,
+    "status": "STARTING VALUES"
+  },
+  "current_reference": {
+    "green_pct": 42.39,
+    "poor_area_count": 9,
+    "poor_area_total_m2": 37.45,
+    "source": "measured current scan (stage1)"
+  },
+  "scans": [
+    {
+      "scan_id": "hist_crop_a_7d",
+      "crop_id": null,
+      "offset_days": 7,
+      "flown_at": "2026-12-17T09:00:00+00:00",
+      "origin": "entered",
+      "status": "processed",
+      "model_version": "entered-record",
+      "summary": {
+        "origin": "entered",
+        "offset_days": 7,
+        "date": "2026-12-17",
+        "green_pct": 38.09,
+        "poor_area_count": 9,
+        "poor_area_total_m2": 32.96,
+        "area_scale": 0.88,
+        "green_shrink": 0.08,
+        "note": "Entered record about 7 days before the survey. Canopy lower on the growth curve; weak areas scaled to 0.88 of the current measured size.",
+        "zones": [
+          {
+            "zone_id": "A1",
+            "green_pct": 34.832,
+            "yellow_pct": 0.34,
+            "brown_pct": 0.1837,
+            "dry_pct": 0.5237,
+            "exg_mean": 23.206,
+            "vari_mean": 0.0228,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "B1",
+            "green_pct": 51.567,
+            "yellow_pct": 0.2554,
+            "brown_pct": 0.0598,
+            "dry_pct": 0.3152,
+            "exg_mean": 32.709,
+            "vari_mean": 0.0523,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "C1",
+            "green_pct": 33.392,
+            "yellow_pct": 0.3702,
+            "brown_pct": 0.1845,
+            "dry_pct": 0.5547,
+            "exg_mean": 21.393,
+            "vari_mean": 0.0098,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "A2",
+            "green_pct": 45.093,
+            "yellow_pct": 0.2721,
+            "brown_pct": 0.177,
+            "dry_pct": 0.4491,
+            "exg_mean": 28.357,
+            "vari_mean": 0.0305,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "B2",
+            "green_pct": 49.504,
+            "yellow_pct": 0.0184,
+            "brown_pct": 0.0,
+            "dry_pct": 0.0184,
+            "exg_mean": 48.854,
+            "vari_mean": 0.1823,
+            "poor_cell_count": 1,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "C2",
+            "green_pct": 37.98,
+            "yellow_pct": 0.3152,
+            "brown_pct": 0.1953,
+            "dry_pct": 0.5105,
+            "exg_mean": 24.699,
+            "vari_mean": 0.0148,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "D2",
+            "green_pct": 53.358,
+            "yellow_pct": 0.2389,
+            "brown_pct": 0.1331,
+            "dry_pct": 0.3719,
+            "exg_mean": 34.02,
+            "vari_mean": 0.0505,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "E2",
+            "green_pct": 21.437,
+            "yellow_pct": 0.3397,
+            "brown_pct": 0.2461,
+            "dry_pct": 0.5858,
+            "exg_mean": 17.34,
+            "vari_mean": -0.0064,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "A3",
+            "green_pct": 38.896,
+            "yellow_pct": 0.3066,
+            "brown_pct": 0.2355,
+            "dry_pct": 0.5421,
+            "exg_mean": 25.373,
+            "vari_mean": 0.0187,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "B3",
+            "green_pct": 27.373,
+            "yellow_pct": 0.3635,
+            "brown_pct": 0.31,
+            "dry_pct": 0.6735,
+            "exg_mean": 20.225,
+            "vari_mean": -0.0036,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "C3",
+            "green_pct": 30.848,
+            "yellow_pct": 0.0745,
+            "brown_pct": 0.0715,
+            "dry_pct": 0.1461,
+            "exg_mean": 38.325,
+            "vari_mean": 0.1465,
+            "poor_cell_count": 1,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "D3",
+            "green_pct": 46.964,
+            "yellow_pct": 0.2749,
+            "brown_pct": 0.199,
+            "dry_pct": 0.4739,
+            "exg_mean": 31.275,
+            "vari_mean": 0.0364,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "E3",
+            "green_pct": 38.407,
+            "yellow_pct": 0.1178,
+            "brown_pct": 0.0,
+            "dry_pct": 0.1178,
+            "exg_mean": 40.189,
+            "vari_mean": 0.1583,
+            "poor_cell_count": 2,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "F3",
+            "green_pct": 54.995,
+            "yellow_pct": 0.0,
+            "brown_pct": 0.0,
+            "dry_pct": 0.0,
+            "exg_mean": 50.621,
+            "vari_mean": 0.1987,
+            "poor_cell_count": 1,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "A4",
+            "green_pct": 63.139,
+            "yellow_pct": 0.2043,
+            "brown_pct": 0.0741,
+            "dry_pct": 0.2784,
+            "exg_mean": 42.259,
+            "vari_mean": 0.0775,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "B4",
+            "green_pct": 32.768,
+            "yellow_pct": 0.3986,
+            "brown_pct": 0.1797,
+            "dry_pct": 0.5783,
+            "exg_mean": 24.466,
+            "vari_mean": 0.0145,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "C4",
+            "green_pct": 35.784,
+            "yellow_pct": 0.1398,
+            "brown_pct": 0.0,
+            "dry_pct": 0.1398,
+            "exg_mean": 43.275,
+            "vari_mean": 0.165,
+            "poor_cell_count": 1,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "D4",
+            "green_pct": 38.471,
+            "yellow_pct": 0.0791,
+            "brown_pct": 0.0111,
+            "dry_pct": 0.0902,
+            "exg_mean": 43.964,
+            "vari_mean": 0.1719,
+            "poor_cell_count": 1,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "E4",
+            "green_pct": 32.477,
+            "yellow_pct": 0.0957,
+            "brown_pct": 0.0357,
+            "dry_pct": 0.1314,
+            "exg_mean": 40.026,
+            "vari_mean": 0.1558,
+            "poor_cell_count": 1,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "F4",
+            "green_pct": 32.614,
+            "yellow_pct": 0.452,
+            "brown_pct": 0.1552,
+            "dry_pct": 0.6073,
+            "exg_mean": 23.826,
+            "vari_mean": 0.0137,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "B5",
+            "green_pct": 15.73,
+            "yellow_pct": 0.7708,
+            "brown_pct": 0.0132,
+            "dry_pct": 0.7839,
+            "exg_mean": 16.242,
+            "vari_mean": -0.0059,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "C5",
+            "green_pct": 31.69,
+            "yellow_pct": 0.1215,
+            "brown_pct": 0.0322,
+            "dry_pct": 0.1537,
+            "exg_mean": 35.863,
+            "vari_mean": 0.144,
+            "poor_cell_count": 1,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "D5",
+            "green_pct": 44.123,
+            "yellow_pct": 0.1097,
+            "brown_pct": 0.0,
+            "dry_pct": 0.1097,
+            "exg_mean": 48.614,
+            "vari_mean": 0.1689,
+            "poor_cell_count": 1,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "E5",
+            "green_pct": 31.873,
+            "yellow_pct": 0.4552,
+            "brown_pct": 0.1746,
+            "dry_pct": 0.6298,
+            "exg_mean": 23.663,
+            "vari_mean": 0.0028,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "F5",
+            "green_pct": 35.417,
+            "yellow_pct": 0.4552,
+            "brown_pct": 0.1281,
+            "dry_pct": 0.5833,
+            "exg_mean": 28.605,
+            "vari_mean": 0.0208,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "D6",
+            "green_pct": 9.174,
+            "yellow_pct": 0.5359,
+            "brown_pct": 0.3155,
+            "dry_pct": 0.8513,
+            "exg_mean": 10.84,
+            "vari_mean": -0.0316,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "E6",
+            "green_pct": 43.757,
+            "yellow_pct": 0.0567,
+            "brown_pct": 0.0,
+            "dry_pct": 0.0567,
+            "exg_mean": 45.197,
+            "vari_mean": 0.1768,
+            "poor_cell_count": 2,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "F6",
+            "green_pct": 54.899,
+            "yellow_pct": 0.2848,
+            "brown_pct": 0.0755,
+            "dry_pct": 0.3604,
+            "exg_mean": 40.452,
+            "vari_mean": 0.0642,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          }
+        ],
+        "areas": [
+          {
+            "area_id": "P1",
+            "zone_id": "E3",
+            "area_m2": 4.8,
+            "x_m": 26.166,
+            "y_m": -12.381,
+            "mean_green_pct": 11.13,
+            "severity": 0.6424,
+            "origin": "entered"
+          },
+          {
+            "area_id": "P2",
+            "zone_id": "E6",
+            "area_m2": 3.52,
+            "x_m": 23.401,
+            "y_m": -25.985,
+            "mean_green_pct": 3.52,
+            "severity": 0.8142,
+            "origin": "entered"
+          },
+          {
+            "area_id": "P3",
+            "zone_id": "D4",
+            "area_m2": 3.52,
+            "x_m": 13.604,
+            "y_m": -18.146,
+            "mean_green_pct": 3.91,
+            "severity": 0.8054,
+            "origin": "entered"
+          },
+          {
+            "area_id": "P4",
+            "zone_id": "C5",
+            "area_m2": 3.52,
+            "x_m": 11.412,
+            "y_m": -22.192,
+            "mean_green_pct": 7.56,
+            "severity": 0.7231,
+            "origin": "entered"
+          },
+          {
+            "area_id": "P5",
+            "zone_id": "C3",
+            "area_m2": 3.52,
+            "x_m": 7.328,
+            "y_m": -14.234,
+            "mean_green_pct": 7.9,
+            "severity": 0.7155,
+            "origin": "entered"
+          },
+          {
+            "area_id": "P6",
+            "zone_id": "C4",
+            "area_m2": 3.52,
+            "x_m": 7.485,
+            "y_m": -18.287,
+            "mean_green_pct": 9.02,
+            "severity": 0.6902,
+            "origin": "entered"
+          },
+          {
+            "area_id": "P7",
+            "zone_id": "E4",
+            "area_m2": 3.52,
+            "x_m": 23.629,
+            "y_m": -16.113,
+            "mean_green_pct": 9.1,
+            "severity": 0.6883,
+            "origin": "entered"
+          },
+          {
+            "area_id": "P8",
+            "zone_id": "B2",
+            "area_m2": 3.52,
+            "x_m": 1.373,
+            "y_m": -8.055,
+            "mean_green_pct": 9.29,
+            "severity": 0.6838,
+            "origin": "entered"
+          },
+          {
+            "area_id": "P9",
+            "zone_id": "D5",
+            "area_m2": 3.52,
+            "x_m": 19.335,
+            "y_m": -22.301,
+            "mean_green_pct": 9.91,
+            "severity": 0.6699,
+            "origin": "entered"
+          }
+        ],
+        "rules": "STARTING VALUES in config.yaml records section; fixed seed"
+      }
+    },
+    {
+      "scan_id": "hist_crop_a_14d",
+      "crop_id": null,
+      "offset_days": 14,
+      "flown_at": "2026-12-10T09:00:00+00:00",
+      "origin": "entered",
+      "status": "processed",
+      "model_version": "entered-record",
+      "summary": {
+        "origin": "entered",
+        "offset_days": 14,
+        "date": "2026-12-10",
+        "green_pct": 34.45,
+        "poor_area_count": 9,
+        "poor_area_total_m2": 26.96,
+        "area_scale": 0.72,
+        "green_shrink": 0.17,
+        "note": "Entered record about 14 days before the survey. Canopy lower on the growth curve; weak areas scaled to 0.72 of the current measured size.",
+        "zones": [
+          {
+            "zone_id": "A1",
+            "green_pct": 33.776,
+            "yellow_pct": 0.3299,
+            "brown_pct": 0.1805,
+            "dry_pct": 0.5105,
+            "exg_mean": 22.038,
+            "vari_mean": 0.0167,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "B1",
+            "green_pct": 47.5,
+            "yellow_pct": 0.2445,
+            "brown_pct": 0.0586,
+            "dry_pct": 0.3031,
+            "exg_mean": 30.009,
+            "vari_mean": 0.0439,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "C1",
+            "green_pct": 28.17,
+            "yellow_pct": 0.3483,
+            "brown_pct": 0.1735,
+            "dry_pct": 0.5218,
+            "exg_mean": 19.683,
+            "vari_mean": 0.001,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "A2",
+            "green_pct": 41.703,
+            "yellow_pct": 0.2658,
+            "brown_pct": 0.1683,
+            "dry_pct": 0.4341,
+            "exg_mean": 26.082,
+            "vari_mean": 0.0227,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "B2",
+            "green_pct": 44.205,
+            "yellow_pct": 0.0,
+            "brown_pct": 0.0,
+            "dry_pct": 0.0,
+            "exg_mean": 50.926,
+            "vari_mean": 0.2498,
+            "poor_cell_count": 1,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "C2",
+            "green_pct": 33.784,
+            "yellow_pct": 0.3003,
+            "brown_pct": 0.1821,
+            "dry_pct": 0.4825,
+            "exg_mean": 22.086,
+            "vari_mean": 0.0114,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "D2",
+            "green_pct": 49.152,
+            "yellow_pct": 0.2186,
+            "brown_pct": 0.1189,
+            "dry_pct": 0.3375,
+            "exg_mean": 30.207,
+            "vari_mean": 0.0408,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "E2",
+            "green_pct": 20.745,
+            "yellow_pct": 0.3201,
+            "brown_pct": 0.2324,
+            "dry_pct": 0.5525,
+            "exg_mean": 15.276,
+            "vari_mean": -0.007,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "A3",
+            "green_pct": 34.845,
+            "yellow_pct": 0.2885,
+            "brown_pct": 0.2267,
+            "dry_pct": 0.5152,
+            "exg_mean": 21.58,
+            "vari_mean": 0.0199,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "B3",
+            "green_pct": 23.891,
+            "yellow_pct": 0.3466,
+            "brown_pct": 0.2944,
+            "dry_pct": 0.6409,
+            "exg_mean": 16.958,
+            "vari_mean": -0.0104,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "C3",
+            "green_pct": 31.537,
+            "yellow_pct": 0.0,
+            "brown_pct": 0.0,
+            "dry_pct": 0.0,
+            "exg_mean": 43.279,
+            "vari_mean": 0.2256,
+            "poor_cell_count": 1,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "D3",
+            "green_pct": 39.016,
+            "yellow_pct": 0.261,
+            "brown_pct": 0.1856,
+            "dry_pct": 0.4466,
+            "exg_mean": 28.54,
+            "vari_mean": 0.0302,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "E3",
+            "green_pct": 31.956,
+            "yellow_pct": 0.0,
+            "brown_pct": 0.0,
+            "dry_pct": 0.0,
+            "exg_mean": 44.963,
+            "vari_mean": 0.2321,
+            "poor_cell_count": 1,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "F3",
+            "green_pct": 51.961,
+            "yellow_pct": 0.0,
+            "brown_pct": 0.0,
+            "dry_pct": 0.0,
+            "exg_mean": 55.084,
+            "vari_mean": 0.2621,
+            "poor_cell_count": 1,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "A4",
+            "green_pct": 56.523,
+            "yellow_pct": 0.1943,
+            "brown_pct": 0.061,
+            "dry_pct": 0.2553,
+            "exg_mean": 37.682,
+            "vari_mean": 0.0645,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "B4",
+            "green_pct": 31.949,
+            "yellow_pct": 0.3807,
+            "brown_pct": 0.1662,
+            "dry_pct": 0.5469,
+            "exg_mean": 23.747,
+            "vari_mean": 0.0117,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "C4",
+            "green_pct": 32.157,
+            "yellow_pct": 0.0,
+            "brown_pct": 0.0,
+            "dry_pct": 0.0,
+            "exg_mean": 48.608,
+            "vari_mean": 0.2364,
+            "poor_cell_count": 1,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "D4",
+            "green_pct": 32.467,
+            "yellow_pct": 0.0,
+            "brown_pct": 0.0,
+            "dry_pct": 0.0,
+            "exg_mean": 49.437,
+            "vari_mean": 0.2331,
+            "poor_cell_count": 1,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "E4",
+            "green_pct": 26.316,
+            "yellow_pct": 0.0,
+            "brown_pct": 0.0,
+            "dry_pct": 0.0,
+            "exg_mean": 43.983,
+            "vari_mean": 0.23,
+            "poor_cell_count": 1,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "F4",
+            "green_pct": 26.265,
+            "yellow_pct": 0.4324,
+            "brown_pct": 0.1436,
+            "dry_pct": 0.576,
+            "exg_mean": 22.066,
+            "vari_mean": 0.0071,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "B5",
+            "green_pct": 13.757,
+            "yellow_pct": 0.719,
+            "brown_pct": 0.014,
+            "dry_pct": 0.733,
+            "exg_mean": 15.07,
+            "vari_mean": -0.0084,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "C5",
+            "green_pct": 28.103,
+            "yellow_pct": 0.0,
+            "brown_pct": 0.0,
+            "dry_pct": 0.0,
+            "exg_mean": 40.236,
+            "vari_mean": 0.2092,
+            "poor_cell_count": 1,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "D5",
+            "green_pct": 41.232,
+            "yellow_pct": 0.0,
+            "brown_pct": 0.0,
+            "dry_pct": 0.0,
+            "exg_mean": 51.859,
+            "vari_mean": 0.2379,
+            "poor_cell_count": 1,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "E5",
+            "green_pct": 28.328,
+            "yellow_pct": 0.4345,
+            "brown_pct": 0.1592,
+            "dry_pct": 0.5938,
+            "exg_mean": 22.345,
+            "vari_mean": 0.0007,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "F5",
+            "green_pct": 32.529,
+            "yellow_pct": 0.435,
+            "brown_pct": 0.1229,
+            "dry_pct": 0.5579,
+            "exg_mean": 25.22,
+            "vari_mean": 0.0161,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "D6",
+            "green_pct": 9.49,
+            "yellow_pct": 0.5063,
+            "brown_pct": 0.306,
+            "dry_pct": 0.8123,
+            "exg_mean": 9.837,
+            "vari_mean": -0.0276,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "E6",
+            "green_pct": 40.342,
+            "yellow_pct": 0.0,
+            "brown_pct": 0.0,
+            "dry_pct": 0.0,
+            "exg_mean": 49.256,
+            "vari_mean": 0.2459,
+            "poor_cell_count": 1,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "F6",
+            "green_pct": 52.764,
+            "yellow_pct": 0.2526,
+            "brown_pct": 0.0622,
+            "dry_pct": 0.3148,
+            "exg_mean": 36.435,
+            "vari_mean": 0.0552,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          }
+        ],
+        "areas": [
+          {
+            "area_id": "P1",
+            "zone_id": "E3",
+            "area_m2": 3.92,
+            "x_m": 26.052,
+            "y_m": -12.265,
+            "mean_green_pct": 10.9,
+            "severity": 0.5256,
+            "origin": "entered"
+          },
+          {
+            "area_id": "P2",
+            "zone_id": "E6",
+            "area_m2": 2.88,
+            "x_m": 23.3,
+            "y_m": -26.027,
+            "mean_green_pct": 4.03,
+            "severity": 0.6661,
+            "origin": "entered"
+          },
+          {
+            "area_id": "P3",
+            "zone_id": "D4",
+            "area_m2": 2.88,
+            "x_m": 13.593,
+            "y_m": -18.241,
+            "mean_green_pct": 4.39,
+            "severity": 0.6589,
+            "origin": "entered"
+          },
+          {
+            "area_id": "P4",
+            "zone_id": "C5",
+            "area_m2": 2.88,
+            "x_m": 11.517,
+            "y_m": -22.087,
+            "mean_green_pct": 7.67,
+            "severity": 0.5916,
+            "origin": "entered"
+          },
+          {
+            "area_id": "P5",
+            "zone_id": "C3",
+            "area_m2": 2.88,
+            "x_m": 7.294,
+            "y_m": -14.185,
+            "mean_green_pct": 7.98,
+            "severity": 0.5854,
+            "origin": "entered"
+          },
+          {
+            "area_id": "P6",
+            "zone_id": "C4",
+            "area_m2": 2.88,
+            "x_m": 7.569,
+            "y_m": -18.233,
+            "mean_green_pct": 8.99,
+            "severity": 0.5647,
+            "origin": "entered"
+          },
+          {
+            "area_id": "P7",
+            "zone_id": "E4",
+            "area_m2": 2.88,
+            "x_m": 23.509,
+            "y_m": -16.136,
+            "mean_green_pct": 9.07,
+            "severity": 0.5632,
+            "origin": "entered"
+          },
+          {
+            "area_id": "P8",
+            "zone_id": "B2",
+            "area_m2": 2.88,
+            "x_m": 1.332,
+            "y_m": -7.974,
+            "mean_green_pct": 9.24,
+            "severity": 0.5595,
+            "origin": "entered"
+          },
+          {
+            "area_id": "P9",
+            "zone_id": "D5",
+            "area_m2": 2.88,
+            "x_m": 19.419,
+            "y_m": -22.232,
+            "mean_green_pct": 9.8,
+            "severity": 0.5481,
+            "origin": "entered"
+          }
+        ],
+        "rules": "STARTING VALUES in config.yaml records section; fixed seed"
+      }
+    },
+    {
+      "scan_id": "hist_crop_a_21d",
+      "crop_id": null,
+      "offset_days": 21,
+      "flown_at": "2026-12-03T09:00:00+00:00",
+      "origin": "entered",
+      "status": "processed",
+      "model_version": "entered-record",
+      "summary": {
+        "origin": "entered",
+        "offset_days": 21,
+        "date": "2026-12-03",
+        "green_pct": 29.6,
+        "poor_area_count": 9,
+        "poor_area_total_m2": 18.73,
+        "area_scale": 0.5,
+        "green_shrink": 0.28,
+        "note": "Entered record about 21 days before the survey. Canopy lower on the growth curve; weak areas scaled to 0.5 of the current measured size.",
+        "zones": [
+          {
+            "zone_id": "A1",
+            "green_pct": 27.933,
+            "yellow_pct": 0.3009,
+            "brown_pct": 0.162,
+            "dry_pct": 0.4629,
+            "exg_mean": 17.631,
+            "vari_mean": 0.017,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "B1",
+            "green_pct": 41.979,
+            "yellow_pct": 0.2317,
+            "brown_pct": 0.0548,
+            "dry_pct": 0.2865,
+            "exg_mean": 26.055,
+            "vari_mean": 0.0387,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "C1",
+            "green_pct": 25.169,
+            "yellow_pct": 0.3298,
+            "brown_pct": 0.1601,
+            "dry_pct": 0.49,
+            "exg_mean": 17.381,
+            "vari_mean": 0.0045,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "A2",
+            "green_pct": 35.925,
+            "yellow_pct": 0.2378,
+            "brown_pct": 0.1665,
+            "dry_pct": 0.4042,
+            "exg_mean": 20.937,
+            "vari_mean": 0.0285,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "B2",
+            "green_pct": 38.204,
+            "yellow_pct": 0.0,
+            "brown_pct": 0.0,
+            "dry_pct": 0.0,
+            "exg_mean": 47.022,
+            "vari_mean": 0.2383,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "C2",
+            "green_pct": 30.623,
+            "yellow_pct": 0.2724,
+            "brown_pct": 0.1726,
+            "dry_pct": 0.445,
+            "exg_mean": 19.63,
+            "vari_mean": 0.0086,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "D2",
+            "green_pct": 39.813,
+            "yellow_pct": 0.2061,
+            "brown_pct": 0.1121,
+            "dry_pct": 0.3182,
+            "exg_mean": 25.877,
+            "vari_mean": 0.0357,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "E2",
+            "green_pct": 18.628,
+            "yellow_pct": 0.3121,
+            "brown_pct": 0.2154,
+            "dry_pct": 0.5275,
+            "exg_mean": 13.397,
+            "vari_mean": -0.0109,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "A3",
+            "green_pct": 27.171,
+            "yellow_pct": 0.2706,
+            "brown_pct": 0.2136,
+            "dry_pct": 0.4842,
+            "exg_mean": 18.09,
+            "vari_mean": 0.0068,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "B3",
+            "green_pct": 21.041,
+            "yellow_pct": 0.3116,
+            "brown_pct": 0.2816,
+            "dry_pct": 0.5931,
+            "exg_mean": 14.571,
+            "vari_mean": -0.0132,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "C3",
+            "green_pct": 27.267,
+            "yellow_pct": 0.0,
+            "brown_pct": 0.0,
+            "dry_pct": 0.0,
+            "exg_mean": 40.111,
+            "vari_mean": 0.2143,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "D3",
+            "green_pct": 36.467,
+            "yellow_pct": 0.2292,
+            "brown_pct": 0.179,
+            "dry_pct": 0.4082,
+            "exg_mean": 24.747,
+            "vari_mean": 0.0196,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "E3",
+            "green_pct": 30.439,
+            "yellow_pct": 0.0,
+            "brown_pct": 0.0,
+            "dry_pct": 0.0,
+            "exg_mean": 41.298,
+            "vari_mean": 0.2275,
+            "poor_cell_count": 1,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "F3",
+            "green_pct": 41.903,
+            "yellow_pct": 0.0,
+            "brown_pct": 0.0,
+            "dry_pct": 0.0,
+            "exg_mean": 48.316,
+            "vari_mean": 0.2586,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "A4",
+            "green_pct": 49.778,
+            "yellow_pct": 0.1819,
+            "brown_pct": 0.0615,
+            "dry_pct": 0.2434,
+            "exg_mean": 32.366,
+            "vari_mean": 0.055,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "B4",
+            "green_pct": 28.478,
+            "yellow_pct": 0.3547,
+            "brown_pct": 0.1559,
+            "dry_pct": 0.5106,
+            "exg_mean": 19.735,
+            "vari_mean": 0.0037,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "C4",
+            "green_pct": 28.499,
+            "yellow_pct": 0.0,
+            "brown_pct": 0.0,
+            "dry_pct": 0.0,
+            "exg_mean": 43.348,
+            "vari_mean": 0.2287,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "D4",
+            "green_pct": 29.114,
+            "yellow_pct": 0.0,
+            "brown_pct": 0.0,
+            "dry_pct": 0.0,
+            "exg_mean": 44.162,
+            "vari_mean": 0.2393,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "E4",
+            "green_pct": 25.262,
+            "yellow_pct": 0.0,
+            "brown_pct": 0.0,
+            "dry_pct": 0.0,
+            "exg_mean": 40.952,
+            "vari_mean": 0.2251,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "F4",
+            "green_pct": 22.848,
+            "yellow_pct": 0.4052,
+            "brown_pct": 0.1378,
+            "dry_pct": 0.543,
+            "exg_mean": 19.25,
+            "vari_mean": 0.0033,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "B5",
+            "green_pct": 10.919,
+            "yellow_pct": 0.6746,
+            "brown_pct": 0.0133,
+            "dry_pct": 0.6879,
+            "exg_mean": 13.144,
+            "vari_mean": -0.0096,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "C5",
+            "green_pct": 23.384,
+            "yellow_pct": 0.0,
+            "brown_pct": 0.0,
+            "dry_pct": 0.0,
+            "exg_mean": 38.794,
+            "vari_mean": 0.2186,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "D5",
+            "green_pct": 34.508,
+            "yellow_pct": 0.0,
+            "brown_pct": 0.0,
+            "dry_pct": 0.0,
+            "exg_mean": 46.726,
+            "vari_mean": 0.2494,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "E5",
+            "green_pct": 23.888,
+            "yellow_pct": 0.4055,
+            "brown_pct": 0.1562,
+            "dry_pct": 0.5618,
+            "exg_mean": 18.331,
+            "vari_mean": -0.0051,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "F5",
+            "green_pct": 27.352,
+            "yellow_pct": 0.4105,
+            "brown_pct": 0.1113,
+            "dry_pct": 0.5217,
+            "exg_mean": 21.494,
+            "vari_mean": 0.015,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "D6",
+            "green_pct": 5.748,
+            "yellow_pct": 0.472,
+            "brown_pct": 0.2771,
+            "dry_pct": 0.7491,
+            "exg_mean": 7.081,
+            "vari_mean": -0.0323,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "E6",
+            "green_pct": 33.438,
+            "yellow_pct": 0.0,
+            "brown_pct": 0.0,
+            "dry_pct": 0.0,
+            "exg_mean": 46.445,
+            "vari_mean": 0.2331,
+            "poor_cell_count": 1,
+            "origin": "entered"
+          },
+          {
+            "zone_id": "F6",
+            "green_pct": 42.904,
+            "yellow_pct": 0.2408,
+            "brown_pct": 0.0602,
+            "dry_pct": 0.301,
+            "exg_mean": 31.189,
+            "vari_mean": 0.0529,
+            "poor_cell_count": 0,
+            "origin": "entered"
+          }
+        ],
+        "areas": [
+          {
+            "area_id": "P1",
+            "zone_id": "E3",
+            "area_m2": 2.73,
+            "x_m": 25.921,
+            "y_m": -12.519,
+            "mean_green_pct": 10.74,
+            "severity": 0.365,
+            "origin": "entered"
+          },
+          {
+            "area_id": "P2",
+            "zone_id": "E6",
+            "area_m2": 2.0,
+            "x_m": 23.407,
+            "y_m": -25.964,
+            "mean_green_pct": 4.78,
+            "severity": 0.4626,
+            "origin": "entered"
+          },
+          {
+            "area_id": "P3",
+            "zone_id": "D4",
+            "area_m2": 2.0,
+            "x_m": 13.484,
+            "y_m": -18.084,
+            "mean_green_pct": 5.09,
+            "severity": 0.4576,
+            "origin": "entered"
+          },
+          {
+            "area_id": "P4",
+            "zone_id": "C5",
+            "area_m2": 2.0,
+            "x_m": 11.242,
+            "y_m": -22.152,
+            "mean_green_pct": 7.94,
+            "severity": 0.4108,
+            "origin": "entered"
+          },
+          {
+            "area_id": "P5",
+            "zone_id": "C3",
+            "area_m2": 2.0,
+            "x_m": 7.317,
+            "y_m": -14.274,
+            "mean_green_pct": 8.21,
+            "severity": 0.4066,
+            "origin": "entered"
+          },
+          {
+            "area_id": "P6",
+            "zone_id": "C4",
+            "area_m2": 2.0,
+            "x_m": 7.523,
+            "y_m": -18.277,
+            "mean_green_pct": 9.09,
+            "severity": 0.3921,
+            "origin": "entered"
+          },
+          {
+            "area_id": "P7",
+            "zone_id": "E4",
+            "area_m2": 2.0,
+            "x_m": 23.551,
+            "y_m": -16.357,
+            "mean_green_pct": 9.15,
+            "severity": 0.3911,
+            "origin": "entered"
+          },
+          {
+            "area_id": "P8",
+            "zone_id": "B2",
+            "area_m2": 2.0,
+            "x_m": 1.615,
+            "y_m": -8.343,
+            "mean_green_pct": 9.3,
+            "severity": 0.3886,
+            "origin": "entered"
+          },
+          {
+            "area_id": "P9",
+            "zone_id": "D5",
+            "area_m2": 2.0,
+            "x_m": 19.34,
+            "y_m": -22.088,
+            "mean_green_pct": 9.79,
+            "severity": 0.3806,
+            "origin": "entered"
+          }
+        ],
+        "rules": "STARTING VALUES in config.yaml records section; fixed seed"
+      }
+    }
+  ],
+  "memory": [
+    {
+      "memory_id": "mem_spot_crop_a_P1",
+      "event_type": "spot",
+      "event_at": "2026-12-17T09:00:00+00:00",
+      "retention_days": 180,
+      "origin": "entered",
+      "payload": {
+        "area_id": "P1",
+        "zone_id": "E3",
+        "x_m": 26.069,
+        "y_m": -12.442,
+        "current_area_m2": 5.45,
+        "green_pct": 40.623,
+        "times_seen": 3,
+        "first_seen": "2026-12-03T09:00:00+00:00",
+        "last_seen": "2026-12-17T09:00:00+00:00",
+        "earlier_area_m2": 4.8,
+        "sightings": [
+          {
+            "scan_id": "hist_crop_a_7d",
+            "offset_days": 7,
+            "area_m2": 4.8,
+            "x_m": 26.166,
+            "y_m": -12.381
+          },
+          {
+            "scan_id": "hist_crop_a_14d",
+            "offset_days": 14,
+            "area_m2": 3.92,
+            "x_m": 26.052,
+            "y_m": -12.265
+          },
+          {
+            "scan_id": "hist_crop_a_21d",
+            "offset_days": 21,
+            "area_m2": 2.73,
+            "x_m": 25.921,
+            "y_m": -12.519
+          }
+        ],
+        "label": "possible weak area seen in entered earlier records",
+        "origin": "entered"
+      }
+    },
+    {
+      "memory_id": "mem_spot_crop_a_P2",
+      "event_type": "spot",
+      "event_at": "2026-12-17T09:00:00+00:00",
+      "retention_days": 180,
+      "origin": "entered",
+      "payload": {
+        "area_id": "P2",
+        "zone_id": "E6",
+        "x_m": 23.478,
+        "y_m": -26.209,
+        "current_area_m2": 4.0,
+        "green_pct": 47.526,
+        "times_seen": 3,
+        "first_seen": "2026-12-03T09:00:00+00:00",
+        "last_seen": "2026-12-17T09:00:00+00:00",
+        "earlier_area_m2": 3.52,
+        "sightings": [
+          {
+            "scan_id": "hist_crop_a_7d",
+            "offset_days": 7,
+            "area_m2": 3.52,
+            "x_m": 23.401,
+            "y_m": -25.985
+          },
+          {
+            "scan_id": "hist_crop_a_14d",
+            "offset_days": 14,
+            "area_m2": 2.88,
+            "x_m": 23.3,
+            "y_m": -26.027
+          },
+          {
+            "scan_id": "hist_crop_a_21d",
+            "offset_days": 21,
+            "area_m2": 2.0,
+            "x_m": 23.407,
+            "y_m": -25.964
+          }
+        ],
+        "label": "possible weak area seen in entered earlier records",
+        "origin": "entered"
+      }
+    },
+    {
+      "memory_id": "mem_spot_crop_a_P3",
+      "event_type": "spot",
+      "event_at": "2026-12-17T09:00:00+00:00",
+      "retention_days": 180,
+      "origin": "entered",
+      "payload": {
+        "area_id": "P3",
+        "zone_id": "D4",
+        "x_m": 13.478,
+        "y_m": -18.209,
+        "current_area_m2": 4.0,
+        "green_pct": 41.19,
+        "times_seen": 3,
+        "first_seen": "2026-12-03T09:00:00+00:00",
+        "last_seen": "2026-12-17T09:00:00+00:00",
+        "earlier_area_m2": 3.52,
+        "sightings": [
+          {
+            "scan_id": "hist_crop_a_7d",
+            "offset_days": 7,
+            "area_m2": 3.52,
+            "x_m": 13.604,
+            "y_m": -18.146
+          },
+          {
+            "scan_id": "hist_crop_a_14d",
+            "offset_days": 14,
+            "area_m2": 2.88,
+            "x_m": 13.593,
+            "y_m": -18.241
+          },
+          {
+            "scan_id": "hist_crop_a_21d",
+            "offset_days": 21,
+            "area_m2": 2.0,
+            "x_m": 13.484,
+            "y_m": -18.084
+          }
+        ],
+        "label": "possible weak area seen in entered earlier records",
+        "origin": "entered"
+      }
+    },
+    {
+      "memory_id": "mem_spot_crop_a_P4",
+      "event_type": "spot",
+      "event_at": "2026-12-17T09:00:00+00:00",
+      "retention_days": 180,
+      "origin": "entered",
+      "payload": {
+        "area_id": "P4",
+        "zone_id": "C5",
+        "x_m": 11.478,
+        "y_m": -22.209,
+        "current_area_m2": 4.0,
+        "green_pct": 34.186,
+        "times_seen": 3,
+        "first_seen": "2026-12-03T09:00:00+00:00",
+        "last_seen": "2026-12-17T09:00:00+00:00",
+        "earlier_area_m2": 3.52,
+        "sightings": [
+          {
+            "scan_id": "hist_crop_a_7d",
+            "offset_days": 7,
+            "area_m2": 3.52,
+            "x_m": 11.412,
+            "y_m": -22.192
+          },
+          {
+            "scan_id": "hist_crop_a_14d",
+            "offset_days": 14,
+            "area_m2": 2.88,
+            "x_m": 11.517,
+            "y_m": -22.087
+          },
+          {
+            "scan_id": "hist_crop_a_21d",
+            "offset_days": 21,
+            "area_m2": 2.0,
+            "x_m": 11.242,
+            "y_m": -22.152
+          }
+        ],
+        "label": "possible weak area seen in entered earlier records",
+        "origin": "entered"
+      }
+    },
+    {
+      "memory_id": "mem_spot_crop_a_P5",
+      "event_type": "spot",
+      "event_at": "2026-12-17T09:00:00+00:00",
+      "retention_days": 180,
+      "origin": "entered",
+      "payload": {
+        "area_id": "P5",
+        "zone_id": "C3",
+        "x_m": 7.478,
+        "y_m": -14.209,
+        "current_area_m2": 4.0,
+        "green_pct": 35.077,
+        "times_seen": 3,
+        "first_seen": "2026-12-03T09:00:00+00:00",
+        "last_seen": "2026-12-17T09:00:00+00:00",
+        "earlier_area_m2": 3.52,
+        "sightings": [
+          {
+            "scan_id": "hist_crop_a_7d",
+            "offset_days": 7,
+            "area_m2": 3.52,
+            "x_m": 7.328,
+            "y_m": -14.234
+          },
+          {
+            "scan_id": "hist_crop_a_14d",
+            "offset_days": 14,
+            "area_m2": 2.88,
+            "x_m": 7.294,
+            "y_m": -14.185
+          },
+          {
+            "scan_id": "hist_crop_a_21d",
+            "offset_days": 21,
+            "area_m2": 2.0,
+            "x_m": 7.317,
+            "y_m": -14.274
+          }
+        ],
+        "label": "possible weak area seen in entered earlier records",
+        "origin": "entered"
+      }
+    },
+    {
+      "memory_id": "mem_spot_crop_a_P6",
+      "event_type": "spot",
+      "event_at": "2026-12-17T09:00:00+00:00",
+      "retention_days": 180,
+      "origin": "entered",
+      "payload": {
+        "area_id": "P6",
+        "zone_id": "C4",
+        "x_m": 7.478,
+        "y_m": -18.209,
+        "current_area_m2": 4.0,
+        "green_pct": 37.857,
+        "times_seen": 3,
+        "first_seen": "2026-12-03T09:00:00+00:00",
+        "last_seen": "2026-12-17T09:00:00+00:00",
+        "earlier_area_m2": 3.52,
+        "sightings": [
+          {
+            "scan_id": "hist_crop_a_7d",
+            "offset_days": 7,
+            "area_m2": 3.52,
+            "x_m": 7.485,
+            "y_m": -18.287
+          },
+          {
+            "scan_id": "hist_crop_a_14d",
+            "offset_days": 14,
+            "area_m2": 2.88,
+            "x_m": 7.569,
+            "y_m": -18.233
+          },
+          {
+            "scan_id": "hist_crop_a_21d",
+            "offset_days": 21,
+            "area_m2": 2.0,
+            "x_m": 7.523,
+            "y_m": -18.277
+          }
+        ],
+        "label": "possible weak area seen in entered earlier records",
+        "origin": "entered"
+      }
+    },
+    {
+      "memory_id": "mem_spot_crop_a_P7",
+      "event_type": "spot",
+      "event_at": "2026-12-17T09:00:00+00:00",
+      "retention_days": 180,
+      "origin": "entered",
+      "payload": {
+        "area_id": "P7",
+        "zone_id": "E4",
+        "x_m": 23.478,
+        "y_m": -16.209,
+        "current_area_m2": 4.0,
+        "green_pct": 35.565,
+        "times_seen": 3,
+        "first_seen": "2026-12-03T09:00:00+00:00",
+        "last_seen": "2026-12-17T09:00:00+00:00",
+        "earlier_area_m2": 3.52,
+        "sightings": [
+          {
+            "scan_id": "hist_crop_a_7d",
+            "offset_days": 7,
+            "area_m2": 3.52,
+            "x_m": 23.629,
+            "y_m": -16.113
+          },
+          {
+            "scan_id": "hist_crop_a_14d",
+            "offset_days": 14,
+            "area_m2": 2.88,
+            "x_m": 23.509,
+            "y_m": -16.136
+          },
+          {
+            "scan_id": "hist_crop_a_21d",
+            "offset_days": 21,
+            "area_m2": 2.0,
+            "x_m": 23.551,
+            "y_m": -16.357
+          }
+        ],
+        "label": "possible weak area seen in entered earlier records",
+        "origin": "entered"
+      }
+    },
+    {
+      "memory_id": "mem_spot_crop_a_P8",
+      "event_type": "spot",
+      "event_at": "2026-12-17T09:00:00+00:00",
+      "retention_days": 180,
+      "origin": "entered",
+      "payload": {
+        "area_id": "P8",
+        "zone_id": "B2",
+        "x_m": 1.478,
+        "y_m": -8.209,
+        "current_area_m2": 4.0,
+        "green_pct": 53.305,
+        "times_seen": 3,
+        "first_seen": "2026-12-03T09:00:00+00:00",
+        "last_seen": "2026-12-17T09:00:00+00:00",
+        "earlier_area_m2": 3.52,
+        "sightings": [
+          {
+            "scan_id": "hist_crop_a_7d",
+            "offset_days": 7,
+            "area_m2": 3.52,
+            "x_m": 1.373,
+            "y_m": -8.055
+          },
+          {
+            "scan_id": "hist_crop_a_14d",
+            "offset_days": 14,
+            "area_m2": 2.88,
+            "x_m": 1.332,
+            "y_m": -7.974
+          },
+          {
+            "scan_id": "hist_crop_a_21d",
+            "offset_days": 21,
+            "area_m2": 2.0,
+            "x_m": 1.615,
+            "y_m": -8.343
+          }
+        ],
+        "label": "possible weak area seen in entered earlier records",
+        "origin": "entered"
+      }
+    },
+    {
+      "memory_id": "mem_spot_crop_a_P9",
+      "event_type": "spot",
+      "event_at": "2026-12-17T09:00:00+00:00",
+      "retention_days": 180,
+      "origin": "entered",
+      "payload": {
+        "area_id": "P9",
+        "zone_id": "D5",
+        "x_m": 19.478,
+        "y_m": -22.209,
+        "current_area_m2": 4.0,
+        "green_pct": 47.979,
+        "times_seen": 3,
+        "first_seen": "2026-12-03T09:00:00+00:00",
+        "last_seen": "2026-12-17T09:00:00+00:00",
+        "earlier_area_m2": 3.52,
+        "sightings": [
+          {
+            "scan_id": "hist_crop_a_7d",
+            "offset_days": 7,
+            "area_m2": 3.52,
+            "x_m": 19.335,
+            "y_m": -22.301
+          },
+          {
+            "scan_id": "hist_crop_a_14d",
+            "offset_days": 14,
+            "area_m2": 2.88,
+            "x_m": 19.419,
+            "y_m": -22.232
+          },
+          {
+            "scan_id": "hist_crop_a_21d",
+            "offset_days": 21,
+            "area_m2": 2.0,
+            "x_m": 19.34,
+            "y_m": -22.088
+          }
+        ],
+        "label": "possible weak area seen in entered earlier records",
+        "origin": "entered"
+      }
+    },
+    {
+      "memory_id": "mem_watering_crop_a",
+      "event_type": "watering",
+      "event_at": "2026-12-19T08:00:00+00:00",
+      "retention_days": 180,
+      "origin": "entered",
+      "payload": {
+        "date": "2026-12-19",
+        "days_before_anchor": 5,
+        "method": "unknown",
+        "note": "Watering recorded by the operator about 5 days before the survey (entered).",
+        "origin": "entered"
+      }
+    },
+    {
+      "memory_id": "mem_checked_crop_a",
+      "event_type": "crop_checked",
+      "event_at": "2026-12-21T09:30:00+00:00",
+      "retention_days": 180,
+      "origin": "entered",
+      "payload": {
+        "note": "Operator walked the crop about 3 days before the survey (entered).",
+        "origin": "entered"
+      }
+    },
+    {
+      "memory_id": "mem_note_crop_a_1",
+      "event_type": "note",
+      "event_at": "2026-12-12T18:00:00+00:00",
+      "retention_days": 180,
+      "origin": "entered",
+      "payload": {
+        "text": "Lower leaves near the far end look pale (farmer note, entered).",
+        "origin": "entered"
+      }
+    },
+    {
+      "memory_id": "mem_note_crop_a_2",
+      "event_type": "note",
+      "event_at": "2026-12-19T08:00:00+00:00",
+      "retention_days": 180,
+      "origin": "entered",
+      "payload": {
+        "text": "Watered the whole crop in the morning (farmer note, entered).",
+        "origin": "entered"
+      }
+    }
+  ]
+}

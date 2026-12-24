@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{TITLE}}</title>
+<style>
+{{CSS}}
+</style>
+<script>
+/* Apply a stored theme choice before first paint. No network access. */
+(function () {
+  try {
+    var m = window.localStorage.getItem("av-theme");
+    if (m === "light" || m === "dark") { document.documentElement.setAttribute("data-theme", m); }
+  } catch (e) { /* storage blocked: follow the system theme */ }
+})();
+</script>
+</head>
+<body>
+<header class="topbar" id="top">
+  <div class="topbar-inner">
+    <div class="brand">AgriVyaan · crop check report</div>
+    <nav class="topnav" aria-label="Report sections">
+      <a href="#glance">At a glance</a>
+      <a href="#timeline">Timeline</a>
+      <a href="#stage1">Stage 1</a>
+      <a href="#cropmap">Crop map</a>
+      <a href="#guide">Walk-through</a>
+      <a href="#stage2">Close-ups</a>
+      <a href="#change">Change</a>
+      <a href="#weather">Weather</a>
+      <a href="#soil">Soil</a>
+      <a href="#causes">Possible causes</a>
+      <a href="#actions">What to do</a>
+      <a href="#models">Models</a>
+      <a href="#sources">Sources</a>
+    </nav>
+    <div class="controls">
+      <button class="btn" id="theme-btn" type="button" aria-label="Theme: auto">Theme: auto</button>
+      <button class="btn" id="print-btn" type="button" aria-label="Print report">Print</button>
+    </div>
+  </div>
+</header>
+<main>
+{{HEADER}}
+{{AT_A_GLANCE}}
+{{TIMELINE}}
+{{STAGE1}}
+{{CROP_MAP}}
+{{GUIDE}}
+{{STAGE2}}
+{{CHANGE}}
+{{WEATHER}}
+{{SOIL}}
+{{CAUSES}}
+{{ACTIONS}}
+{{MODELS}}
+{{SOURCES}}
+</main>
+<footer class="foot">
+  <p>{{FOOT}}</p>
+</footer>
+<script>
+{{JS}}
+</script>
+</body>
+</html>
