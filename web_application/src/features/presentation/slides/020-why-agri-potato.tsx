@@ -32,7 +32,7 @@ export const meta: SlideMeta = {
   notes: 'Highlight smallholder dominance (86.21%) and potato blight vulnerability (20–75% potential loss).',
 };
 
-export default function SlideWhyAgriPotato({ active, step, lang, reducedMotion }: SlideProps) {
+export default function SlideWhyAgriPotato({ active, lang, reducedMotion }: SlideProps) {
   const c = copy[lang];
 
   return (
@@ -85,13 +85,13 @@ export default function SlideWhyAgriPotato({ active, step, lang, reducedMotion }
           ]}
         />
 
-        <div className={`transition-opacity duration-500 ${step >= 1 ? 'opacity-100' : 'opacity-25'}`}>
+        <div className="transition-opacity duration-500 opacity-100">
           <AnimatedBarChart
             title="Key potato diseases & late blight severity range"
             xLabel="Severity / potential loss (%)"
             evidence="Sourced"
             sourceNote="ICAR-CPRI / Karnataka review"
-            active={active && step >= 1}
+            active={active}
             reducedMotion={reducedMotion}
             maxVal={100}
             data={[

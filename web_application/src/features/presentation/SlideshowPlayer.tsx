@@ -128,12 +128,13 @@ export const SlideshowPlayer: React.FC<SlideshowPlayerProps> = ({ onExit }) => {
         <div className="h-full bg-gradient-to-r from-[#4ab86b] to-[#f2b84b] transition-all duration-500" style={{ width: `${progress}%` }} />
       </div>
 
+      {/* Active slide stage */}
       <div className="flex-1 flex items-center justify-center overflow-hidden">
         {ActiveSlide && (
-          <div className="pres-stage-frame">
+          <div key={current.id} className="pres-stage-frame pres-slide-enter">
             <ActiveSlide
               active={true}
-              step={step}
+              step={99}
               mode="ad"
               lang="en"
               facts={FACTS}

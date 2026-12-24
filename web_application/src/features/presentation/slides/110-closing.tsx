@@ -1,4 +1,5 @@
 import { SourceFooter } from '../components/SourceFooter';
+import { SurveyFilmstrip } from '../components/SurveyFilmstrip';
 import type { SlideMeta, SlideProps } from '../types';
 
 export const copy = {
@@ -47,6 +48,10 @@ export default function SlideClosing({ lang }: SlideProps) {
             <div className="text-xs text-[var(--pres-text-muted)] mt-1">Full seasonal monitoring cycle</div>
           </div>
         </div>
+      </div>
+
+      <div className="w-full">
+        <SurveyFilmstrip variant="dark" heightClass="h-20" />
       </div>
 
       <SourceFooter extraNote="AgriVyaan · Pratapgarh survey · All thresholds are starting values pending KVK review" />

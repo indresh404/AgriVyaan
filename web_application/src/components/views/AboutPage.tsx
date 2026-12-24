@@ -28,6 +28,7 @@ import {
   Zap,
   Users
 } from 'lucide-react';
+import { SurveyFilmstrip } from '../../features/presentation/components/SurveyFilmstrip';
 
 interface AboutPageProps {
   onBackToDashboard: () => void;
@@ -1367,6 +1368,17 @@ export const AboutPage: React.FC<AboutPageProps> = ({ onBackToDashboard, onOpenP
               </p>
             </div>
           </RevealOnScroll>
+
+          {/* Real Survey Photo Reel (continuous slow loop) */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#435C3C]">
+                Real Survey Photos · Pratapgarh Potato Survey
+              </span>
+              <span className="text-xs text-[#666666]">Hover to pause</span>
+            </div>
+            <SurveyFilmstrip variant="light" heightClass="h-36 sm:h-44" />
+          </div>
 
           {/* Staged Milestone Grid with Staggered Entrance */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">

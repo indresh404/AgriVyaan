@@ -395,3 +395,23 @@ a:hover {
 
 .view-loading { min-height: 42vh; display: grid; place-items: center; color: #6b765f; font-size: 14px; letter-spacing: .02em; }
 
+
+
+@keyframes presFilmstripScroll {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(-50%, 0, 0); }
+}
+
+.pres-filmstrip-track {
+  display: flex;
+  width: max-content;
+  animation: presFilmstripScroll 42s linear infinite;
+}
+
+.pres-filmstrip-wrap:hover .pres-filmstrip-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pres-filmstrip-track { animation: none !important; }
+}

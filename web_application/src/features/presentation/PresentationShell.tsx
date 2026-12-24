@@ -64,23 +64,18 @@ export const PresentationShell: React.FC<PresentationShellProps> = ({ onExit }) 
   }, [slideIdx, step]);
 
   const goNext = useCallback(() => {
-    if (step + 1 < maxSteps) {
-      setStep((s) => s + 1);
-    } else if (slideIdx + 1 < slides.length) {
+    if (slideIdx + 1 < slides.length) {
       setSlideIdx((i) => i + 1);
-      setStep(0);
+      setStep(99);
     }
-  }, [step, maxSteps, slideIdx, slides.length]);
+  }, [slideIdx, slides.length]);
 
   const goPrev = useCallback(() => {
-    if (step > 0) {
-      setStep((s) => s - 1);
-    } else if (slideIdx > 0) {
-      const prevSteps = Math.max(1, slides[slideIdx - 1]?.meta.steps || 1);
+    if (slideIdx > 0) {
       setSlideIdx((i) => i - 1);
-      setStep(prevSteps - 1);
+      setStep(99);
     }
-  }, [step, slideIdx, slides]);
+  }, [slideIdx]);
 
   const toggleFullscreen = useCallback(() => {
     const el = rootRef.current || document.documentElement;
@@ -212,10 +207,10 @@ export const PresentationShell: React.FC<PresentationShellProps> = ({ onExit }) 
       {/* Active slide stage */}
       <div className="flex-1 flex items-center justify-center overflow-hidden relative">
         {ActiveSlide && (
-          <div className="pres-stage-frame">
+          <div key={current.id} className="pres-stage-frame pres-slide-enter">
             <ActiveSlide
               active={true}
-              step={step}
+              step={99}
               mode="present"
               lang={lang}
               facts={FACTS}
@@ -239,13 +234,13 @@ export const PresentationShell: React.FC<PresentationShellProps> = ({ onExit }) 
           controlsVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'
         }`}
       >
-        <button type="button" onClick={goPrev} disabled={slideIdx === 0 && step === 0} aria-label="Previous" className="p-1.5 rounded-full hover:bg-white/10 disabled:opacity-30">
+        <button type="button" onClick={goPrev} disabled={slideIdx === 0} aria-label="Previous" className="p-1.5 rounded-full hover:bg-white/10 disabled:opacity-30">
           <ChevronLeft className="w-4 h-4" />
         </button>
         <span className="text-xs font-semibold tabular-nums px-2 text-[var(--pres-text-muted)]">
           {slideIdx + 1} / {slides.length}
         </span>
-        <button type="button" onClick={goNext} disabled={slideIdx === slides.length - 1 && step >= maxSteps - 1} aria-label="Next" className="p-1.5 rounded-full hover:bg-white/10 disabled:opacity-30">
+        <button type="button" onClick={goNext} disabled={slideIdx === slides.length - 1} aria-label="Next" className="p-1.5 rounded-full hover:bg-white/10 disabled:opacity-30">
           <ChevronRight className="w-4 h-4" />
         </button>
         <span className="w-px h-4 bg-white/15" />

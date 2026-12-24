@@ -37,7 +37,7 @@ export const meta: SlideMeta = {
   notes: 'Introduce AgriVyaan as a Drone-as-a-Service crop check before spraying. Farmers never own the drone.',
 };
 
-export default function SlideIntro({ active, step, lang, reducedMotion, t }: SlideProps) {
+export default function SlideIntro({ active, lang, reducedMotion, t }: SlideProps) {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const c = copy[lang];
 
@@ -78,7 +78,7 @@ export default function SlideIntro({ active, step, lang, reducedMotion, t }: Sli
             {c.sub}
           </p>
 
-          <div className={`grid grid-cols-3 gap-3 pt-2 transition-opacity duration-500 ${step >= 0 ? 'opacity-100' : 'opacity-0'}`}>
+          <div className="grid grid-cols-3 gap-3 pt-2">
             <div className="pres-glass p-3">
               <div className="text-2xl font-bold text-[var(--pres-accent)]">
                 <AnimatedNumber value={46.1} decimals={1} suffix="%" active={active} reducedMotion={reducedMotion} />

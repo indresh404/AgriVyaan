@@ -23,7 +23,7 @@ export const meta: SlideMeta = {
   notes: 'Never claim guaranteed profit or yield increase. Tag every impact item "to be measured".',
 };
 
-export default function SlideImpactBusiness({ active, step, lang, reducedMotion }: SlideProps) {
+export default function SlideImpactBusiness({ active, lang, reducedMotion }: SlideProps) {
   const c = copy[lang];
   return (
     <div className="flex flex-col h-full justify-between gap-3">
@@ -48,7 +48,7 @@ export default function SlideImpactBusiness({ active, step, lang, reducedMotion 
           </ul>
         </div>
 
-        <div className={`pres-glass p-4 transition-opacity duration-500 ${step >= 1 ? 'opacity-100' : 'opacity-30'}`}>
+        <div className="pres-glass p-4">
           <div className="flex justify-between items-center mb-1.5">
             <strong className="text-sm text-[var(--pres-accent-warm)]">Who pays (Hypothesis)</strong>
             <span className="pres-pill warm">Hypothesis</span>
@@ -60,7 +60,7 @@ export default function SlideImpactBusiness({ active, step, lang, reducedMotion 
           </ul>
         </div>
 
-        <div className={`pres-glass p-4 transition-opacity duration-500 ${step >= 2 ? 'opacity-100' : 'opacity-30'}`}>
+        <div className="pres-glass p-4">
           <div className="flex justify-between items-center mb-1.5">
             <strong className="text-sm text-white">Three services</strong>
             <span className="pres-pill">Shared fleet</span>

@@ -23,7 +23,7 @@ export const meta: SlideMeta = {
   notes: 'Clearly distinguish sourced benchmarks from design targets and finance-plan estimates.',
 };
 
-export default function SlideResearchStats({ active, step, lang, reducedMotion }: SlideProps) {
+export default function SlideResearchStats({ active, lang, reducedMotion }: SlideProps) {
   const c = copy[lang];
 
   return (
@@ -65,13 +65,13 @@ export default function SlideResearchStats({ active, step, lang, reducedMotion }
           ]}
         />
 
-        <div className={`transition-opacity duration-500 ${step >= 1 ? 'opacity-100' : 'opacity-30'}`}>
+        <div className="transition-opacity duration-500 opacity-100">
           <AnimatedLineChart
             title="Cost per acre scenario (shared fleet — ESTIMATE)"
             xLabel="Acres / month"
             yLabel="INR / acre"
             evidence="Estimate"
-            active={active && step >= 1}
+            active={active}
             reducedMotion={reducedMotion}
             series={[
               {
@@ -88,13 +88,13 @@ export default function SlideResearchStats({ active, step, lang, reducedMotion }
           />
         </div>
 
-        <div className={`transition-opacity duration-500 ${step >= 2 ? 'opacity-100' : 'opacity-30'}`}>
+        <div className="transition-opacity duration-500 opacity-100">
           <AnimatedBarChart
             title="F450 battery coverage scenario (ESTIMATE)"
             xLabel="Acres per LiPo pack"
             evidence="Estimate"
             sourceNote="Flight plan estimate"
-            active={active && step >= 2}
+            active={active}
             reducedMotion={reducedMotion}
             maxVal={8}
             data={[

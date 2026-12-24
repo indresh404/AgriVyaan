@@ -1,6 +1,7 @@
 import { AnimatedNumber } from '../components/AnimatedNumber';
 import { KenBurns } from '../components/KenBurns';
 import { SourceFooter } from '../components/SourceFooter';
+import { SurveyFilmstrip } from '../components/SurveyFilmstrip';
 import interviews from '../content/interviews.json';
 import type { SlideMeta, SlideProps } from '../types';
 
@@ -25,7 +26,7 @@ export const meta: SlideMeta = {
   notes: 'Show NSO income/debt numbers alongside our field interview observations without inventing farmer counts.',
 };
 
-export default function SlideFarmerProblems({ active, step, lang, reducedMotion }: SlideProps) {
+export default function SlideFarmerProblems({ active, lang, reducedMotion }: SlideProps) {
   const c = copy[lang];
   const nLabel = interviews.n ? `Based on ${interviews.n} farmer interviews (${interviews.district})` : `Field interview observations (${interviews.district})`;
 
@@ -68,22 +69,19 @@ export default function SlideFarmerProblems({ active, step, lang, reducedMotion 
       <div className="flex flex-col gap-2">
         <div className="text-xs font-semibold uppercase tracking-wider text-[var(--pres-accent)]">{nLabel}</div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {interviews.findings.map((f, idx) => {
-            const visible = step >= idx + 1;
-            return (
-              <div
-                key={f.id}
-                className={`pres-glass p-4 border-l-4 border-l-[var(--pres-accent-warm)] transition-all duration-500 ${
-                  visible ? 'opacity-100 translate-y-0' : 'opacity-20 translate-y-2'
-                }`}
-              >
-                <p className="text-base font-bold text-white m-0 mb-1.5">“{f.statement}”</p>
-                <p className="text-xs text-[var(--pres-text-muted)] m-0">{f.detail}</p>
-              </div>
-            );
-          })}
+          {interviews.findings.map((f) => (
+            <div
+              key={f.id}
+              className="pres-glass p-4 border-l-4 border-l-[var(--pres-accent-warm)]"
+            >
+              <p className="text-base font-bold text-white m-0 mb-1.5">“{f.statement}”</p>
+              <p className="text-xs text-[var(--pres-text-muted)] m-0">{f.detail}</p>
+            </div>
+          ))}
         </div>
       </div>
+
+      <SurveyFilmstrip variant="dark" heightClass="h-24" />
 
       <SourceFooter sources={meta.sources} extraNote="Global FAO figure is not India-specific" />
     </div>
