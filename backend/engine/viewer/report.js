@@ -219,12 +219,228 @@
     }
   }
 
+  function initAiSimulation() {
+    var pipeEl = document.getElementById("aisim-pipeline-data");
+    var detailEl = document.getElementById("aisim-detail");
+    var svgEl = document.getElementById("aisim-svg");
+    var playBtn = document.getElementById("aisim-play");
+    if (!pipeEl || !detailEl || !svgEl) return;
+
+    var payload;
+    try { payload = JSON.parse(pipeEl.textContent || "{}"); } catch (e) { return; }
+    var steps = payload.steps || [];
+    var activeStep = 0;
+    var playTimer = null;
+
+    function escH(s) {
+      return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) {
+        return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c];
+      });
+    }
+
+    function showStep(idx) {
+      activeStep = Math.max(0, Math.min(steps.length - 1, idx));
+      var nodes = svgEl.querySelectorAll(".aisim-node");
+      Array.prototype.forEach.call(nodes, function (n) {
+        var s = parseInt(n.getAttribute("data-step") || "0", 10);
+        if (s === activeStep) n.classList.add("active");
+        else n.classList.remove("active");
+      });
+      var st = steps[activeStep];
+      if (st) {
+        detailEl.innerHTML =
+          "<p><b>" + escH(st.title) + "</b></p>"
+          + "<p><b>What happens:</b> " + escH(st.what) + "</p>"
+          + "<p><b>Formula / rule:</b> <code>" + escH(st.formula) + "</code></p>"
+          + "<p><b>Measured in this run:</b> " + escH(st.measured) + "</p>";
+      }
+    }
+
+    Array.prototype.forEach.call(svgEl.querySelectorAll(".aisim-node"), function (n) {
+      n.addEventListener("click", function () {
+        if (playTimer) { clearInterval(playTimer); playTimer = null; if (playBtn) playBtn.textContent = "▶ Play live pipeline"; }
+        showStep(parseInt(n.getAttribute("data-step") || "0", 10));
+      });
+      n.addEventListener("keydown", function (ev) {
+        if (ev.key === "Enter" || ev.key === " ") {
+          ev.preventDefault();
+          showStep(parseInt(n.getAttribute("data-step") || "0", 10));
+        }
+      });
+    });
+
+    if (playBtn) {
+      playBtn.addEventListener("click", function () {
+        if (playTimer) {
+          clearInterval(playTimer);
+          playTimer = null;
+          playBtn.textContent = "▶ Play live pipeline";
+          return;
+        }
+        playBtn.textContent = "⏸ Pause pipeline";
+        showStep((activeStep + 1) % steps.length);
+        playTimer = setInterval(function () {
+          showStep((activeStep + 1) % steps.length);
+        }, 1600);
+      });
+    }
+    showStep(0);
+
+    // 2. Live 12-Month Field & Impact Simulation (runs offline in browser)
+    var ctrlEl = document.getElementById("aisim-controls");
+    var kpiEl = document.getElementById("aisim-kpis");
+    var chartEl = document.getElementById("aisim-charts");
+    if (!ctrlEl || !kpiEl || !chartEl) return;
+
+    var simParams = {
+      farmers: 500,
+      outbreak_pct: 18,
+      drone_avail_pct: 80,
+      adoption_pct: 70,
+      value_per_acre: 45000
+    };
+
+    var sliders = [
+      ["farmers", "Farmers in cluster", 100, 2000, 50, ""],
+      ["outbreak_pct", "Monthly outbreak risk", 5, 45, 1, "%"],
+      ["drone_avail_pct", "Drone availability", 20, 100, 5, "%"],
+      ["adoption_pct", "Target adoption rate", 15, 100, 5, "%"],
+      ["value_per_acre", "Crop value at risk", 15000, 90000, 2500, " INR"]
+    ];
+
+    ctrlEl.innerHTML = sliders.map(function (s) {
+      return '<div class="fwi-item"><label for="sim-' + s[0] + '"><span>' + s[1] + '</span><span id="sim-val-' + s[0] + '">' + simParams[s[0]] + s[5] + '</span></label>'
+           + '<input id="sim-' + s[0] + '" type="range" min="' + s[2] + '" max="' + s[3] + '" step="' + s[4] + '" value="' + simParams[s[0]] + '"></div>';
+    }).join("");
+
+    function seededRand(seed) {
+      var x = Math.sin(seed++) * 10000;
+      return x - Math.floor(x);
+    }
+
+    function runAndRenderSim() {
+      var n = simParams.farmers;
+      var outP = simParams.outbreak_pct / 100;
+      var drAvail = simParams.drone_avail_pct / 100;
+      var adopt = simParams.adoption_pct / 100;
+      var valAcre = simParams.value_per_acre;
+      var avgAcres = 1.8;
+      var spreadRate = 0.012;
+      var maxLoss = 0.45;
+      var tradCostPerAcre = 180;
+      var agriCostPerAcre = 99;
+
+      var tradDetSum = 0, agriDetSum = 0, countEvents = 0;
+      var cumTradLoss = 0, cumAgriLoss = 0, cumTradCost = 0, cumAgriCost = 0;
+      var monthlyTrad = [], monthlyAgri = [], monthlySaved = [];
+
+      for (var m = 1; m <= 12; m++) {
+        var adoptM = adopt / (1 + Math.exp(-0.55 * (m - 5)));
+        var mTradLoss = 0, mAgriLoss = 0, mTradCost = 0, mAgriCost = 0;
+        var subsetFarmers = Math.min(n, 200);
+        var scale = n / subsetFarmers;
+        for (var i = 0; i < subsetFarmers; i++) {
+          var r1 = seededRand(m * 1000 + i * 7 + 1);
+          var r2 = seededRand(m * 1000 + i * 13 + 3);
+          var hasOutbreak = r1 < outP;
+          var usesAgri = r2 < adoptM && (seededRand(i * 19 + 5) < drAvail);
+          var acres = avgAcres * (0.6 + seededRand(i * 29 + 11) * 0.9);
+          if (hasOutbreak) {
+            var tradDays = 10 + seededRand(m * 31 + i) * 11;
+            var agriDays = usesAgri ? (2.2 + seededRand(m * 41 + i) * 3.0) : tradDays;
+            tradDetSum += tradDays;
+            agriDetSum += agriDays;
+            countEvents++;
+            mTradLoss += acres * valAcre * Math.min(maxLoss, spreadRate * tradDays);
+            mAgriLoss += acres * valAcre * Math.min(maxLoss, spreadRate * agriDays);
+          }
+          mTradCost += acres * tradCostPerAcre * 0.35;
+          mAgriCost += acres * (usesAgri ? agriCostPerAcre : tradCostPerAcre * 0.35);
+        }
+        cumTradLoss += mTradLoss * scale;
+        cumAgriLoss += mAgriLoss * scale;
+        cumTradCost += mTradCost * scale;
+        cumAgriCost += mAgriCost * scale;
+        monthlyTrad.push(Math.round(cumTradLoss / 100000) / 10);
+        monthlyAgri.push(Math.round(cumAgriLoss / 100000) / 10);
+        monthlySaved.push(Math.round(((cumTradLoss + cumTradCost) - (cumAgriLoss + cumAgriCost)) / 100000) / 10);
+      }
+
+      var avgTrad = countEvents ? tradDetSum / countEvents : 14;
+      var avgAgri = countEvents ? agriDetSum / countEvents : 4.5;
+      var redPct = ((avgTrad - avgAgri) / Math.max(0.1, avgTrad)) * 100;
+      var avoided = Math.max(0, cumTradLoss - cumAgriLoss);
+      var netSavings = (cumTradLoss + cumTradCost) - (cumAgriLoss + cumAgriCost);
+
+      kpiEl.innerHTML =
+        '<div class="stat"><div class="k">Detection time</div><div class="v">' + avgAgri.toFixed(1) + ' d</div><div class="s">vs ' + avgTrad.toFixed(1) + ' d traditional (' + redPct.toFixed(0) + '% faster)</div></div>'
+        + '<div class="stat"><div class="k">Avoided crop loss</div><div class="v">₹' + (avoided / 100000).toFixed(2) + ' L</div><div class="s">12-month cluster projection</div></div>'
+        + '<div class="stat"><div class="k">Net savings</div><div class="v">₹' + (netSavings / 100000).toFixed(2) + ' L</div><div class="s">Avoided loss minus scan cost</div></div>'
+        + '<div class="stat"><div class="k">Simulated farmers</div><div class="v">' + n + '</div><div class="s">Seeded deterministic projection</div></div>';
+
+      // Render SVG 12-month cumulative loss comparison
+      var maxL = Math.max(1, monthlyTrad[11] || 1) * 1.1;
+      var W = 440, H = 190, pL = 42, pR = 14, pT = 22, pB = 26;
+      var pw = W - pL - pR, ph = H - pT - pB;
+      function pathFor(arr) {
+        return arr.map(function (v, idx) {
+          var x = pL + (idx / 11) * pw;
+          var y = pT + ph - (v / maxL) * ph;
+          return (idx === 0 ? "M" : "L") + x.toFixed(1) + " " + y.toFixed(1);
+        }).join(" ");
+      }
+      var lossSvg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="12-month cumulative crop loss comparison">'
+        + '<text x="' + pL + '" y="14" font-size="11" font-weight="700" fill="currentColor">Cumulative Crop Loss (INR Lakhs · lower is better)</text>'
+        + '<line x1="' + pL + '" y1="' + pT + '" x2="' + pL + '" y2="' + (pT + ph) + '" stroke="rgba(128,128,128,0.4)"/>'
+        + '<line x1="' + pL + '" y1="' + (pT + ph) + '" x2="' + (W - pR) + '" y2="' + (pT + ph) + '" stroke="rgba(128,128,128,0.4)"/>'
+        + '<path d="' + pathFor(monthlyTrad) + '" fill="none" stroke="#c0392b" stroke-width="2.5"/>'
+        + '<path d="' + pathFor(monthlyAgri) + '" fill="none" stroke="#16a34a" stroke-width="2.5"/>'
+        + '<text x="' + pL + '" y="' + (H - 6) + '" font-size="10" fill="currentColor">Month 1</text>'
+        + '<text x="' + (W - pR) + '" y="' + (H - 6) + '" text-anchor="end" font-size="10" fill="currentColor">Month 12</text>'
+        + '</svg>';
+
+      var maxS = Math.max(1, Math.max.apply(null, monthlySaved)) * 1.15;
+      var barSvg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="12-month cumulative net savings">'
+        + '<text x="' + pL + '" y="14" font-size="11" font-weight="700" fill="currentColor">Cumulative Net Savings (INR Lakhs)</text>'
+        + '<line x1="' + pL + '" y1="' + pT + '" x2="' + pL + '" y2="' + (pT + ph) + '" stroke="rgba(128,128,128,0.4)"/>'
+        + '<line x1="' + pL + '" y1="' + (pT + ph) + '" x2="' + (W - pR) + '" y2="' + (pT + ph) + '" stroke="rgba(128,128,128,0.4)"/>'
+        + monthlySaved.map(function (v, idx) {
+          var bw = pw / 12;
+          var bh = Math.max(1, (Math.max(0, v) / maxS) * ph);
+          var x = pL + idx * bw + bw * 0.15;
+          var y = pT + ph - bh;
+          return '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + (bw * 0.7).toFixed(1) + '" height="' + bh.toFixed(1) + '" fill="#2563eb" rx="2"/>';
+        }).join("")
+        + '<text x="' + pL + '" y="' + (H - 6) + '" font-size="10" fill="currentColor">M1</text>'
+        + '<text x="' + (W - pR) + '" y="' + (H - 6) + '" text-anchor="end" font-size="10" fill="currentColor">M12</text>'
+        + '</svg>';
+
+      chartEl.innerHTML =
+        '<div class="aisim-chart-card">' + lossSvg + '<div class="tiny">Red: Traditional manual scouting · Green: AgriVyaan</div></div>'
+        + '<div class="aisim-chart-card">' + barSvg + '<div class="tiny">Blue: Projected cumulative net savings (INR Lakhs)</div></div>';
+    }
+
+    sliders.forEach(function (s) {
+      var inp = document.getElementById("sim-" + s[0]);
+      if (inp) {
+        inp.addEventListener("input", function () {
+          simParams[s[0]] = parseFloat(inp.value);
+          var lbl = document.getElementById("sim-val-" + s[0]);
+          if (lbl) lbl.textContent = simParams[s[0]] + s[5];
+          runAndRenderSim();
+        });
+      }
+    });
+    runAndRenderSim();
+  }
+
   function boot() {
     initTheme();
     initSliders();
     initPrint();
     initTotop();
     initModesAndFusion();
+    initAiSimulation();
   }
 
   if (document.readyState === "loading") {

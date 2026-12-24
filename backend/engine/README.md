@@ -8,18 +8,27 @@ Offline-first crop analysis engine. Runs from command line, writes run artifacts
 cd "D:\college\PROJECTS\AGRIVYAAN PROJECT\AgriVyaan\backend"
 $env:PYTHONIOENCODING='utf-8'
 
-# 1) Analyze real inputs (offline-first)
-.\.venv\Scripts\python.exe -m engine.cli analyze
+# 1) Analyze real inputs (offline, online, or both — default: both)
+.\.venv\Scripts\python.exe -m engine.cli analyze --mode both
 
 # 2) Build/rebuild report for a run
 .\.venv\Scripts\python.exe -m engine.cli report --run engine\outputs\<run_id>
 
+# 2b) Print full AI data collection + processing breakdown & open report.html
+.\.venv\Scripts\python.exe -m engine.cli ai-report --open
+
 # 3) Open report
 start .\engine\outputs\<run_id>\report.html
 
-# 4) Optional local viewer server (offline)
+# 4) Optional local viewer server (localhost only, supports "Get live data")
 .\.venv\Scripts\python.exe -m engine.cli serve
 # open http://127.0.0.1:8765/
+
+# 5) Export sanitised assets to the web presentation
+.\.venv\Scripts\python.exe -m engine.cli export-web --run <run_id> --to ..\web_application\public\presentation
+
+# 6) Run engine tests
+.\.venv\Scripts\python.exe -m pytest engine\tests -q
 ```
 
 ## Main commands

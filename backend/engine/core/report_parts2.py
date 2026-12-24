@@ -398,6 +398,122 @@ def fusion_html(fusion: Dict[str, Any], weather: Dict[str, Any], soil_card: Opti
     return section("10c", "fusion", "Fusion priority breakdown", "".join(parts))
 
 
+def ai_simulation_html(
+    run: Dict[str, Any],
+    stage1: Dict[str, Any],
+    stage2: Dict[str, Any],
+    weather: Dict[str, Any],
+    fusion: Dict[str, Any],
+    causes: Dict[str, Any],
+) -> str:
+    s1 = stage1.get("summary") or {}
+    s2 = stage2.get("summary") or {}
+    qual = stage1.get("quality") or {}
+    cls = stage1.get("classes") or {}
+    top_zones = fusion.get("top_three") or []
+    top_z_txt = ", ".join(f"{z.get('zone_id')} ({fmt(z.get('priority'), 2)})" for z in top_zones) or "none"
+
+    parts: List[str] = []
+    parts.append(
+        '<p class="lead">Interactive end-to-end explanation of how the AgriVyaan AI engine processes this survey, '
+        'paired with a live 12-month field impact simulation. Runs 100% offline in this page.</p>'
+    )
+
+    # 1. Interactive AI Process Graph
+    parts.append('<h3>1. Live AI Processing Pipeline (Click any stage or press Play)</h3>')
+    parts.append(
+        '<div class="aisim-toolbar">'
+        '<button type="button" class="btn" id="aisim-play">▶ Play live pipeline</button>'
+        '<span class="tiny" id="aisim-step-status">Click any node below to inspect formulas and real values from this run.</span>'
+        '</div>'
+    )
+    parts.append(
+        '<div class="aisim-graph-wrap">'
+        '<svg class="aisim-svg" id="aisim-svg" viewBox="0 0 920 210" role="img" aria-label="Interactive AI processing pipeline graph">'
+        '<defs><marker id="aiarr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">'
+        '<path d="M0 1 L9 5 L0 9 Z" fill="#1c5b3b"/></marker></defs>'
+        '<path class="aisim-wire" d="M115 62 L150 62" marker-end="url(#aiarr)"/>'
+        '<path class="aisim-wire" d="M260 62 L295 62" marker-end="url(#aiarr)"/>'
+        '<path class="aisim-wire" d="M415 62 L450 62" marker-end="url(#aiarr)"/>'
+        '<path class="aisim-wire" d="M565 62 L600 62" marker-end="url(#aiarr)"/>'
+        '<path class="aisim-wire" d="M715 62 L750 62" marker-end="url(#aiarr)"/>'
+        '<path class="aisim-wire" d="M815 94 L815 128 L495 128" marker-end="url(#aiarr)"/>'
+        '<g class="aisim-node active" data-step="0" tabindex="0"><rect x="10" y="30" width="105" height="64" rx="8"/><text x="62" y="56" text-anchor="middle" font-weight="700">1. Inputs</text><text x="62" y="74" text-anchor="middle" font-size="10">Photo + KML</text></g>'
+        '<g class="aisim-node" data-step="1" tabindex="0"><rect x="155" y="30" width="105" height="64" rx="8"/><text x="207" y="56" text-anchor="middle" font-weight="700">2. Quality</text><text x="207" y="74" text-anchor="middle" font-size="10">Blur &amp; glare</text></g>'
+        '<g class="aisim-node" data-step="2" tabindex="0"><rect x="300" y="30" width="115" height="64" rx="8"/><text x="357" y="56" text-anchor="middle" font-weight="700">3. Stage 1</text><text x="357" y="74" text-anchor="middle" font-size="10">ExG / VARI / HSV</text></g>'
+        '<g class="aisim-node" data-step="3" tabindex="0"><rect x="455" y="30" width="110" height="64" rx="8"/><text x="510" y="56" text-anchor="middle" font-weight="700">4. Weak Areas</text><text x="510" y="74" text-anchor="middle" font-size="10">MAD clusters</text></g>'
+        '<g class="aisim-node" data-step="4" tabindex="0"><rect x="605" y="30" width="110" height="64" rx="8"/><text x="660" y="56" text-anchor="middle" font-weight="700">5. Stage 2</text><text x="660" y="74" text-anchor="middle" font-size="10">Spot tiles</text></g>'
+        '<g class="aisim-node" data-step="5" tabindex="0"><rect x="755" y="30" width="145" height="64" rx="8"/><text x="827" y="56" text-anchor="middle" font-weight="700">6. Context</text><text x="827" y="74" text-anchor="middle" font-size="10">Weather + Soil + Change</text></g>'
+        '<g class="aisim-node" data-step="6" tabindex="0"><rect x="330" y="102" width="160" height="58" rx="10"/><text x="410" y="127" text-anchor="middle" font-weight="700">7. Priority Fusion</text><text x="410" y="145" text-anchor="middle" font-size="10">Ranked zones &amp; guide</text></g>'
+        '</svg></div>'
+    )
+    parts.append('<div id="aisim-detail" class="evidence"></div>')
+
+    # Embed real run values for the JS pipeline explainer
+    import json as _json
+    ai_payload = {
+        "steps": [
+            {
+                "title": "1. Inputs & Georeference",
+                "what": "Reads full_crop image, close-ups, and crop.kml polygon; builds a local metre coordinate frame (origin at corner A).",
+                "formula": "Homography H maps image pixels to local metres; falls back to approximate rectangle if corners.json is absent.",
+                "measured": f"Mode: {s1.get('georef_mode', 'unknown')} · Position error: ±{fmt(s1.get('position_error_m'), 2)} m · Crop area: {fmt(s1.get('kml_area_m2'), 1)} m²",
+            },
+            {
+                "title": "2. Image Quality Gate",
+                "what": "Checks sharpness (Laplacian variance), brightness, and glare before any vegetation math runs.",
+                "formula": "blur_score = var(Laplacian(gray)); pass if blur >= threshold and glare <= max_glare (STARTING VALUES).",
+                "measured": f"Quality: {qual.get('label', 'unknown')} · Passed: {qual.get('passed', False)}",
+            },
+            {
+                "title": "3. Stage 1 Vegetation Indices & HSV Classes",
+                "what": "Computes Excess Green (ExG = 2G - R - B) and VARI per pixel, separates plants from soil, and classifies green, yellow, brown, and soil.",
+                "formula": "ExG = 2*G - R - B; VARI = (G - R) / (G + R - B + eps).",
+                "measured": f"Green: {fmt(cls.get('green_pct', s1.get('green_pct')), 1)}% · Yellow: {fmt(cls.get('yellow_pct'), 1)}% · Brown: {fmt(cls.get('brown_pct'), 1)}% · Soil: {fmt(cls.get('soil_pct'), 1)}%",
+            },
+            {
+                "title": "4. Weak-Area Clustering",
+                "what": "Aggregates pixels into 2 m × 2 m cells, finds cells significantly below crop median green %, and groups connected cells into ranked areas.",
+                "formula": "poor_cell = green < median - mad_k * MAD AND green < green_floor_pct (STARTING VALUES).",
+                "measured": f"Weak areas: {s1.get('poor_area_count', 0)} · Total weak area: {fmt(s1.get('poor_area_total_m2'), 2)} m² ({fmt(s1.get('poor_area_share_pct'), 2)}% of crop)",
+            },
+            {
+                "title": "5. Stage 2 Close-up Spot Candidates",
+                "what": "Scans close-up leaf photos for dark/brown lesion-like spot candidates and estimates visible affected share.",
+                "formula": "HSV dark/brown lesion mask + connected-component filtering; possible pattern only, not a lab diagnosis.",
+                "measured": f"Close-ups: {s2.get('closeup_count', 0)} · With spots: {s2.get('closeups_with_spots', 0)} · Total candidates: {s2.get('total_spots', 0)}",
+            },
+            {
+                "title": "6. Weather, Soil & Change Context",
+                "what": "Combines gridded Open-Meteo weather/ET0 balance, confirmed Soil Health Card baseline, and previous scan change from local.db.",
+                "formula": "Water balance = rain - ET0; humid hours = count(RH >= threshold); change = zone delta minus whole-crop delta.",
+                "measured": f"Weather: {weather.get('label', 'unknown')} · Causes evaluated: {len(causes.get('causes') or [])}",
+            },
+            {
+                "title": "7. Priority Fusion & Walk-through Map",
+                "what": "Fuses anomaly, change, weather risk, growth stage, neighbour alert, and recency into zone triage bands (escalate / review / monitor).",
+                "formula": "priority = clamp01(sum(weight_i * component_i)); outputs ranked walk-through targets.",
+                "measured": f"Top zones: {top_z_txt} · Run status: {run.get('status', 'unknown')}",
+            },
+        ]
+    }
+    ai_json_str = _json.dumps(ai_payload, ensure_ascii=False).replace("</", "<\\/")
+    parts.append(f'<script type="application/json" id="aisim-pipeline-data">{ai_json_str}</script>')
+
+    # 2. Live 12-Month Impact & Field Simulation
+    parts.append('<h3>2. Live 12-Month Field &amp; Impact Simulation <span class="badge warn">simulated projections, not field results</span></h3>')
+    parts.append('<div id="aisim-controls" class="fusion-whatif"></div>')
+    parts.append('<div id="aisim-kpis" class="grid cols-4" style="margin-top:12px"></div>')
+    parts.append('<div id="aisim-charts" class="grid cols-2" style="margin-top:12px"></div>')
+    parts.append(
+        '<div class="flag info" style="margin-top:10px"><b>Simulation assumptions:</b> '
+        'Same seeded conditions compare Traditional manual scouting vs AgriVyaan drone scan + targeted operator verification. '
+        'Includes missed detections, battery capacity limits, and operational cost. Projections only, not measured field outcomes.</div>'
+    )
+
+    return section("10d", "ai-sim", "AI Process Graph & Live Simulation", "".join(parts))
+
+
 # ---------------------------------------------------------------------------
 # models and real metrics
 # ---------------------------------------------------------------------------

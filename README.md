@@ -198,16 +198,42 @@ Until migration 002 is applied, `/v1/crops`, `/v1/suggestions` and crop writes r
 
 ### 2. Backend
 
-```bash
+### 2. Backend API (`backend/app`)
+
+**Windows (PowerShell):**
+```powershell
 cd backend
-python -m venv .venv
-# Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-copy .env.example .env   # fill JWT_SECRET, SUPABASE_URL, SUPABASE_SECRET_KEY, SARVAM_API_KEY
-uvicorn app.main:app --host 0.0.0.0 --port 8000
+# If .venv does not exist yet:
+# python -m venv .venv
+# .\.venv\Scripts\pip.exe install -r requirements.txt
+# Copy .env.example to .env and fill JWT_SECRET, SUPABASE_URL, SUPABASE_SECRET_KEY, SARVAM_API_KEY
+.\.venv\Scripts\uvicorn.exe app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-Health checks: `GET /health`, `GET /health/database`, `GET /health/config`, docs at `/docs`.
+**macOS / Linux:**
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env   # fill JWT_SECRET, SUPABASE_URL, SUPABASE_SECRET_KEY, SARVAM_API_KEY
+uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+```
+
+Health checks: `GET http://127.0.0.1:8000/health`, `/health/database`, `/health/config`, interactive docs at `http://127.0.0.1:8000/docs`.
+
+### 2b. Standalone AI Engine (`backend/engine`)
+
+Runs Stage 1, Stage 2, change detection, weather/ET0, fusion, walk-through map, and generates the self-contained `report.html`:
+
+```powershell
+cd backend
+$env:PYTHONIOENCODING='utf-8'
+.\.venv\Scripts\python.exe -m engine.cli analyze --mode both
+.\.venv\Scripts\python.exe -m engine.cli serve   # http://127.0.0.1:8765/
+```
+
+See [backend/engine/README.md](backend/engine/README.md) for `fetch-online`, `soil-ocr`, `export-web`, and `pytest` commands.
 
 ### 3. Flutter app configuration
 

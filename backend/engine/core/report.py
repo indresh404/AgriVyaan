@@ -160,6 +160,7 @@ def render_report(cfg, run_dir: Path) -> str:
     actions_sec = p2.actions_html(health)
     compare_sec = p2.compare_html(modes_compact.get("compare") or {})
     fusion_sec = p2.fusion_html(fusion, weather, soil_card, change, stage2, modes_compact.get("compare") or {})
+    ai_sim_sec = p2.ai_simulation_html(run, stage1, stage2, weather, fusion, causes)
     models_sec = p2.models_html(models if isinstance(models, list) else [], existing_metrics, new_metrics)
     sources_sec = p2.sources_html(run, health, weather, stage1, stage2, change, guide if isinstance(guide, dict) else None)
 
@@ -193,6 +194,7 @@ def render_report(cfg, run_dir: Path) -> str:
         "{{ACTIONS}}": actions_sec,
         "{{COMPARE}}": compare_sec,
         "{{FUSION}}": fusion_sec,
+        "{{AI_SIM}}": ai_sim_sec,
         "{{MODELS}}": models_sec,
         "{{SOURCES}}": sources_sec,
         "{{FOOT}}": p1.esc(foot),

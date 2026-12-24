@@ -308,6 +308,82 @@ def cmd_serve(args) -> int:
     return 0
 
 
+def cmd_ai_report(args) -> int:
+    import webbrowser
+    from .core import report as report_mod
+    from .core.util import read_json
+
+    cfg = load_config()
+    if args.run:
+        cand = Path(args.run)
+        run_dir = cand if cand.is_dir() and (cand / "run.json").is_file() else cfg.outputs_dir / args.run
+    else:
+        dirs = sorted(
+            [d for d in cfg.outputs_dir.iterdir() if d.is_dir() and (d / "run.json").is_file()],
+            key=lambda p: p.name,
+        )
+        if not dirs:
+            print("No runs found. Run: .\\.venv\\Scripts\\python.exe -m engine.cli analyze --mode both")
+            return 1
+        run_dir = dirs[-1]
+
+    if not (run_dir / "run.json").is_file():
+        print(f"Run not found or incomplete: {run_dir}")
+        return 1
+
+    run = read_json(run_dir / "run.json", {}) or {}
+    stage1 = read_json(run_dir / "stage1.json", {}) or {}
+    stage2 = read_json(run_dir / "stage2.json", {}) or {}
+    change = read_json(run_dir / "change.json", {}) or {}
+    weather = read_json(run_dir / "weather.json", {}) or {}
+    soil = read_json(run_dir / "soil.json", {}) or {}
+    fusion = read_json(run_dir / "fusion.json", {}) or {}
+    causes = read_json(run_dir / "causes.json", {}) or {}
+    health = read_json(run_dir / "health.json", {}) or {}
+
+    out_html = report_mod.build_report(cfg, run_dir)
+    s1 = stage1.get("summary") or {}
+    cls = stage1.get("classes") or {}
+    qual = stage1.get("quality") or {}
+    s2 = stage2.get("summary") or {}
+
+    print("=" * 72)
+    print(f"AGRIVYAAN AI PROCESSING & DATA COLLECTION REPORT — {run.get('run_id', run_dir.name)}")
+    print("=" * 72)
+    print(f"Status       : {run.get('status')} | Anchor: {run.get('anchor_date')} ({run.get('anchor_source')})")
+    print(f"Inputs       : {len(run.get('inputs') or [])} file(s) hashed (SHA-256)")
+    for inp in (run.get("inputs") or []):
+        print(f"  - {inp.get('role')}: {inp.get('file')} ({inp.get('origin')}, {inp.get('bytes')} bytes)")
+    print("-" * 72)
+    print("STAGE 1 · WHOLE-CROP DATA & VEGETATION ANALYSIS")
+    kml_area = (stage1.get("kml") or {}).get("area_m2") or s1.get("kml_area_m2")
+    print(f"  Georef     : {s1.get('georef_mode')} (±{s1.get('position_error_m')} m) · KML area {kml_area} m2")
+    print(f"  Quality    : {qual.get('label')} (passed={qual.get('passed')})")
+    print(f"  Cover      : Green {cls.get('green_pct', s1.get('green_pct'))}% | Yellow {cls.get('yellow_pct')}% | Brown {cls.get('brown_pct')}% | Soil {cls.get('soil_pct')}%")
+    print(f"  Weak areas : {s1.get('poor_area_count')} cluster(s), {s1.get('poor_area_total_m2')} m2 ({s1.get('poor_area_share_pct')}% of crop)")
+    print("-" * 72)
+    print("STAGE 2 · CLOSE-UP SPOT CANDIDATES")
+    print(f"  Close-ups  : {s2.get('closeup_count', 0)} · With spots: {s2.get('closeups_with_spots', 0)} · Candidates: {s2.get('total_spots', 0)} · Placed: {s2.get('placed_count', 0)}")
+    print("-" * 72)
+    print("CONTEXT · CHANGE, WEATHER, SOIL & PRIORITY FUSION")
+    print(f"  Change     : {(change.get('summary') or {}).get('label', change.get('label', 'not enough data'))}")
+    print(f"  Weather    : {weather.get('label')} · Water advice: {(weather.get('water_advice') or {}).get('action', 'unknown')}")
+    print(f"  Soil card  : {soil.get('status')}")
+    print(f"  Causes     : {len(causes.get('causes') or [])} possible cause(s) ({causes.get('reviewed_label')})")
+    print("  Top zones  :")
+    for z in (fusion.get("top_three") or []):
+        print(f"    - {z.get('zone_id')}: priority={z.get('priority')} [{z.get('band')}] — {', '.join(z.get('why') or [])}")
+    print("-" * 72)
+    summ = (health.get("summaries") or {}).get("en") or ""
+    if summ:
+        print(f"PLAIN SUMMARY: {summ}")
+    print(f"HTML REPORT  : {out_html}")
+    print("=" * 72)
+    if args.open:
+        webbrowser.open(out_html.resolve().as_uri())
+    return 0
+
+
 def cmd_export_web(args) -> int:
     from .core import export_web as ew
 
@@ -401,6 +477,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--host", default=None)
     p.add_argument("--port", type=int, default=None)
     p.set_defaults(func=cmd_serve)
+
+    p = sub.add_parser("ai-report", help="print full AI data collection & processing breakdown and rebuild/open report.html")
+    p.add_argument("--run", default=None, help="run id under outputs/ (default: latest run)")
+    p.add_argument("--open", action="store_true", help="open report.html in the default browser")
+    p.set_defaults(func=cmd_ai_report)
 
     p = sub.add_parser("export-web", help="export sanitised survey images and guide.json for web_application/public/presentation")
     p.add_argument("--run", required=True, help="run id under outputs/ or path to run folder")

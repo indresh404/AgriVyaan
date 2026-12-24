@@ -185,3 +185,17 @@ footer.foot { max-width: 1080px; margin: 0 auto; padding: 0 14px 30px; color: va
 .fusion-whatif { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; padding: 12px; border: 1px solid rgba(0,0,0,0.12); border-radius: 8px; }
 .fwi-item label { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; margin-bottom: 4px; }
 .fwi-item input[type="range"] { width: 100%; }
+
+
+/* AI Process Graph & Live Simulation */
+.aisim-toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 10px 0; }
+.aisim-graph-wrap { overflow-x: auto; margin: 10px 0; }
+.aisim-svg { width: 100%; max-width: 920px; height: auto; display: block; }
+.aisim-svg .aisim-node { cursor: pointer; }
+.aisim-svg .aisim-node rect { fill: rgba(28,91,59,0.08); stroke: rgba(28,91,59,0.45); stroke-width: 1.5; transition: fill 0.25s ease, stroke 0.25s ease, stroke-width 0.25s ease; }
+.aisim-svg .aisim-node.active rect { fill: rgba(28,91,59,0.24); stroke: #1c5b3b; stroke-width: 2.5; }
+.aisim-svg .aisim-node text { fill: currentColor; font-family: inherit; }
+.aisim-svg .aisim-wire { fill: none; stroke: #2b7a52; stroke-width: 2; stroke-dasharray: 6 6; animation: av-flow 2s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .aisim-svg .aisim-wire { animation: none; } }
+.aisim-chart-card { padding: 12px; border: 1px solid rgba(0,0,0,0.12); border-radius: 8px; }
+.aisim-chart-card svg { width: 100%; height: auto; display: block; }
