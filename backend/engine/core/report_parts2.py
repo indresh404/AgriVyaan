@@ -295,6 +295,110 @@ def actions_html(health: Dict[str, Any]) -> str:
 
 
 # ---------------------------------------------------------------------------
+# compare (offline vs online) & fusion
+# ---------------------------------------------------------------------------
+def compare_html(compare_data: Dict[str, Any]) -> str:
+    parts: List[str] = []
+    avail = bool(compare_data.get("available"))
+    changed = bool(compare_data.get("changed"))
+    parts.append(f'<p class="lead" id="compare-summary">{esc(compare_data.get("summary") or "Offline and online comparison.")}</p>')
+    if not avail:
+        parts.append('<div class="flag warn"><b>Online data unavailable.</b> Only the offline run is available in this report.</div>')
+    elif not changed:
+        parts.append('<div class="flag info"><b>No decision changed.</b> Online data did not change any decision for this survey.</div>')
+    else:
+        rows = compare_data.get("rows") or []
+        if rows:
+            trows = [[f'<b>{esc(r.get("field"))}</b>', esc(r.get("offline")), esc(r.get("online"))] for r in rows]
+            parts.append(table(["Output", "Offline", "Online"], trows))
+    ex = compare_data.get("changed_decision_example")
+    if isinstance(ex, dict):
+        parts.append('<div class="flag info"><b>Fusion changed a decision:</b> Zone <code>' + esc(ex.get("zone_id"))
+                     + f'</code> moved from rank {esc(ex.get("offline_rank"))} ({esc(ex.get("offline_band"))}) to rank '
+                     + f'{esc(ex.get("online_rank"))} ({esc(ex.get("online_band"))}).</div>')
+    return section("10b", "compare", "Offline vs Online Compare", "".join(parts))
+
+
+def fusion_html(fusion: Dict[str, Any], weather: Dict[str, Any], soil_card: Optional[Dict[str, Any]],
+                change: Dict[str, Any], stage2: Dict[str, Any], compare_data: Dict[str, Any]) -> str:
+    parts: List[str] = []
+    weights = fusion.get("weights") or {}
+    w_avail = (weather or {}).get("status") in ("ok", "partial")
+    c_avail = (change or {}).get("status") == "ok"
+    s_avail = bool(soil_card and isinstance(soil_card.get("values"), dict))
+    n_avail = bool((fusion.get("neighbour") or {}).get("available"))
+    sp_avail = bool((stage2.get("summary") or {}).get("placed_count"))
+
+    parts.append(f'<p class="lead">{badge("STARTING VALUES", "warn")} Priority combines aerial, change, weather, growth stage, soil and memory inputs. '
+                 f'{esc(fusion.get("note", ""))}</p>')
+
+    # 1. Inputs table
+    in_rows = [
+        ["Aerial anomaly", "Stage 1 photo", "Both", "Current scan", fmt(weights.get("anomaly"), 2), badge("active", "ok")],
+        ["Change since last scan", "local.db history", "Both", "Entered record", fmt(weights.get("change"), 2), badge("active" if c_avail else "unavailable", "ok" if c_avail else "warn")],
+        ["Weather risk", "Open-Meteo", "Online / cache", esc((weather or {}).get("fetched_at") or "unknown"), fmt(weights.get("weather"), 2), badge("active" if w_avail else "unavailable", "ok" if w_avail else "warn")],
+        ["Growth stage", "Crop calendar", "Both", "Sowing date", fmt(weights.get("stage"), 2), badge("active", "ok")],
+        ["Soil-card prior", "Entered card", "Both", "Baseline", "Prior only", badge("active" if s_avail else "not entered", "ok" if s_avail else "warn")],
+        ["Spot memory", "Stage 2 / memory", "Both", "180-day window", fmt(weights.get("days_since_checked"), 2), badge("active" if sp_avail else "baseline", "info")],
+        ["Neighbour alert", "neighbours.json", "Offline local", "Simulated local", fmt(weights.get("neighbour"), 2), badge("simulated" if n_avail else "unavailable", "warn")],
+    ]
+    parts.append("<h3>Fusion inputs</h3>")
+    parts.append(table(["Input", "Source", "Availability", "Freshness", "Weight (STARTING VALUE)", "State"], in_rows, num_cols=(4,)))
+
+    # 2. Animated flow diagram (inline SVG, offline)
+    parts.append("<h3>Fusion data flow</h3>")
+    parts.append(
+        '<div class="fusion-flow-wrap">'
+        '<svg class="fusion-flow-svg" viewBox="0 0 760 190" role="img" aria-label="Fusion inputs flowing to zone priority and actions">'
+        '<defs><marker id="farr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L9 5 L0 9 Z" fill="currentColor"/></marker></defs>'
+        '<g class="fn-node"><rect x="14" y="14" width="150" height="32" rx="6"/><text x="89" y="34" text-anchor="middle">Aerial anomaly</text></g>'
+        '<g class="fn-node ' + ("" if c_avail else "fn-muted") + '"><rect x="14" y="54" width="150" height="32" rx="6"/><text x="89" y="74" text-anchor="middle">Change vs last</text></g>'
+        '<g class="fn-node ' + ("" if w_avail else "fn-muted") + '" id="fn-weather"><rect x="14" y="94" width="150" height="32" rx="6"/><text x="89" y="114" text-anchor="middle">Weather risk</text></g>'
+        '<g class="fn-node"><rect x="14" y="134" width="150" height="32" rx="6"/><text x="89" y="154" text-anchor="middle">Stage &amp; memory</text></g>'
+        '<path class="fn-wire" d="M164 30 C220 30, 220 95, 280 95" marker-end="url(#farr)"/>'
+        '<path class="fn-wire ' + ("" if c_avail else "fn-muted") + '" d="M164 70 C220 70, 220 95, 280 95" marker-end="url(#farr)"/>'
+        '<path class="fn-wire ' + ("" if w_avail else "fn-muted") + '" d="M164 110 C220 110, 220 95, 280 95" marker-end="url(#farr)"/>'
+        '<path class="fn-wire" d="M164 150 C220 150, 220 95, 280 95" marker-end="url(#farr)"/>'
+        '<g class="fn-core"><rect x="284" y="64" width="160" height="62" rx="10"/><text x="364" y="91" text-anchor="middle" font-weight="700">Priority Fusion</text><text x="364" y="110" text-anchor="middle" font-size="11">sum(weight * input)</text></g>'
+        '<path class="fn-wire" d="M444 95 L516 95" marker-end="url(#farr)"/>'
+        '<g class="fn-node"><rect x="520" y="64" width="105" height="62" rx="8"/><text x="572" y="91" text-anchor="middle" font-weight="700">Zone Rank</text><text x="572" y="110" text-anchor="middle" font-size="11">Escalate/Review</text></g>'
+        '<path class="fn-wire" d="M625 95 L662 95" marker-end="url(#farr)"/>'
+        '<g class="fn-node"><rect x="666" y="64" width="84" height="62" rx="8"/><text x="708" y="91" text-anchor="middle" font-weight="700">Actions</text><text x="708" y="110" text-anchor="middle" font-size="11">Walk-through</text></g>'
+        '</svg></div>'
+    )
+
+    # 3. Per-zone stacked bars + why top zone is first
+    zones = fusion.get("zones") or []
+    parts.append("<h3>Per-zone priority breakdown</h3>")
+    parts.append('<div id="fusion-bars" class="fusion-bars"></div>')
+    top = (fusion.get("top_three") or [])
+    if top:
+        parts.append('<div class="grid cols-3" id="fusion-why-cards">')
+        for idx, z in enumerate(top, start=1):
+            why = "; ".join(str(x) for x in (z.get("why") or [])[:3])
+            parts.append(f'<div class="stat"><div class="k">#{idx} · {esc(z.get("zone_id"))} ({esc(z.get("band"))})</div>'
+                         f'<div class="s">Priority <b>{fmt(z.get("priority"), 3)}</b> — {esc(why)}</div></div>')
+        parts.append("</div>")
+
+    # 4. Rank comparison offline vs online
+    shifts = compare_data.get("rank_shifts") or []
+    if shifts:
+        srows = []
+        for r in shifts[:12]:
+            sh = int(r.get("shift") or 0)
+            arrow = f"↑ {sh}" if sh > 0 else (f"↓ {abs(sh)}" if sh < 0 else "—")
+            srows.append([f'<b>{esc(r.get("zone_id"))}</b>', esc(r.get("offline_rank")), esc(r.get("online_rank")), arrow, esc(r.get("offline_band")), esc(r.get("online_band"))])
+        parts.append("<h3>Rank comparison (offline vs online)</h3>")
+        parts.append(table(["Zone", "Offline rank", "Online rank", "Shift", "Offline band", "Online band"], srows, num_cols=(1, 2)))
+
+    # 5. What-if weights exploration (interactive JS)
+    parts.append('<h3>What-if weights <span class="badge warn">exploration, not saved</span></h3>')
+    parts.append('<div id="fusion-whatif" class="fusion-whatif"></div>')
+
+    return section("10c", "fusion", "Fusion priority breakdown", "".join(parts))
+
+
+# ---------------------------------------------------------------------------
 # models and real metrics
 # ---------------------------------------------------------------------------
 def _metric_rows(data: Any, prefix: str = "") -> List[List[str]]:

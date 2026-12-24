@@ -1,0 +1,24 @@
+{
+  "n": null,
+  "district": "Pratapgarh, Uttar Pradesh",
+  "crop": "Potato",
+  "date": "",
+  "findings": [
+    {
+      "id": "spray_whole_crop",
+      "statement": "They spray the whole crop when spots appear in one corner.",
+      "detail": "Without a zone map, farmers treat healthy rows alongside stressed rows."
+    },
+    {
+      "id": "water_by_guess",
+      "statement": "They water by guess or fixed calendar days.",
+      "detail": "No local soil-moisture or ET0 balance guides when to wait or irrigate."
+    },
+    {
+      "id": "call_known_person",
+      "statement": "They call a known input dealer or neighbour first.",
+      "detail": "Advice is verbal and local, not backed by a crop-wide visual check."
+    }
+  ],
+  "quotes": []
+}

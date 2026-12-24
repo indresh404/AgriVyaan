@@ -123,6 +123,14 @@ def make_handler(cfg):
         # -- POST ------------------------------------------------------------
         def do_POST(self) -> None:  # noqa: N802
             parsed = urlparse(self.path)
+            if parsed.path == "/api/refresh-online":
+                try:
+                    from ..core import pipeline as pipeline_mod
+                    res = pipeline_mod.fetch_online(cfg, include_geocode=True)
+                    self._json(200 if res.get("status") in ("ok", "partial") else 503, res)
+                except Exception as exc:  # noqa: BLE001
+                    self._json(500, {"status": "failed", "error": f"{type(exc).__name__}: {exc}"})
+                return
             if parsed.path != "/api/soil-confirm":
                 self._json(404, {"error": "unknown endpoint"})
                 return

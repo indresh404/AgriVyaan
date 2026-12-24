@@ -100,7 +100,41 @@ def render_report(cfg, run_dir: Path) -> str:
     models = _read(run_dir, "models.json", [])
     records = _read(run_dir, "records.json", {})
     guide = _read(run_dir, "guide.json", {})
+    fusion = _read(run_dir, "fusion.json", {})
+    modes = _read(run_dir, "modes.json", {})
+    compare_data = _read(run_dir, "compare.json", {})
     soil_card = soil.get("soil_card") if isinstance(soil, dict) else None
+
+    if not modes:
+        modes = {
+            "default_mode": "online" if weather.get("status") in ("ok", "partial") else "offline",
+            "offline": {"status": "ok", "weather": weather, "fusion": fusion, "causes": causes, "health": health},
+            "online": {"status": "ok" if weather.get("status") in ("ok", "partial") else "unavailable", "weather": weather, "fusion": fusion, "causes": causes, "health": health},
+            "compare": compare_data or {"available": False, "changed": False, "summary": "Offline run only."},
+        }
+    modes_compact = {
+        "run_id": run.get("run_id", run_dir.name),
+        "default_mode": modes.get("default_mode", "offline"),
+        "offline": {
+            "status": (modes.get("offline") or {}).get("status", "ok"),
+            "weather_age_hours": ((modes.get("offline") or {}).get("weather") or {}).get("age_hours"),
+            "weather_fetched_at": ((modes.get("offline") or {}).get("weather") or {}).get("fetched_at"),
+            "weather_status": ((modes.get("offline") or {}).get("weather") or {}).get("status"),
+            "fusion": (modes.get("offline") or {}).get("fusion") or fusion,
+        },
+        "online": {
+            "status": (modes.get("online") or {}).get("status", "unavailable"),
+            "reason": (modes.get("online") or {}).get("reason"),
+            "last_cached_at": (modes.get("online") or {}).get("last_cached_at"),
+            "weather_age_hours": ((modes.get("online") or {}).get("weather") or {}).get("age_hours"),
+            "weather_fetched_at": ((modes.get("online") or {}).get("weather") or {}).get("fetched_at"),
+            "weather_status": ((modes.get("online") or {}).get("weather") or {}).get("status"),
+            "fusion": (modes.get("online") or {}).get("fusion") or fusion,
+        },
+        "compare": compare_data or modes.get("compare") or {},
+    }
+    import json as _json
+    modes_json_str = _json.dumps(modes_compact, ensure_ascii=False).replace("</", "<\\/")
 
     existing_metrics, new_metrics = load_metric_files(cfg)
 
@@ -124,6 +158,8 @@ def render_report(cfg, run_dir: Path) -> str:
     soil_sec = p2.soil_html(soil_card, soil.get("summary") if isinstance(soil, dict) else None)
     causes_sec = p2.causes_html(causes)
     actions_sec = p2.actions_html(health)
+    compare_sec = p2.compare_html(modes_compact.get("compare") or {})
+    fusion_sec = p2.fusion_html(fusion, weather, soil_card, change, stage2, modes_compact.get("compare") or {})
     models_sec = p2.models_html(models if isinstance(models, list) else [], existing_metrics, new_metrics)
     sources_sec = p2.sources_html(run, health, weather, stage1, stage2, change, guide if isinstance(guide, dict) else None)
 
@@ -155,9 +191,12 @@ def render_report(cfg, run_dir: Path) -> str:
         "{{SOIL}}": soil_sec,
         "{{CAUSES}}": causes_sec,
         "{{ACTIONS}}": actions_sec,
+        "{{COMPARE}}": compare_sec,
+        "{{FUSION}}": fusion_sec,
         "{{MODELS}}": models_sec,
         "{{SOURCES}}": sources_sec,
         "{{FOOT}}": p1.esc(foot),
+        "{{MODES_JSON}}": modes_json_str,
     }
     doc = template
     for key, value in tokens.items():

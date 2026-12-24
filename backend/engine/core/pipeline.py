@@ -219,6 +219,50 @@ def _weather_missing(cfg, *, anchor_date: str, last_water: Optional[str], error:
 # ---------------------------------------------------------------------------
 # main analysis
 # ---------------------------------------------------------------------------
+def _compute_mode_bundle(
+    cfg,
+    *,
+    run_dir: Path,
+    stage1: Dict[str, Any],
+    stage2: Dict[str, Any],
+    change: Dict[str, Any],
+    weather: Dict[str, Any],
+    soil_card: Optional[Dict[str, Any]],
+    stage: Dict[str, Any],
+    last_checked_iso: Optional[str],
+    anc_dt: str,
+    neighbours_path: Optional[Path],
+    model_status: List[Dict[str, Any]],
+    base_inputs: List[Dict[str, Any]],
+    build_guide: bool = True,
+) -> Dict[str, Any]:
+    fusion = fusion_mod.compute_fusion(
+        cfg, stage1=stage1, change=change, weather=weather, stage=stage,
+        last_checked_iso=last_checked_iso, anchor_iso=anc_dt,
+        neighbours_path=neighbours_path,
+    )
+    ctx = causes_mod.build_context(weather=weather, soil=soil_card, stage=stage, stage2=stage2, stage1=stage1, change=change)
+    causes = causes_mod.evaluate_rules(cfg, ctx)
+    health = health_mod.build_health(
+        cfg, stage1=stage1, stage2=stage2, change=change, weather=weather, soil=soil_card,
+        fusion=fusion, causes=causes, stage=stage, model_status=model_status, data_sources=base_inputs,
+    )
+    guide_data: Dict[str, Any] = {}
+    if build_guide:
+        try:
+            guide_data = guide_mod.build_targets(cfg, run_dir, stage1, stage2, causes, weather)
+        except Exception:  # noqa: BLE001
+            guide_data = {}
+    return {
+        "status": "ok",
+        "weather": weather,
+        "fusion": fusion,
+        "causes": causes,
+        "health": health,
+        "guide": guide_data,
+    }
+
+
 def analyze(
     cfg,
     *,
@@ -230,8 +274,12 @@ def analyze(
     anchor_override: Optional[str] = None,
     write_report: bool = True,
     probe: bool = True,
+    mode: str = "both",
 ) -> Dict[str, Any]:
-    """Run the full offline analysis and write outputs/<run_id>/."""
+    """Run the analysis pipeline in ``offline``, ``online``, or ``both`` mode and write outputs/<run_id>/."""
+    mode = (mode or "both").lower()
+    if mode not in ("offline", "online", "both"):
+        raise ValueError(f"invalid mode {mode!r}; expected offline, online, or both")
     now = now or now_utc()
     started_at = now.replace(microsecond=0).isoformat()
     rid = run_id or _new_run_id(now)
@@ -433,32 +481,89 @@ def analyze(
 
         with timer.step("fusion", "Zone priority fusion (STARTING VALUE weights)") as st:
             anc_dt = datetime.combine(anchor_d, datetime.min.time(), tzinfo=timezone.utc).isoformat()
-            fusion = fusion_mod.compute_fusion(
-                cfg, stage1=stage1, change=change, weather=weather, stage=stage,
-                last_checked_iso=last_checked_iso, anchor_iso=anc_dt,
-                neighbours_path=resolved.get("neighbours_path") if resolved.get("neighbours_file") else None,
+            model_status = model_inference.all_model_status(cfg)
+            n_path = resolved.get("neighbours_path") if resolved.get("neighbours_file") else None
+            offline_bundle = _compute_mode_bundle(
+                cfg, run_dir=run_dir, stage1=stage1, stage2=stage2, change=change,
+                weather=weather, soil_card=soil_card, stage=stage,
+                last_checked_iso=last_checked_iso, anc_dt=anc_dt,
+                neighbours_path=n_path, model_status=model_status, base_inputs=base_inputs,
+                build_guide=False,
             )
+            fusion = offline_bundle["fusion"]
             top = ", ".join(f"{z['zone_id']}" for z in fusion.get("top_three") or [])
             timer.mark(st, counts={"zones": len(fusion.get("zones") or [])}, detail=f"top zones: {top or 'none'}; neighbour data: {'yes (simulated local)' if (fusion.get('neighbour') or {}).get('available') else 'none'}")
 
         with timer.step("causes", "Evaluate possible-cause rules (not reviewed)") as st:
-            ctx = causes_mod.build_context(weather=weather, soil=soil_card, stage=stage, stage2=stage2, stage1=stage1, change=change)
-            causes = causes_mod.evaluate_rules(cfg, ctx)
+            causes = offline_bundle["causes"]
             timer.mark(st, counts={"causes": len(causes.get("causes") or [])},
                        detail=f"{len(causes.get('causes') or [])} possible cause(s); {causes.get('reviewed_label')}")
 
         with timer.step("health", "Build crop health card, summaries and readability") as st:
-            model_status = model_inference.all_model_status(cfg)
-            health = health_mod.build_health(
-                cfg, stage1=stage1, stage2=stage2, change=change, weather=weather, soil=soil_card,
-                fusion=fusion, causes=causes, stage=stage, model_status=model_status, data_sources=base_inputs,
-            )
+            health = offline_bundle["health"]
             summ = health.get("summaries") or {}
             timer.mark(st, counts={"next_steps": len(health.get("next_steps") or []),
                                    "fog": (summ.get("readability_en") or {}).get("gunning_fog")},
                        detail=f"English Fog {(summ.get('readability_en') or {}).get('gunning_fog')}; longest sentence {summ.get('en_max_words_in_sentence')} words; sentence limit ok: {summ.get('sentence_limit_ok')}")
             if summ and not summ.get("sentence_limit_ok"):
                 partial_reasons.append("summary sentence length exceeded the limit")
+
+        # -- optional online pass when mode is online or both --------------------
+        online_bundle: Dict[str, Any] = {
+            "status": "unavailable",
+            "reason": "not requested (offline mode)",
+            "last_cached_at": weather.get("fetched_at"),
+        }
+        if mode in ("online", "both"):
+            if network_mod.offline_only(cfg) or offline_probe:
+                online_bundle = {
+                    "status": "unavailable",
+                    "reason": "OFFLINE_ONLY or offline probe enabled",
+                    "last_cached_at": weather.get("fetched_at"),
+                }
+            elif probe_res.get("reachable"):
+                try:
+                    if lat is not None and lon is not None:
+                        weather_mod.fetch_online(cfg, float(lat), float(lon), anchor_iso, now=now)
+                    on_weather = weather_mod.build_weather_context(
+                        cfg, lat=float(lat), lon=float(lon), anchor_date=anchor_iso,
+                        last_watering_date=last_watering, now=now,
+                    )
+                    on_weather["now"] = now.replace(microsecond=0).isoformat()
+                    online_bundle = _compute_mode_bundle(
+                        cfg, run_dir=run_dir, stage1=stage1, stage2=stage2, change=change,
+                        weather=on_weather, soil_card=soil_card, stage=stage,
+                        last_checked_iso=last_checked_iso, anc_dt=anc_dt,
+                        neighbours_path=n_path, model_status=model_status, base_inputs=base_inputs,
+                        build_guide=False,
+                    )
+                    if mode == "online":
+                        weather = online_bundle["weather"]
+                        fusion = online_bundle["fusion"]
+                        causes = online_bundle["causes"]
+                        health = online_bundle["health"]
+                except Exception as exc:  # noqa: BLE001
+                    online_bundle = {
+                        "status": "unavailable",
+                        "reason": f"{type(exc).__name__}: {exc}",
+                        "last_cached_at": weather.get("fetched_at"),
+                    }
+            else:
+                online_bundle = {
+                    "status": "unavailable",
+                    "reason": "network unreachable; using last cached data",
+                    "last_cached_at": weather.get("fetched_at"),
+                }
+
+        from . import compare as compare_mod
+        compare_data = compare_mod.compute_compare(offline_bundle, online_bundle)
+        modes_payload = {
+            "requested_mode": mode,
+            "default_mode": "online" if (mode in ("online", "both") and online_bundle.get("status") == "ok") else "offline",
+            "offline": offline_bundle,
+            "online": online_bundle,
+            "compare": compare_data,
+        }
 
         # -- write run JSON files ------------------------------------------------
         with timer.step("write_outputs", "Write run JSON files (stage 1, stage 2, change, weather, soil, fusion, causes, health, models)") as st:
@@ -477,7 +582,9 @@ def analyze(
                 {k: v for k, v in m.items() if k != "metrics"} for m in model_status
             ])
             write_json(run_dir / "config_used.json", cfg.public_snapshot())
-            timer.mark(st, counts={"files": 13})
+            write_json(run_dir / "modes.json", modes_payload)
+            write_json(run_dir / "compare.json", compare_data)
+            timer.mark(st, counts={"files": 15})
 
         status = "partial" if partial_reasons else "complete"
         net = {

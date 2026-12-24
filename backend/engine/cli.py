@@ -27,6 +27,7 @@ def cmd_analyze(args) -> int:
         cfg, run_id=args.run_id, inputs_dir=Path(args.inputs) if args.inputs else None,
         outputs_dir=Path(args.outputs) if args.outputs else None, offline_probe=bool(args.offline_probe),
         anchor_override=args.anchor, write_report=not args.no_report, probe=not args.no_probe,
+        mode=getattr(args, "mode", "both"),
     )
     run_dir: Path = res["run_dir"]
     if args.json:
@@ -307,6 +308,26 @@ def cmd_serve(args) -> int:
     return 0
 
 
+def cmd_export_web(args) -> int:
+    from .core import export_web as ew
+
+    cfg = load_config()
+    cand = Path(args.run)
+    run_dir = cand if cand.is_dir() and (cand / "run.json").is_file() else cfg.outputs_dir / args.run
+    if not (run_dir / "run.json").is_file():
+        print(f"run not found or incomplete: {run_dir}")
+        return 1
+    to_dir = Path(args.to)
+    if not to_dir.is_absolute():
+        to_dir = (cfg.engine_dir.parent.parent / to_dir).resolve() if str(to_dir).startswith("web") else to_dir.resolve()
+    res = ew.export_web(cfg, run_dir, to_dir)
+    if args.json:
+        print(json.dumps(res, indent=2))
+    else:
+        print(f"exported presentation assets to {res['to_dir']} ({res['images']} images, {res['checksum_files']} checksummed files)")
+    return 0
+
+
 # ---------------------------------------------------------------------------
 # parser
 # ---------------------------------------------------------------------------
@@ -321,6 +342,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--anchor", default=None, help="as-of anchor date YYYY-MM-DD (default: survey_date in crop.json else run date)")
     p.add_argument("--offline-probe", action="store_true", help="skip the short network probe and mark the run offline")
     p.add_argument("--no-probe", action="store_true", help="do not probe the network at all")
+    p.add_argument("--mode", default="both", choices=["offline", "online", "both"], help="run offline, online, or both modes (default: both)")
     p.add_argument("--no-report", action="store_true")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_analyze)
@@ -379,6 +401,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--host", default=None)
     p.add_argument("--port", type=int, default=None)
     p.set_defaults(func=cmd_serve)
+
+    p = sub.add_parser("export-web", help="export sanitised survey images and guide.json for web_application/public/presentation")
+    p.add_argument("--run", required=True, help="run id under outputs/ or path to run folder")
+    p.add_argument("--to", default="web_application/public/presentation", help="destination folder")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_export_web)
     return ap
 
 

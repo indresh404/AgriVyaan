@@ -1,0 +1,134 @@
+:root {
+  --pres-bg: #08120c;
+  --pres-bg-elevated: #0f1f15;
+  --pres-surface: rgba(18, 36, 25, 0.72);
+  --pres-surface-strong: rgba(20, 42, 29, 0.92);
+  --pres-border: rgba(154, 219, 173, 0.16);
+  --pres-border-strong: rgba(154, 219, 173, 0.34);
+
+  --pres-text: #f3f7f2;
+  --pres-text-muted: #b6c8b9;
+  --pres-text-subtle: #88a08e;
+
+  --pres-accent: #74d987;
+  --pres-accent-warm: #f2b84b;
+  --pres-accent-earth: #c88a4b;
+  --pres-danger: #f06d5b;
+  --pres-info: #5bb8f5;
+
+  --pres-font-display: "Space Grotesk", "Noto Sans Devanagari", system-ui, sans-serif;
+  --pres-font-body: "Inter", "Noto Sans Devanagari", system-ui, sans-serif;
+
+  --pres-h1: clamp(2.1rem, 4.2vw, 4.4rem);
+  --pres-h2: clamp(1.55rem, 2.7vw, 2.75rem);
+  --pres-h3: clamp(1.1rem, 1.5vw, 1.5rem);
+  --pres-body: clamp(0.92rem, 1.1vw, 1.12rem);
+  --pres-stat: clamp(2rem, 3.6vw, 3.7rem);
+  --pres-small: clamp(0.74rem, 0.85vw, 0.86rem);
+
+  --pres-radius: 16px;
+  --pres-radius-sm: 10px;
+}
+
+.pres-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(1200px 700px at 80% 10%, rgba(56, 138, 82, 0.18), transparent 60%),
+              radial-gradient(900px 600px at 10% 90%, rgba(200, 138, 75, 0.12), transparent 55%),
+              var(--pres-bg);
+  color: var(--pres-text);
+  font-family: var(--pres-font-body);
+  font-size: var(--pres-body);
+  line-height: 1.5;
+  overflow: hidden;
+  user-select: none;
+}
+
+.pres-root .tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.pres-glass {
+  background: var(--pres-surface);
+  border: 1px solid var(--pres-border);
+  border-radius: var(--pres-radius);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.36);
+}
+
+.pres-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: var(--pres-small);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  border: 1px solid var(--pres-border);
+  background: rgba(116, 217, 135, 0.1);
+  color: var(--pres-accent);
+}
+
+.pres-pill.warm {
+  background: rgba(242, 184, 75, 0.14);
+  border-color: rgba(242, 184, 75, 0.34);
+  color: var(--pres-accent-warm);
+}
+
+.pres-pill.info {
+  background: rgba(91, 184, 245, 0.14);
+  border-color: rgba(91, 184, 245, 0.34);
+  color: var(--pres-info);
+}
+
+.pres-stage-frame {
+  position: relative;
+  width: min(100vw, calc(100vh * 16 / 9));
+  height: min(100vh, calc(100vw * 9 / 16));
+  margin: auto;
+  padding: clamp(18px, 3vw, 48px) clamp(20px, 3.6vw, 56px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-sizing: border-box;
+}
+
+@media (max-width: 640px) {
+  .pres-stage-frame {
+    width: 100vw;
+    height: 100vh;
+    padding: 16px 16px 64px;
+    overflow-y: auto;
+  }
+}
+
+.pres-source-footer {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--pres-border);
+  font-size: 0.74rem;
+  color: var(--pres-text-subtle);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+@media print {
+  .pres-root {
+    background: #ffffff !important;
+    color: #111813 !important;
+    overflow: visible !important;
+    height: auto !important;
+  }
+  .pres-controls-bar, .pres-laser-canvas, .pres-notes-drawer {
+    display: none !important;
+  }
+  .pres-stage-frame {
+    page-break-after: always;
+    width: 100% !important;
+    height: auto !important;
+  }
+}

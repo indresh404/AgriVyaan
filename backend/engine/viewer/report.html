@@ -34,14 +34,25 @@
       <a href="#soil">Soil</a>
       <a href="#causes">Possible causes</a>
       <a href="#actions">What to do</a>
+      <a href="#compare">Compare</a>
+      <a href="#fusion">Fusion</a>
       <a href="#models">Models</a>
       <a href="#sources">Sources</a>
     </nav>
     <div class="controls">
+      <div class="mode-switch" role="group" aria-label="Analysis mode">
+        <button class="btn mode-btn" type="button" data-mode="offline">Offline</button>
+        <button class="btn mode-btn" type="button" data-mode="online">Online</button>
+        <button class="btn mode-btn" type="button" data-mode="compare">Compare</button>
+      </div>
+      <span class="badge" id="net-indicator">Offline</span>
+      <span class="badge" id="data-age-chip">Age: —</span>
+      <button class="btn" id="live-data-btn" type="button">Get live data</button>
       <button class="btn" id="theme-btn" type="button" aria-label="Theme: auto">Theme: auto</button>
       <button class="btn" id="print-btn" type="button" aria-label="Print report">Print</button>
     </div>
   </div>
+  <div id="live-data-msg" class="live-msg hidden" role="status"></div>
 </header>
 <main>
 {{HEADER}}
@@ -56,12 +67,15 @@
 {{SOIL}}
 {{CAUSES}}
 {{ACTIONS}}
+{{COMPARE}}
+{{FUSION}}
 {{MODELS}}
 {{SOURCES}}
 </main>
 <footer class="foot">
   <p>{{FOOT}}</p>
 </footer>
+<script type="application/json" id="report-modes-data">{{MODES_JSON}}</script>
 <script>
 {{JS}}
 </script>

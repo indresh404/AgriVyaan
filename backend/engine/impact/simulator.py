@@ -221,7 +221,7 @@ def run_simulation(params: Dict[str, Any]) -> Dict[str, Any]:
             "savings_inr": "(traditional_loss + traditional_cost) - (agri_loss + agri_cost).",
             "coverage_pct": "Cumulative inspected/scanned coverage over 12 months (simulated).",
             "spread_index": "Average relative spread at detection (0-100) from undetected days / max loss window.",
-            "uncertainty": "P10-P90 from bootstrap of monthly net savings (200 resamples)."
+            "uncertainty": "P10-P90 from bootstrap of monthly net savings (200 draws)."
         },
         "kpis": {
             "total_farmers": n,
