@@ -91,15 +91,15 @@ export default function SlideMethodology({ active, step, mode, lang, reducedMoti
                 <li><strong className="text-white">Boundary:</strong> KML polygon + local metre frame for repeatable zone mapping.</li>
               </ul>
             </div>
-            <div className="md:col-span-6 h-[240px] md:h-[300px] pres-glass p-2 overflow-hidden">
-              <img src="/presentation/survey/full_crop.webp" alt="Full crop survey photo" className="w-full h-full object-cover rounded-lg" />
+            <div className="md:col-span-6 h-[280px] md:h-[360px] pres-glass p-2 overflow-hidden">
+              <img src="/presentation/survey/full_crop.webp" alt="Full crop survey photo" className="w-full h-full object-contain bg-[#0c140e] rounded-lg" />
             </div>
           </>
         )}
 
         {tab === 's1' && (
           <>
-            <div className="md:col-span-7 h-[250px] md:h-[320px]">
+            <div className="md:col-span-7 h-[280px] md:h-[360px]">
               <BeforeAfter
                 beforeSrc="/presentation/survey/stage1_original.webp"
                 afterSrc="/presentation/survey/stage1_exg_heat.webp"
@@ -139,7 +139,7 @@ export default function SlideMethodology({ active, step, mode, lang, reducedMoti
                   <img
                     src={`/presentation/survey/stage2_closeup_${i}_spot_candidates.webp`}
                     alt={`Close-up ${i} spot candidates`}
-                    className="w-full h-36 object-cover rounded-lg"
+                    className="w-full h-44 md:h-52 object-contain bg-[#0c140e] rounded-lg"
                   />
                   <span className="text-[11px] text-[var(--pres-text-muted)] text-center">Close-up {i}</span>
                 </div>

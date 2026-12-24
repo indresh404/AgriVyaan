@@ -18,13 +18,13 @@ export const BeforeAfter: React.FC<BeforeAfterProps> = ({
   const [pos, setPos] = useState<number>(52);
 
   return (
-    <div className="relative w-full h-full min-h-[220px] rounded-xl overflow-hidden border border-[var(--pres-border)] bg-black/40 select-none">
-      <img src={afterSrc} alt={`${alt} — ${afterLabel}`} className="w-full h-full object-cover block" />
+    <div className="relative w-full h-full min-h-[260px] rounded-xl overflow-hidden border border-[var(--pres-border)] bg-[#0c140e] select-none">
+      <img src={afterSrc} alt={`${alt} — ${afterLabel}`} className="w-full h-full object-contain block" />
       <div
-        className="absolute inset-0 overflow-hidden"
+        className="absolute inset-0 overflow-hidden bg-[#0c140e]"
         style={{ clipPath: `inset(0 ${100 - pos}% 0 0)` }}
       >
-        <img src={beforeSrc} alt={`${alt} — ${beforeLabel}`} className="w-full h-full object-cover block" />
+        <img src={beforeSrc} alt={`${alt} — ${beforeLabel}`} className="w-full h-full object-contain block" />
       </div>
 
       <div

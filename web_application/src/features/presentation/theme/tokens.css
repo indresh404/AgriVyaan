@@ -138,7 +138,18 @@
 @keyframes presSlideIn {
   from {
     opacity: 0;
-    transform: translateY(14px) scale(0.988);
+    transform: perspective(1200px) translateY(18px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(1200px) translateY(0) scale(1);
+  }
+}
+
+@keyframes presCardRise {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.985);
   }
   to {
     opacity: 1;
@@ -146,23 +157,17 @@
   }
 }
 
-@keyframes presCardRise {
-  from {
-    opacity: 0;
-    transform: translateY(16px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 .pres-slide-enter {
-  animation: presSlideIn 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: presSlideIn 0.62s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .pres-slide-enter .pres-glass {
-  animation: presCardRise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: presCardRise 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.3s ease;
+}
+
+.pres-slide-enter .pres-glass:hover {
+  border-color: var(--pres-border-strong);
 }
 
 .pres-slide-enter .pres-glass:nth-child(2) { animation-delay: 0.06s; }
@@ -182,7 +187,7 @@
 .pres-filmstrip-track {
   display: flex;
   width: max-content;
-  animation: presFilmstripScroll 42s linear infinite;
+  animation: presFilmstripScroll 55s linear infinite;
 }
 
 .pres-filmstrip-wrap:hover .pres-filmstrip-track {

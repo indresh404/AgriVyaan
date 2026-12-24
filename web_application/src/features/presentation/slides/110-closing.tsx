@@ -51,7 +51,11 @@ export default function SlideClosing({ lang }: SlideProps) {
       </div>
 
       <div className="w-full">
-        <SurveyFilmstrip variant="dark" heightClass="h-20" />
+        <SurveyFilmstrip
+          variant="dark"
+          heightClass="h-36 md:h-44"
+          cardWidthClass="w-64 md:w-80"
+        />
       </div>
 
       <SourceFooter extraNote="AgriVyaan · Pratapgarh survey · All thresholds are starting values pending KVK review" />

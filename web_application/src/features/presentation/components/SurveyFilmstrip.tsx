@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { X } from 'lucide-react';
 
 export interface SurveyFrame {
   src: string;
@@ -19,57 +20,91 @@ export const SURVEY_FRAMES: SurveyFrame[] = [
 interface SurveyFilmstripProps {
   variant?: 'dark' | 'light';
   heightClass?: string;
+  cardWidthClass?: string;
 }
 
 export const SurveyFilmstrip: React.FC<SurveyFilmstripProps> = ({
   variant = 'dark',
-  heightClass = 'h-32 md:h-40',
+  heightClass = 'h-48 sm:h-56',
+  cardWidthClass = 'w-72 sm:w-96',
 }) => {
   const isLight = variant === 'light';
   const doubled = [...SURVEY_FRAMES, ...SURVEY_FRAMES];
+  const [selected, setSelected] = useState<SurveyFrame | null>(null);
 
   return (
-    <div
-      className="pres-filmstrip-wrap relative w-full overflow-hidden rounded-2xl"
-      aria-label="Continuous real survey photo reel"
-    >
+    <>
       <div
-        className={`pointer-events-none absolute inset-y-0 left-0 w-12 z-10 ${
-          isLight ? 'bg-gradient-to-r from-[#F6F7F3] to-transparent' : 'bg-gradient-to-r from-[#08120c] to-transparent'
-        }`}
-      />
-      <div
-        className={`pointer-events-none absolute inset-y-0 right-0 w-12 z-10 ${
-          isLight ? 'bg-gradient-to-l from-[#F6F7F3] to-transparent' : 'bg-gradient-to-l from-[#08120c] to-transparent'
-        }`}
-      />
+        className="pres-filmstrip-wrap relative w-full overflow-hidden rounded-2xl"
+        aria-label="Continuous real survey photo reel"
+      >
+        <div
+          className={`pointer-events-none absolute inset-y-0 left-0 w-10 z-10 ${
+            isLight ? 'bg-gradient-to-r from-[#FFFFFF] to-transparent' : 'bg-gradient-to-r from-[#08120c] to-transparent'
+          }`}
+        />
+        <div
+          className={`pointer-events-none absolute inset-y-0 right-0 w-10 z-10 ${
+            isLight ? 'bg-gradient-to-l from-[#FFFFFF] to-transparent' : 'bg-gradient-to-l from-[#08120c] to-transparent'
+          }`}
+        />
 
-      <div className="pres-filmstrip-track flex gap-3 py-1">
-        {doubled.map((frame, i) => (
-          <figure
-            key={`${frame.src}-${i}`}
-            className={`m-0 shrink-0 w-52 md:w-64 rounded-xl overflow-hidden border ${
-              isLight
-                ? 'border-black/10 bg-white shadow-sm'
-                : 'border-[var(--pres-border)] bg-black/40'
-            }`}
-          >
-            <img
-              src={frame.src}
-              alt={frame.caption}
-              loading="lazy"
-              className={`w-full ${heightClass} object-cover block`}
-            />
-            <figcaption
-              className={`px-2.5 py-1.5 text-[11px] truncate ${
-                isLight ? 'text-[#2C3E2A] font-medium' : 'text-[var(--pres-text-muted)]'
+        <div className="pres-filmstrip-track flex gap-4 py-1.5">
+          {doubled.map((frame, i) => (
+            <figure
+              key={`${frame.src}-${i}`}
+              onClick={() => setSelected(frame)}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') setSelected(frame);
+              }}
+              className={`m-0 shrink-0 ${cardWidthClass} rounded-2xl overflow-hidden border cursor-pointer transition-transform duration-300 hover:scale-[1.02] ${
+                isLight
+                  ? 'border-black/15 bg-[#0c140e] shadow-md'
+                  : 'border-[var(--pres-border-strong)] bg-black/70 shadow-lg'
               }`}
             >
-              {frame.caption}
-            </figcaption>
-          </figure>
-        ))}
+              <img
+                src={frame.src}
+                alt={frame.caption}
+                loading="lazy"
+                className={`w-full ${heightClass} object-contain bg-[#0c140e] block`}
+              />
+              <figcaption
+                className={`px-3 py-2 text-xs truncate ${
+                  isLight ? 'bg-white text-[#1E2B1D] font-semibold' : 'bg-[#0b160f] text-[var(--pres-text-muted)]'
+                }`}
+              >
+                {frame.caption}
+              </figcaption>
+            </figure>
+          ))}
+        </div>
       </div>
-    </div>
+
+      {selected && (
+        <div
+          className="fixed inset-0 z-[100] bg-black/90 backdrop-blur-md flex flex-col items-center justify-center p-4 sm:p-8"
+          onClick={() => setSelected(null)}
+        >
+          <button
+            type="button"
+            onClick={() => setSelected(null)}
+            aria-label="Close full image"
+            className="absolute top-4 right-4 p-2 rounded-full bg-white/15 hover:bg-white/25 text-white"
+          >
+            <X className="w-5 h-5" />
+          </button>
+          <img
+            src={selected.src}
+            alt={selected.caption}
+            className="max-w-full max-h-[82vh] object-contain rounded-xl shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          />
+          <p className="text-sm text-white/90 mt-3 text-center m-0">{selected.caption}</p>
+        </div>
+      )}
+    </>
   );
 };

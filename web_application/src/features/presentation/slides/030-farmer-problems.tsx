@@ -81,7 +81,11 @@ export default function SlideFarmerProblems({ active, lang, reducedMotion }: Sli
         </div>
       </div>
 
-      <SurveyFilmstrip variant="dark" heightClass="h-24" />
+      <SurveyFilmstrip
+        variant="dark"
+        heightClass="h-40 md:h-48"
+        cardWidthClass="w-72 md:w-96"
+      />
 
       <SourceFooter sources={meta.sources} extraNote="Global FAO figure is not India-specific" />
     </div>

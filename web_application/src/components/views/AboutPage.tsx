@@ -1377,7 +1377,11 @@ export const AboutPage: React.FC<AboutPageProps> = ({ onBackToDashboard, onOpenP
               </span>
               <span className="text-xs text-[#666666]">Hover to pause</span>
             </div>
-            <SurveyFilmstrip variant="light" heightClass="h-36 sm:h-44" />
+            <SurveyFilmstrip
+              variant="light"
+              heightClass="h-64 sm:h-72 md:h-80"
+              cardWidthClass="w-80 sm:w-[440px] md:w-[520px]"
+            />
           </div>
 
           {/* Staged Milestone Grid with Staggered Entrance */}

@@ -405,7 +405,7 @@ a:hover {
 .pres-filmstrip-track {
   display: flex;
   width: max-content;
-  animation: presFilmstripScroll 42s linear infinite;
+  animation: presFilmstripScroll 55s linear infinite;
 }
 
 .pres-filmstrip-wrap:hover .pres-filmstrip-track {
