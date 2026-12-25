@@ -48,29 +48,31 @@ export default function Slide080SurveyLocation({ active, step, reducedMotion, t 
         />
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.35fr) minmax(0, 1fr)', gap: 18, margin: '12px 0', alignItems: 'stretch' }}>
-        <Map2D districtLabel={district} zoomStep={step} active={active} reducedMotion={reducedMotion} />
+      <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(0, 1.3fr) minmax(0, 1fr)', gap: 18, margin: '10px 0', alignItems: 'stretch' }}>
+        <div style={{ minHeight: 0, height: '100%' }}>
+          <Map2D districtLabel={district} zoomStep={step} active={active} reducedMotion={reducedMotion} />
+        </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div className="pres-glass" style={{ padding: 15 }}>
-            <div style={{ fontSize: '0.75rem', color: 'var(--subtle)' }}>District</div>
-            <div style={{ fontSize: '1.15rem', fontWeight: 700 }}>{district}</div>
+        <div style={{ display: 'grid', gridTemplateRows: 'repeat(4, minmax(0, 1fr))', gap: 12 }}>
+          <div className="pres-glass" style={{ padding: 18, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+            <div style={{ fontSize: '0.82rem', color: 'var(--subtle)' }}>District</div>
+            <div style={{ fontSize: '1.28rem', fontWeight: 700 }}>{district}</div>
           </div>
-          <div className="pres-glass" style={{ padding: 15 }}>
-            <div style={{ fontSize: '0.75rem', color: 'var(--subtle)' }}>Crop & approximate area</div>
-            <div className="tabular-nums" style={{ fontSize: '1.15rem', fontWeight: 700, textTransform: 'capitalize' }}>
+          <div className="pres-glass" style={{ padding: 18, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+            <div style={{ fontSize: '0.82rem', color: 'var(--subtle)' }}>Crop &amp; approximate area</div>
+            <div className="tabular-nums" style={{ fontSize: '1.28rem', fontWeight: 700, textTransform: 'capitalize' }}>
               {cropName} · ~{acres} acre
             </div>
           </div>
-          <div className="pres-glass" style={{ padding: 15 }}>
-            <div style={{ fontSize: '0.75rem', color: 'var(--subtle)' }}>What was captured</div>
-            <div className="tabular-nums" style={{ fontSize: '1.05rem', fontWeight: 700 }}>
+          <div className="pres-glass" style={{ padding: 18, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+            <div style={{ fontSize: '0.82rem', color: 'var(--subtle)' }}>What was captured</div>
+            <div className="tabular-nums" style={{ fontSize: '1.2rem', fontWeight: 700 }}>
               1 full-crop aerial + {closeups} leaf close-ups
             </div>
           </div>
-          <div className="pres-glass" style={{ padding: 15 }}>
-            <div style={{ fontSize: '0.75rem', color: 'var(--subtle)' }}>Survey date</div>
-            <div style={{ fontSize: '1rem', fontWeight: 600 }}>
+          <div className="pres-glass" style={{ padding: 18, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+            <div style={{ fontSize: '0.82rem', color: 'var(--subtle)' }}>Survey date</div>
+            <div style={{ fontSize: '1.15rem', fontWeight: 600 }}>
               {interviewsRaw.date ? interviewsRaw.date : 'Captured Dec 2026 (EXIF stripped)'}
             </div>
           </div>

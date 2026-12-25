@@ -42,8 +42,8 @@ export default function Slide140TheApp({ active, step, reducedMotion, t }: Slide
         />
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.15fr) minmax(0, 0.9fr)', gap: 16, margin: '10px 0', alignItems: 'center' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 8 }}>
+      <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(0, 1.3fr) minmax(0, 0.85fr)', gap: 20, margin: '10px 0', alignItems: 'center' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 10 }}>
           {FEATURES.map((f, idx) => {
             const isSel = idx === activeIdx;
             return (
@@ -51,26 +51,24 @@ export default function Slide140TheApp({ active, step, reducedMotion, t }: Slide
                 key={f.id}
                 className="pres-glass"
                 style={{
-                  padding: '9px 11px',
+                  padding: '12px 14px',
                   borderColor: isSel ? 'var(--accent)' : 'var(--border)',
-                  opacity: isSel ? 1 : 0.65,
+                  opacity: isSel ? 1 : 0.72,
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                  <strong style={{ fontSize: '0.82rem' }}>{f.title}</strong>
-                  <span style={{ fontSize: '0.66rem', color: f.status === 'implemented' ? 'var(--ok)' : 'var(--warn)', fontWeight: 700 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <strong style={{ fontSize: '0.95rem' }}>{f.title}</strong>
+                  <span style={{ fontSize: '0.72rem', color: f.status === 'implemented' ? 'var(--ok)' : 'var(--warn)', fontWeight: 700, flexShrink: 0 }}>
                     {f.status.replace('_', ' ')}
                   </span>
                 </div>
-                {isSel && (
-                  <div style={{ fontSize: '0.75rem', color: 'var(--muted)', marginTop: 4 }}>{f.summary}</div>
-                )}
+                <div style={{ fontSize: '0.8rem', color: 'var(--muted)', marginTop: 4 }}>{f.summary}</div>
               </div>
             );
           })}
 
-          <div className="pres-glass" style={{ gridColumn: '1 / -1', padding: '8px 12px', fontSize: '0.74rem', color: 'var(--muted)' }}>
-            <strong>Sarvam STT & TTS verified ({featuresRaw.sarvam_verified_languages.length} languages):</strong>{' '}
+          <div className="pres-glass" style={{ gridColumn: '1 / -1', padding: '10px 14px', fontSize: '0.82rem', color: 'var(--muted)' }}>
+            <strong>Sarvam STT &amp; TTS verified ({featuresRaw.sarvam_verified_languages.length} languages):</strong>{' '}
             {featuresRaw.sarvam_verified_languages.map((l) => l.label).join(' · ')}
           </div>
         </div>

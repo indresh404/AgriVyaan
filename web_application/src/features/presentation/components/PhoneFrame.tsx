@@ -31,10 +31,10 @@ export const PhoneFrame: React.FC<PhoneFrameProps> = ({
     <div
       className="pres-glass"
       style={{
-        width: 'min(290px, 100%)',
+        width: 'min(360px, 100%)',
         margin: '0 auto',
-        borderRadius: 28,
-        padding: 12,
+        borderRadius: 30,
+        padding: 14,
         border: '2px solid var(--border-strong)',
         boxShadow: 'var(--shadow-lg)',
         position: 'relative',
@@ -57,8 +57,8 @@ export const PhoneFrame: React.FC<PhoneFrameProps> = ({
           borderRadius: 18,
           background: 'var(--surface)',
           border: '1px solid var(--border)',
-          padding: 14,
-          minHeight: 300,
+          padding: 16,
+          minHeight: 370,
           display: 'flex',
           flexDirection: 'column',
           justifyContent: 'space-between',
