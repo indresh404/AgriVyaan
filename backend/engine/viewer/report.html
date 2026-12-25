@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{TITLE}}</title>
+<style>
+{{CSS}}
+</style>
+<script>
+/* Apply a stored theme choice before first paint. No network access. */
+(function () {
+  try {
+    var m = window.localStorage.getItem("av-theme");
+    if (m === "light" || m === "dark") { document.documentElement.setAttribute("data-theme", m); }
+  } catch (e) { /* storage blocked: follow the system theme */ }
+})();
+</script>
+</head>
+<body>
+<header class="topbar" id="top">
+  <div class="topbar-inner">
+    <div class="brand">AgriVyaan · crop check report</div>
+    <nav class="topnav" aria-label="Report sections">
+      <a href="#glance">At a glance</a>
+      <a href="#timeline">Timeline</a>
+      <a href="#stage1">Stage 1</a>
+      <a href="#inspection-plan">Inspect</a>
+      <a href="#surface-dryness">Soil &amp; water</a>
+      <a href="#cropmap">Crop map</a>
+      <a href="#guide">Walk-through</a>
+      <a href="#stage2">Close-ups</a>
+      <a href="#change">Change</a>
+      <a href="#weather">Weather</a>
+      <a href="#soil">Soil</a>
+      <a href="#causes">Possible causes</a>
+      <a href="#actions">What to do</a>
+      <a href="#compare">Compare</a>
+      <a href="#fusion">Fusion</a>
+      <a href="#ai-sim">AI &amp; Sim</a>
+      <a href="#models">Models</a>
+      <a href="#sources">Sources</a>
+    </nav>
+    <div class="controls">
+      <div class="mode-switch" role="group" aria-label="Analysis mode">
+        <button class="btn mode-btn" type="button" data-mode="offline">Offline</button>
+        <button class="btn mode-btn" type="button" data-mode="online">Online</button>
+        <button class="btn mode-btn" type="button" data-mode="compare">Compare</button>
+      </div>
+      <span class="badge" id="net-indicator">Offline</span>
+      <span class="badge" id="data-age-chip">Age: —</span>
+      <button class="btn" id="live-data-btn" type="button">Get live data</button>
+      <button class="btn" id="copy-summary-btn" type="button" aria-label="Copy summary">Copy summary</button>
+      <button class="btn" id="copy-report-btn" type="button" aria-label="Copy full report">Copy report</button>
+      <button class="btn" id="theme-btn" type="button" aria-label="Theme: auto">Theme: auto</button>
+      <button class="btn" id="print-btn" type="button" aria-label="Print report">Print</button>
+    </div>
+  </div>
+  <div id="live-data-msg" class="live-msg hidden" role="status"></div>
+</header>
+<main>
+{{HEADER}}
+{{AT_A_GLANCE}}
+{{TIMELINE}}
+{{STAGE1}}
+{{INSPECTION_PLAN}}
+{{SURFACE_DRYNESS}}
+{{CROP_MAP}}
+{{GUIDE}}
+{{STAGE2}}
+{{CHANGE}}
+{{WEATHER}}
+{{SOIL}}
+{{CAUSES}}
+{{ACTIONS}}
+{{COMPARE}}
+{{FUSION}}
+{{AI_SIM}}
+{{MODELS}}
+{{SOURCES}}
+</main>
+<footer class="foot">
+  <p>{{FOOT}}</p>
+</footer>
+<script type="application/json" id="report-modes-data">{{MODES_JSON}}</script>
+<script>
+{{JS}}
+</script>
+</body>
+</html>

@@ -1,0 +1,332 @@
+# AgriVyaan standalone engine configuration
+# ---------------------------------------------------------------------------
+# EVERY threshold in this file is a STARTING VALUE.
+# They have not been calibrated on this survey or reviewed by an agronomist.
+# Review with an agronomist / KVK before operational use. The report prints
+# this label next to any advice that depends on a threshold.
+# ---------------------------------------------------------------------------
+meta:
+  label: "STARTING VALUES"
+  note: "All thresholds are starting values. Review with an agronomist or KVK before operational use."
+  config_version: 1
+  assumptions:
+    - "Acres in crop.json are compared with the KML geodesic area; a difference is reported, never hidden."
+    - "Survey date: crop.json value if present, otherwise the run date is used as the as-of anchor and labelled."
+    - "Irrigation type, variety, village and district are 'unknown' unless present in crop.json or placements."
+    - "Weight files are not committed; models stay disabled until a metrics file and weights exist."
+    - "Open-Meteo variable names checked against the public docs: forecast uses soil_temperature_0cm / soil_moisture_0_to_1cm, archive uses soil_temperature_0_to_7cm / soil_moisture_0_to_7cm."
+
+paths:
+  inputs: inputs
+  outputs: outputs
+  store: store
+  records: records
+  models: models
+  data: data
+  viewer: viewer
+  tools: tools
+  tests: tests
+  ml_metrics: ../ml/metrics
+  app_data: ../app/data
+
+inputs:
+  full_crop_globs: ["full_crop.*"]
+  closeup_globs: ["closeup_1.*", "closeup_2.*", "closeup_3.*"]
+  kml: "crop.kml"
+  crop_json: "crop.json"
+  corners_json: "corners.json"
+  placements_json: "placements.json"
+  neighbours_json: "neighbours.json"
+
+network:
+  probe_host: "api.open-meteo.com"
+  probe_port: 443
+  probe_timeout_s: 1.5
+  request_timeout_s: 20.0
+  retries: 3
+  retry_backoff_s: 1.5
+
+stage1:
+  max_image_side_px: 1600
+  min_image_side_px: 300
+
+quality:
+  # STARTING VALUE: variance of the Laplacian on the greyscale analysis image
+  blur_threshold: 35.0
+  dark_mean: 25.0
+  bright_mean: 235.0
+  glare_pixel_v: 250
+  glare_pct_max: 0.08
+
+georef:
+  min_corner_points: 4
+  max_reprojection_error_px: 12.0
+  ransac_threshold_px: 3.0
+  ortho_px_per_m: 20.0
+  approximate_base_error_m: 3.0
+  aspect_mismatch_weight_m: 0.5
+
+vegetation:
+  # STARTING VALUE: ExG threshold on the 0-255 pixel scale (fallback + plant mask)
+  exg_threshold: 20.0
+  otsu_min_threshold: 8.0
+  otsu_max_threshold: 70.0
+  otsu_min_plant_fraction: 0.005
+  otsu_max_plant_fraction: 0.97
+  shadow_v_max: 55
+  vari_clip: 2.0
+
+hsv:
+  green:  {h_min: 35, h_max: 85, s_min: 25, s_max: 255, v_min: 25, v_max: 255}
+  yellow: {h_min: 18, h_max: 35, s_min: 30, s_max: 255, v_min: 30, v_max: 255}
+  brown:  {h_min: 0,  h_max: 20, s_min: 20, s_max: 255, v_min: 20, v_max: 200}
+  shadow: {v_max: 55}
+
+cells:
+  size_m: 2.0
+  min_valid_pixels: 40
+  min_polygon_coverage: 0.35
+
+zones:
+  rows: 6
+  cols: 6
+
+areas:
+  # STARTING VALUES: percentages are 0-100 of valid pixels in the cell.
+  # poor cell = green < median - mad_k * MAD  AND  green < green_floor_pct
+  mad_k: 1.5
+  green_floor_pct: 12.0
+  min_area_m2: 4.0
+  connectivity: 8
+  priority_area_weight: 0.5
+  priority_severity_weight: 0.5
+
+change:
+  min_gap_days: 1
+  lookback_days: 30
+  worse_at: 0.15
+
+stage2:
+  exg_threshold: 18.0
+  max_image_side_px: 1200
+  min_side_px: 200
+  hsv:
+    green:  {h_min: 30, h_max: 90, s_min: 30, s_max: 255, v_min: 25, v_max: 255}
+    yellow: {h_min: 18, h_max: 32, s_min: 35, s_max: 255, v_min: 40, v_max: 255}
+    brown:  {h_min: 0,  h_max: 20, s_min: 30, s_max: 255, v_min: 25, v_max: 190}
+    shadow: {v_max: 55}
+    spot_brown: {h_min: 0, h_max: 22, s_min: 40, v_min: 25, v_max: 175, hue_wrap_min: 160}
+    spot_dark:  {v_min: 20, v_max: 85, s_max: 170}
+  spot:
+    # STARTING VALUES
+    open_kernel_px: 3
+    close_kernel_px: 5
+    min_area_px: 8
+    max_area_pct_of_plant: 8.0   # percent of plant pixels; larger single regions are ignored
+    shadow_v_max: 55
+  tiles:
+    size_px: 112
+    stride_px: 56
+    positive_probability: 0.5
+  placement:
+    max_features: 2000
+    ratio_test: 0.75
+    min_inliers: 12
+    ransac_threshold_px: 4.0
+  evidence:
+    # STARTING VALUES: visible affected area as a share of plant pixels (percent)
+    trace_area_pct: 0.5
+    small_area_pct: 1.0
+    medium_area_pct: 5.0
+    some_confidence_pct: 2.0
+    strong_confidence_pct: 8.0
+    model_agreement_probability: 0.70
+
+fusion:
+  # STARTING VALUES (same as the existing backend fusion weights)
+  weights: {anomaly: 0.25, change: 0.20, weather: 0.15, stage: 0.15, neighbour: 0.15, recency: 0.10}
+  escalate_at: 0.70
+  review_at: 0.40
+  max_days: 14.0
+  default_days_since_checked: 14.0
+
+weather:
+  # STARTING VALUES for derived indicators and water advice
+  forecast_base: "https://api.open-meteo.com/v1/forecast"
+  archive_base: "https://archive-api.open-meteo.com"
+  geocoding_base: "https://geocoding-api.open-meteo.com"
+  forecast_hourly: "temperature_2m,relative_humidity_2m,dew_point_2m,precipitation,wind_speed_10m,soil_temperature_0cm,soil_moisture_0_to_1cm,et0_fao_evapotranspiration"
+  archive_hourly: "temperature_2m,relative_humidity_2m,dew_point_2m,precipitation,wind_speed_10m,soil_temperature_0_to_7cm,soil_moisture_0_to_7cm,et0_fao_evapotranspiration"
+  attribution: "Weather data by Open-Meteo.com"
+  cache_ttl_hours: 2.0
+  forecast_past_days: 7
+  forecast_days: 7
+  archive_days_before: 7
+  archive_days_after: 0
+  grid_decimals: 2
+  humid_rh_pct: 90
+  humid_window_hours: 72
+  rain_window_days: 7
+  dry_spell_min_days: 3
+  dry_spell_rain_mm: 1.0
+  frost_temp_c: 2.0
+  heat_temp_c: 35.0
+  forecast_rain_window_days: 3
+  water:
+    balance_dry_below_mm: -8.0
+    balance_wet_above_mm: 10.0
+    forecast_rain_skip_mm: 5.0
+    soil_moisture_dry_below: 0.15
+    soil_moisture_wet_above: 0.35
+
+soil:
+  prep:
+    max_side_px: 2000
+    min_side_px: 700
+    blur_threshold: 60.0
+    glare_v: 245
+    glare_pct_max: 0.06
+    min_contrast_std: 25.0
+    card_area_min: 0.15
+    crop_padding_px: 8
+  ocr:
+    languages: ["hi-IN"]
+    output_format: "md"
+    poll_interval_s: 5.0
+    poll_timeout_s: 300.0
+    submit_retries: 2
+  tesseract:
+    languages: ["hin", "mar", "eng"]
+    psm: 6
+  validation:
+    force_review_on_low_confidence: true
+  review:
+    host: "127.0.0.1"
+    port: 8765
+
+records:
+  seed: 42
+  history_offsets_days: [21, 14, 7]
+  # STARTING VALUES: relative reduction of green cover at earlier scans
+  green_shrink_by_offset: {7: 0.08, 14: 0.17, 21: 0.28}
+  zone_noise_sd: 0.012
+  area_scale_by_offset: {7: 0.88, 14: 0.72, 21: 0.50}
+  area_radius_shift_m: 0.3
+  last_watering_days_before: 5
+  memory_retention_days: 180
+  soil_card_days_before: 55
+  memory_match_distance_m: 4.0
+
+ml:
+  input_size: 224
+  batch_size: 16
+  grad_accum_steps: 2
+  learning_rate: 0.0003
+  weight_decay: 0.0001
+  epochs: 25
+  patience: 5
+  seed: 42
+  amp: true
+  num_workers: 4
+  split: {train: 0.70, val: 0.15, test: 0.15}
+  candidates: ["mobilenetv3_small_100", "efficientnet_b0", "convnext_tiny"]
+  hf_backbones: ["ixrbhii/potato-disease-convnext", "joggwr/crop_leaf_diseases_vit"]
+  calibration: "temperature_scaling"
+
+report:
+  slow_step_s: 30.0
+  fog_target: 6.0
+  fog_max: 8.0
+  sentence_max_words: 8
+
+health:
+  # STARTING VALUE: used only when neither sowing date nor growth stage is known
+  risk_factor_when_stage_unknown: 0.5
+
+inspect:
+  # STARTING VALUES: inspection spot cap and false-alarm exclusion rules
+  max_spots: 5
+  edge_buffer_m: 1.0
+  min_area_m2: 4.0
+  max_shadow_pct: 65.0
+  linearity_aspect_max: 8.0
+
+surface_dryness:
+  # STARTING VALUES: uncalibrated estimate from bare-soil lightness (OpenCV LAB L 0-255)
+  # Do not treat as root-zone soil moisture or calibrated percentage.
+  exg_floor: 0.08
+  shadow_v: 18
+  min_soil_frac: 0.15
+  min_crop_soil_share: 0.10
+  dry_dl: 12.0
+  wet_dl: -12.0
+  water_dl: -45.0
+  water_tex: 4.0
+  crack_k: 6.0
+  crack_min_len: 14
+  crack_cell: 0.04
+  crack_support_dl: 6.0
+  edge_buffer_m: 1.5
+  grid_fallback_rows: 6
+  grid_fallback_cols: 6
+  dryness_fusion_weight: 0.10
+
+guide:
+  # STARTING VALUES: walk-through map thresholds and display numbers.
+  enabled: true
+  arrival_radius_m: 3.0
+  max_targets_per_category: 2
+  min_healthy_cluster_m2: 8.0
+  healthy_boundary_buffer_m: 2.0
+  weak_growth_min_area_m2: 4.0
+  water_recent_rain_mm: 5.0        # STARTING VALUE: recent rain that lowers water-need priority
+  water_recent_rain_days: 3
+  max_3d_instances: 20000
+  plant_row_spacing_m: 0.75         # STARTING VALUE: fallback row spacing when row direction is not detected
+  plant_spacing_along_row_m: 0.30    # STARTING VALUE
+  plant_base_height_m: 0.45         # STARTING VALUE: illustrative plant height
+  plant_min_scale: 0.35             # STARTING VALUE
+  plant_max_scale: 1.0              # STARTING VALUE
+  camera_tilt_deg: 0                # STARTING VALUE (0 = top view, no tilt)
+  camera_distance_factor: 1.6        # STARTING VALUE
+  arrow_ease: 0.18                  # STARTING VALUE: cursor/phone follow easing (0-1)
+  phone_offset_px: 28               # STARTING VALUE
+  ground_padding_m: 6.0             # STARTING VALUE: neutral ground around crop
+  default_category: "all"
+  categories:
+    - id: "pest_damaged"
+      label: "Pest Damaged"
+      color: "#d95f4a"
+      pattern: "diagonal"
+      icon: "spot"
+      arrival_text: "Possible damage here. Look closely."
+      action_text: "Mark as checked"
+      done_text: "Marked checked"
+      animation: "check_ring"
+    - id: "water_needed"
+      label: "Water Needed"
+      color: "#3b8fd9"
+      pattern: "drops"
+      icon: "water"
+      arrival_text: "You are here. Click to water."
+      action_text: "Mark as watered"
+      done_text: "Marked watered"
+      animation: "water"
+    - id: "healthy"
+      label: "Healthy"
+      color: "#4ca86a"
+      pattern: "dots"
+      icon: "leaf"
+      arrival_text: "This place looks healthy."
+      action_text: "Mark as seen"
+      done_text: "Marked seen"
+      animation: "seen_ring"
+    - id: "weak_growth"
+      label: "Weak Growth"
+      color: "#d8a23a"
+      pattern: "grid"
+      icon: "weak"
+      arrival_text: "This place looks weak. Look closely."
+      action_text: "Mark as checked"
+      done_text: "Marked checked"
+      animation: "check_ring"

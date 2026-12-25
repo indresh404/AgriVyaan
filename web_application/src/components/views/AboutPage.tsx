@@ -28,9 +28,12 @@ import {
   Zap,
   Users
 } from 'lucide-react';
+import { SurveyFilmstrip } from '../../features/presentation/components/SurveyFilmstrip';
 
 interface AboutPageProps {
   onBackToDashboard: () => void;
+  onOpenPresentation?: () => void;
+  onOpenSlideshow?: () => void;
 }
 
 const TOTAL_FRAMES = 299; // frame000.png to frame298.png
@@ -101,7 +104,7 @@ const RevealOnScroll: React.FC<{
   );
 };
 
-export const AboutPage: React.FC<AboutPageProps> = ({ onBackToDashboard }) => {
+export const AboutPage: React.FC<AboutPageProps> = ({ onBackToDashboard, onOpenPresentation }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const scrollSectionRef = useRef<HTMLDivElement>(null);
@@ -663,37 +666,45 @@ export const AboutPage: React.FC<AboutPageProps> = ({ onBackToDashboard }) => {
                 </h1>
 
                 <h2 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-[#1E2B1D] leading-snug">
-                  Smart Farming, Powered by Edge AI & Drone Intelligence.
+                  Human-Verified Crop Checks, Guided by Aerial &amp; Soil Intelligence.
                 </h2>
               </div>
 
               <p className="text-sm sm:text-base lg:text-lg text-[#2C3E2A] font-semibold leading-relaxed">
-                A low-cost autonomous drone crop inspection system that catches disease and moisture stress early — before they spread.
+                A drone-as-a-service crop check where the farmer never owns a drone. Findings are possible patterns verified by an operator, delivered as voice reports in the farmer&apos;s language with one-season weak-spot memory across three services: Crop check, Spraying, and Check and spray.
               </p>
 
               {/* Highlights Pill Row */}
               <div className="flex flex-wrap items-center gap-2 pt-1 text-xs font-bold text-[#1E2B1D]">
                 <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/5 border border-black/5">
                   <Zap size={13} className="text-emerald-700" />
-                  <span>Pixhawk Autopilot Grid</span>
+                  <span>Crop Check · Spraying · Check &amp; Spray</span>
                 </div>
                 <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/5 border border-black/5">
                   <Cpu size={13} className="text-emerald-700" />
-                  <span>Dual-Stage Edge AI</span>
+                  <span>Operator-Verified Patterns</span>
                 </div>
                 <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/5 border border-black/5">
                   <Radio size={13} className="text-emerald-700" />
-                  <span>Dialect Voice Advisory</span>
+                  <span>Farmer Language &amp; Voice</span>
                 </div>
               </div>
 
               {/* Action Buttons */}
               <div className="pt-2 flex flex-wrap items-center gap-3">
                 <button
-                  onClick={() => scrollToSection('section-timeline')}
-                  className="px-6 py-3 rounded-full bg-[#142314] hover:bg-[#253924] text-white text-xs sm:text-sm font-bold transition-all shadow-lg hover:shadow-xl hover:scale-102 flex items-center gap-2.5 cursor-pointer"
+                  onClick={onOpenPresentation}
+                  className="px-6 py-3 rounded-full bg-[#142314] hover:bg-[#253924] text-white text-xs sm:text-sm font-bold transition-all shadow-lg hover:shadow-xl hover:scale-102 flex items-center gap-2 cursor-pointer"
                 >
-                  <span>Explore Interactive Mission</span>
+                  <Sparkles size={15} />
+                  <span>Presentation</span>
+                </button>
+
+                <button
+                  onClick={() => scrollToSection('section-timeline')}
+                  className="px-5 py-3 rounded-full bg-white/80 hover:bg-white text-[#1E2B1D] border border-black/10 text-xs sm:text-sm font-bold transition-all shadow-sm hover:shadow-md flex items-center gap-2 cursor-pointer"
+                >
+                  <span>Explore Mission</span>
                   <ArrowDown size={15} />
                 </button>
 
@@ -705,6 +716,9 @@ export const AboutPage: React.FC<AboutPageProps> = ({ onBackToDashboard }) => {
                   <ArrowUpRight size={15} />
                 </button>
               </div>
+              <p className="text-[11px] font-semibold text-[#52634a] m-0">
+                Press <kbd className="px-1.5 py-0.5 rounded bg-black/10 font-mono">F</kbd> for fullscreen in Presentation or Slide show.
+              </p>
             </div>
           </RevealOnScroll>
         </div>
@@ -1346,6 +1360,21 @@ export const AboutPage: React.FC<AboutPageProps> = ({ onBackToDashboard }) => {
               </p>
             </div>
           </RevealOnScroll>
+
+          {/* Real Survey Photo Reel (continuous slow loop) */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#435C3C]">
+                Real Survey Photos · Pratapgarh Potato Survey
+              </span>
+              <span className="text-xs text-[#666666]">Hover to pause</span>
+            </div>
+            <SurveyFilmstrip
+              variant="light"
+              heightClass="h-64 sm:h-72 md:h-80"
+              cardWidthClass="w-80 sm:w-[440px] md:w-[520px]"
+            />
+          </div>
 
           {/* Staged Milestone Grid with Staggered Entrance */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">

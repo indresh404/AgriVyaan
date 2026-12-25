@@ -1,0 +1,302 @@
+:root,
+[data-pres-theme="dark"] {
+  --bg: #07110b;
+  --bg-elevated: #0e1d14;
+  --surface: rgba(16, 33, 23, 0.78);
+  --surface-strong: rgba(20, 42, 29, 0.94);
+  --surface-solid: #112419;
+  --border: rgba(140, 212, 160, 0.18);
+  --border-strong: rgba(140, 212, 160, 0.36);
+
+  --text: #f2f7f1;
+  --muted: #b7cbb9;
+  --subtle: #88a28e;
+
+  --accent: #6cd482;
+  --accent-contrast: #06140b;
+  --accent-warm: #f0b342;
+  --accent-cool: #4db8c9;
+  --earth: #c78b4e;
+
+  --ok: #5ed17a;
+  --warn: #f0b342;
+  --bad: #f06d5b;
+
+  --chart-1: #6cd482;
+  --chart-2: #f0b342;
+  --chart-3: #4db8c9;
+  --chart-4: #c78b4e;
+  --chart-5: #f06d5b;
+  --chart-6: #9ec4a6;
+  --chart-grid: rgba(183, 203, 185, 0.14);
+  --chart-axis: rgba(183, 203, 185, 0.45);
+
+  --shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 14px 36px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.52);
+  --glow: 0 0 28px rgba(108, 212, 130, 0.22);
+
+  --photo-scrim: linear-gradient(180deg, rgba(7, 17, 11, 0.56) 0%, rgba(7, 17, 11, 0.28) 45%, rgba(7, 17, 11, 0.84) 100%);
+  --grain-opacity: 0.035;
+
+  /* Backwards-compatible aliases */
+  --pres-bg: var(--bg);
+  --pres-bg-elevated: var(--bg-elevated);
+  --pres-surface: var(--surface);
+  --pres-surface-strong: var(--surface-strong);
+  --pres-border: var(--border);
+  --pres-border-strong: var(--border-strong);
+  --pres-text: var(--text);
+  --pres-text-muted: var(--muted);
+  --pres-text-subtle: var(--subtle);
+  --pres-accent: var(--accent);
+  --pres-accent-warm: var(--accent-warm);
+  --pres-accent-earth: var(--earth);
+  --pres-danger: var(--bad);
+  --pres-info: var(--accent-cool);
+}
+
+[data-pres-theme="light"] {
+  --bg: #f4f6f0;
+  --bg-elevated: #ffffff;
+  --surface: rgba(255, 255, 255, 0.86);
+  --surface-strong: rgba(255, 255, 255, 0.96);
+  --surface-solid: #ffffff;
+  --border: rgba(31, 68, 41, 0.14);
+  --border-strong: rgba(31, 68, 41, 0.30);
+
+  --text: #132217;
+  --muted: #3f5544;
+  --subtle: #5c7361;
+
+  --accent: #1d6b38;
+  --accent-contrast: #ffffff;
+  --accent-warm: #b86c08;
+  --accent-cool: #156e7d;
+  --earth: #8b5424;
+
+  --ok: #1d6b38;
+  --warn: #b86c08;
+  --bad: #be3526;
+
+  --chart-1: #1d6b38;
+  --chart-2: #b86c08;
+  --chart-3: #156e7d;
+  --chart-4: #8b5424;
+  --chart-5: #be3526;
+  --chart-6: #4e785a;
+  --chart-grid: rgba(19, 34, 23, 0.10);
+  --chart-axis: rgba(19, 34, 23, 0.42);
+
+  --shadow-sm: 0 4px 12px rgba(19, 34, 23, 0.06);
+  --shadow-md: 0 12px 28px rgba(19, 34, 23, 0.10);
+  --shadow-lg: 0 22px 48px rgba(19, 34, 23, 0.14);
+  --glow: 0 0 24px rgba(29, 107, 56, 0.16);
+
+  --photo-scrim: linear-gradient(180deg, rgba(16, 30, 20, 0.42) 0%, rgba(16, 30, 20, 0.14) 45%, rgba(16, 30, 20, 0.72) 100%);
+  --grain-opacity: 0.02;
+
+  --pres-bg: var(--bg);
+  --pres-bg-elevated: var(--bg-elevated);
+  --pres-surface: var(--surface);
+  --pres-surface-strong: var(--surface-strong);
+  --pres-border: var(--border);
+  --pres-border-strong: var(--border-strong);
+  --pres-text: var(--text);
+  --pres-text-muted: var(--muted);
+  --pres-text-subtle: var(--subtle);
+  --pres-accent: var(--accent);
+  --pres-accent-warm: var(--accent-warm);
+  --pres-accent-earth: var(--earth);
+  --pres-danger: var(--bad);
+  --pres-info: var(--accent-cool);
+}
+
+:root {
+  --pres-font-display: "Sora", "Space Grotesk", "Noto Sans Devanagari", system-ui, sans-serif;
+  --pres-font-body: "Inter", "Noto Sans Devanagari", system-ui, sans-serif;
+
+  --pres-h1: clamp(2.1rem, 4.2vw, 4.4rem);
+  --pres-h2: clamp(1.5rem, 2.85vw, 2.9rem);
+  --pres-h3: clamp(1.1rem, 1.5vw, 1.55rem);
+  --pres-body: clamp(0.96rem, 1.15vw, 1.18rem);
+  --pres-stat: clamp(2rem, 3.5vw, 3.7rem);
+  --pres-small: clamp(0.78rem, 0.9vw, 0.92rem);
+
+  --pres-radius: 16px;
+  --pres-radius-sm: 10px;
+}
+
+.pres-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background:
+    radial-gradient(1100px 650px at 82% 8%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 62%),
+    radial-gradient(850px 580px at 10% 92%, color-mix(in srgb, var(--earth) 14%, transparent), transparent 58%),
+    radial-gradient(700px 500px at 50% 45%, color-mix(in srgb, var(--accent-cool) 8%, transparent), transparent 65%),
+    var(--bg);
+  color: var(--text);
+  font-family: var(--pres-font-body);
+  font-size: var(--pres-body);
+  line-height: 1.48;
+  overflow: hidden;
+  user-select: none;
+}
+
+.pres-grain {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  opacity: var(--grain-opacity);
+  background-image: radial-gradient(rgba(128, 128, 128, 0.7) 0.5px, transparent 0.5px);
+  background-size: 4px 4px;
+}
+
+.pres-root .tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.pres-display {
+  font-family: var(--pres-font-display);
+  letter-spacing: -0.02em;
+}
+
+.pres-glass {
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--surface-strong) 92%, var(--accent) 8%),
+    color-mix(in srgb, var(--surface) 94%, var(--accent-cool) 6%)
+  );
+  border: 1px solid var(--border);
+  border-radius: var(--pres-radius);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: var(--shadow-md), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition: border-color 220ms ease, box-shadow 220ms ease, transform 220ms ease;
+}
+
+.pres-glass:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-lg), var(--glow), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.pres-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: var(--pres-small);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+}
+
+.pres-pill.warm {
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+  border-color: color-mix(in srgb, var(--warn) 36%, transparent);
+  color: var(--warn);
+}
+
+.pres-pill.cool {
+  background: color-mix(in srgb, var(--accent-cool) 14%, transparent);
+  border-color: color-mix(in srgb, var(--accent-cool) 36%, transparent);
+  color: var(--accent-cool);
+}
+
+.pres-pill.bad {
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
+  border-color: color-mix(in srgb, var(--bad) 36%, transparent);
+  color: var(--bad);
+}
+
+.pres-stage-frame {
+  position: relative;
+  width: min(100vw, calc(100vh * 16 / 9));
+  height: min(100vh, calc(100vw * 9 / 16));
+  margin: auto;
+  padding: clamp(54px, 4.8vw, 68px) clamp(20px, 3.2vw, 52px) clamp(44px, 4vw, 54px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-sizing: border-box;
+  z-index: 3;
+}
+
+@media (max-width: 640px) {
+  .pres-stage-frame {
+    width: 100vw;
+    height: 100dvh;
+    padding: 86px 14px 62px;
+    overflow-y: auto;
+    justify-content: flex-start;
+    gap: 12px;
+  }
+}
+
+.pres-source-footer {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 0.72rem;
+  color: var(--subtle);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* View Transitions API circular reveal for theme toggle */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(root) {
+  animation: pres-theme-reveal 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes pres-theme-reveal {
+  from {
+    clip-path: circle(0px at var(--reveal-x, 92%) var(--reveal-y, 28px));
+  }
+  to {
+    clip-path: circle(var(--reveal-r, 150vmax) at var(--reveal-x, 92%) var(--reveal-y, 28px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-new(root) {
+    animation: pres-theme-fade 180ms ease both;
+  }
+  @keyframes pres-theme-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  .pres-grain {
+    display: none;
+  }
+}
+
+@media print {
+  .pres-root {
+    background: #ffffff !important;
+    color: #132217 !important;
+    overflow: visible !important;
+    height: auto !important;
+  }
+  .pres-no-print {
+    display: none !important;
+  }
+  .pres-stage-frame {
+    width: 100% !important;
+    height: auto !important;
+    page-break-after: always;
+    break-after: page;
+  }
+}

@@ -1,0 +1,4 @@
+﻿Three.js (vendored build: three@0.160.0)
+License: MIT
+Copyright (c) 2010-2023 three.js authors
+Source: https://github.com/mrdoob/three.js (URL kept in this license file only; stripped from embedded report copy)

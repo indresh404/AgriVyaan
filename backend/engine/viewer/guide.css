@@ -1,0 +1,48 @@
+﻿/* Walk-through map (offline, no external assets). */
+.guide-wrap { margin-top: 10px; }
+.guide-toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:10px 0; }
+.guide-toolbar .group { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.guide-btn { border:1px solid var(--line); background:var(--panel2); color:var(--ink); padding:8px 10px; border-radius:10px; cursor:pointer; font:inherit; font-size:13px; display:inline-flex; gap:6px; align-items:center; }
+.guide-btn:hover { border-color: var(--accent); }
+.guide-btn[aria-pressed="true"], .guide-btn.active { outline:2px solid var(--accent); background:var(--panel); }
+.guide-btn .count { font-weight:700; }
+.guide-btn .tick { color: var(--good); font-weight:700; }
+.guide-btn .swatch { width:12px; height:12px; border-radius:3px; border:1px solid rgba(0,0,0,.2); display:inline-block; position:relative; overflow:hidden; }
+.guide-btn .swatch.pattern-diagonal { background-image: repeating-linear-gradient(45deg, transparent, transparent 2px, rgba(255,255,255,.7) 2px, rgba(255,255,255,.7) 4px); }
+.guide-btn .swatch.pattern-drops { background-image: radial-gradient(circle at 4px 4px, rgba(255,255,255,.8) 1.5px, transparent 1.6px); background-size:6px 6px; }
+.guide-btn .swatch.pattern-dots { background-image: radial-gradient(circle at 3px 3px, rgba(255,255,255,.8) 1.2px, transparent 1.3px); background-size:6px 6px; }
+.guide-btn .swatch.pattern-grid { background-image: linear-gradient(rgba(255,255,255,.7) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.7) 1px, transparent 1px); background-size:4px 4px; }
+.guide-map-shell { position:relative; width:100%; border:1px solid var(--line); border-radius:12px; overflow:hidden; background:#dfe7d8; }
+.guide-map { display:block; width:100%; height:min(70vh, 720px); min-height:420px; touch-action:none; cursor:crosshair; }
+.guide-map canvas, .guide-map .guide-three { width:100%; height:100%; display:block; }
+.guide-note { margin-top:8px; color:var(--muted); font-size:13px; }
+.guide-status { margin-top:8px; font-size:14px; }
+
+/* Phone overlay */
+.guide-phone { position:absolute; width:136px; min-height:210px; background:#1f2a1f; color:#f3f7f1; border-radius:22px; border:3px solid #3a4a3a; box-shadow:0 10px 24px rgba(0,0,0,.28); padding:10px 10px 12px; z-index:20; pointer-events:none; transform:translate(0,0); transition:none; }
+.guide-phone .screen { background:#f7faf5; color:#1f2a1f; border-radius:14px; padding:10px 8px; min-height:170px; display:flex; flex-direction:column; gap:8px; }
+.guide-phone .chip { font-size:11px; font-weight:700; display:flex; gap:6px; align-items:center; }
+.guide-phone .chip .dot { width:10px; height:10px; border-radius:3px; display:inline-block; flex:0 0 auto; }
+.guide-phone .arrow-wrap { display:flex; justify-content:center; align-items:center; height:72px; }
+.guide-phone .arrow { width:52px; height:52px; transform-origin:50% 50%; }
+.guide-phone .dist { font-size:20px; font-weight:800; text-align:center; line-height:1.1; }
+.guide-phone .dir { font-size:12px; text-align:center; color:#334033; min-height:16px; }
+.guide-phone .progress { font-size:11px; text-align:center; color:#556255; }
+.guide-phone .compass { font-size:10px; color:#556255; text-align:center; }
+.guide-phone .msg { font-size:12px; text-align:center; line-height:1.3; min-height:32px; }
+.guide-phone.hidden { display:none; }
+
+.guide-legend { display:flex; flex-wrap:wrap; gap:10px; margin-top:8px; font-size:12px; color:var(--muted); }
+.guide-legend span { display:inline-flex; align-items:center; gap:5px; }
+
+.guide-log { margin-top:10px; }
+.guide-log table td, .guide-log table th { font-size:13px; }
+.guide-empty { color:var(--muted); font-size:13px; padding:8px 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .guide-phone { transition:none !important; }
+}
+@media print {
+  .guide-phone, .guide-toolbar .actions-only { display:none !important; }
+  .guide-map { height:520px; }
+}

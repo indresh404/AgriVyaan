@@ -42,7 +42,51 @@ Backend API for AgriVyaan (human-verified field intelligence for potato farmers)
 - Dataset licences/labels/sensors for ML training
 - HF model cards/licences for benchmark models
 
-## Quick start (local)
+## Standalone Crop Analysis Engine (`backend/engine`)
+
+The offline-first standalone engine runs directly on `backend/engine/inputs/` (one full-crop photo, three close-ups, `crop.kml`, `crop.json`) without needing Supabase or the FastAPI server.
+
+### How to start the engine
+
+Create a virtual environment **outside** the repository, install dependencies, and run from `backend/`:
+
+```powershell
+# Windows (PowerShell)
+python -m venv "$env:USERPROFILE\venvs\agrivyaan"
+& "$env:USERPROFILE\venvs\agrivyaan\Scripts\Activate.ps1"
+pip install -r backend\engine\requirements-engine.txt
+cd backend
+python -m engine
+```
+
+```bash
+# Linux / macOS
+python3 -m venv ~/venvs/agrivyaan
+source ~/venvs/agrivyaan/bin/activate
+pip install -r backend/engine/requirements-engine.txt
+cd backend
+python -m engine
+```
+
+Common flags and commands:
+- `python -m engine` — runs `doctor` preflight, starts the live local server on `http://127.0.0.1:8765/live`, streams each step live via SSE (`/events`), and writes a standalone `report.html`.
+- `python -m engine --offline --no-open` — runs completely offline without opening a browser and exits when finished.
+- `python -m engine doctor` — checks Python, packages, external `~/.agrivyaan/.env` (never reads `.env` from inside the repo), keys (never prints values), Tesseract, network, inputs, models, and disk.
+- `python -m engine clean --keep 3` — removes `__pycache__`, `.pytest_cache`, and old `outputs/run_*` folders beyond the newest 3.
+- `python -m engine dryness --image <path>` — runs surface dryness only on a single photo for quick threshold tuning.
+
+### How the engine processes data (step by step)
+
+1. **Inputs & Hashing:** Reads `full_crop.*`, `closeup_1..3.*`, `crop.kml`, `crop.json`, and optional `placements.json` / `corners.json` / `ground_readings.json`, computing SHA-256 hashes and reading EXIF dates.
+2. **KML & Georeferencing:** Parses the crop boundary polygon and geodesic area. Aligns the photo using `corners.json` (4-point homography) if present, or falls back to an approximate bounding rectangle (which marks the run `partial` with a larger position error, e.g. ±5.6 m — use `engine/tools/pick_corners.html` to create `corners.json` if tighter GPS alignment is needed).
+3. **Quality Gate & Crop Mask:** Checks blur, exposure, and glare, then orthorectifies the photo to `20 px/m` inside the crop polygon.
+4. **Vegetation & Cells/Zones:** Computes visible-band ExG and VARI, guarded Otsu thresholding, shadow masking, HSV classes (`green`, `yellow_dry`, `brown`, `soil`, `shadow`), `2 m` cells, `6×6` zones, and poor-cell clustering (`median - k·MAD` + floor).
+5. **Stage 2 Close-ups:** Extracts plant masks, HSV classes, and brown/dark spot candidates (`possible pattern`, never confirmed disease). Optional ONNX models run only if both weights and metrics exist.
+6. **Surface Dryness & Calibration:** Estimates bare-soil surface dryness (`likely dry`, `ok`, `likely wet`, `possible standing water or shadow`, `soil not visible`) from relative lightness (`dL`) and crack hints (`uncalibrated estimate` until 4–10 readings are added in `ground_readings.json`).
+7. **Weather, Water Card & Priority Fusion:** Combines cached Open-Meteo weather, growth stage, entered soil card baseline, and surface dryness via `data/water_rules.json` (all thresholds are `STARTING VALUES`, not yet reviewed by an agronomist).
+8. **Inspection Plan & Report:** Filters false alarms (boundary buffer, heavy shadow, small areas, tractor lines), caps at top 5 spots, computes nearest-neighbour walk order, and builds a self-contained, printable, copyable `report.html` (with English/Hindi `T` toggle and full detection highlight map).
+
+## Quick start (FastAPI backend server)
 
 ```bash
 cd backend

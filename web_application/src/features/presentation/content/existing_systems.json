@@ -1,0 +1,142 @@
+[
+  {
+    "name": "Croptic",
+    "category": "Drone scouting",
+    "what_it_does": "Automated drone scouting and disease/pest detection workflows.",
+    "who_it_serves": "Commercial farms and agronomists",
+    "gap_for_smallholders": "Designed for large estates; lacks local-language voice reports and smallholder pricing.",
+    "source": "Croptic public product overview",
+    "url": "https://croptic.com",
+    "verified_on": "2026-04-10"
+  },
+  {
+    "name": "Taranis",
+    "category": "Drone scouting",
+    "what_it_does": "Sub-millimetre aerial imagery with AI leaf-level threat alerts.",
+    "who_it_serves": "Large row-crop agribusinesses",
+    "gap_for_smallholders": "Enterprise subscription; requires high-res commercial hardware and cloud connectivity.",
+    "source": "Taranis platform overview",
+    "url": "https://www.taranis.com",
+    "verified_on": "2026-04-10"
+  },
+  {
+    "name": "Sentera",
+    "category": "Drone scouting",
+    "what_it_does": "Multispectral sensors and FieldAgent analytics.",
+    "who_it_serves": "Agronomy service providers and researchers",
+    "gap_for_smallholders": "Multispectral sensor cost is prohibitive for 1-acre plots.",
+    "source": "Sentera FieldAgent documentation",
+    "url": "https://sentera.com",
+    "verified_on": "2026-04-10"
+  },
+  {
+    "name": "Pix4Dfields",
+    "category": "Drone scouting",
+    "what_it_does": "Fast orthomosaic stitching, NDVI indices, and prescription zones.",
+    "who_it_serves": "Drone pilots and agronomists",
+    "gap_for_smallholders": "Outputs GIS layers, not plain-language farmer walk-throughs.",
+    "source": "Pix4Dfields product page",
+    "url": "https://www.pix4d.com/product/pix4dfields",
+    "verified_on": "2026-04-10"
+  },
+  {
+    "name": "CropX",
+    "category": "Data platform",
+    "what_it_does": "In-ground soil sensors paired with irrigation and disease models.",
+    "who_it_serves": "Mid-to-large irrigated farms",
+    "gap_for_smallholders": "Requires buying and maintaining hardware sensors in every plot.",
+    "source": "CropX agronomic platform",
+    "url": "https://cropx.com",
+    "verified_on": "2026-04-10"
+  },
+  {
+    "name": "Farmers Edge",
+    "category": "Data platform",
+    "what_it_does": "Satellite imagery, weather stations, and variable-rate prescriptions.",
+    "who_it_serves": "Large North American / global grain farms",
+    "gap_for_smallholders": "Satellite resolution misses early patches on <1 ha Indian plots.",
+    "source": "Farmers Edge platform overview",
+    "url": "https://www.farmersedge.ca",
+    "verified_on": "2026-04-10"
+  },
+  {
+    "name": "Microsoft FarmVibes",
+    "category": "Data platform",
+    "what_it_does": "Open-source geospatial AI toolkit combining satellite and sensor data.",
+    "who_it_serves": "Developers and agritech researchers",
+    "gap_for_smallholders": "Developer toolkit, not a farmer-facing field service.",
+    "source": "Microsoft Research FarmVibes",
+    "url": "https://www.microsoft.com/en-us/research/project/project-farmvibes/",
+    "verified_on": "2026-04-10"
+  },
+  {
+    "name": "Akkerweb",
+    "category": "Data platform",
+    "what_it_does": "Geodata platform for precision potato and arable farming apps.",
+    "who_it_serves": "European arable farmers and advisors",
+    "gap_for_smallholders": "Built for European parcel registries and high-connectivity farms.",
+    "source": "Akkerweb / Wageningen UR",
+    "url": "https://akkerweb.eu",
+    "verified_on": "2026-04-10"
+  },
+  {
+    "name": "Fasal",
+    "category": "Indian platform",
+    "what_it_does": "IoT micro-climate sensors and horticulture advisory.",
+    "who_it_serves": "Indian horticulture growers (grapes, pomegranate, chilli)",
+    "gap_for_smallholders": "IoT node capex suits high-value orchards more than seasonal smallholders.",
+    "source": "Fasal product overview",
+    "url": "https://fasal.co",
+    "verified_on": "2026-04-10"
+  },
+  {
+    "name": "Cropin",
+    "category": "Indian platform",
+    "what_it_does": "Enterprise satellite monitoring and farm-management cloud.",
+    "who_it_serves": "Agribusinesses, banks, and food processors",
+    "gap_for_smallholders": "B2B enterprise focus; relies on satellite rather than low-altitude RGB.",
+    "source": "Cropin Cloud overview",
+    "url": "https://www.cropin.com",
+    "verified_on": "2026-04-10"
+  },
+  {
+    "name": "Plantix",
+    "category": "Photo & advisory",
+    "what_it_does": "Smartphone leaf-photo disease classifier and community Q&A.",
+    "who_it_serves": "Individual farmers with smartphones",
+    "gap_for_smallholders": "Checks one leaf at a time; misses whole-crop spatial patterns.",
+    "source": "Plantix app overview",
+    "url": "https://plantix.net",
+    "verified_on": "2026-04-10"
+  },
+  {
+    "name": "Kisan Suvidha",
+    "category": "Photo & advisory",
+    "what_it_does": "Government portal for weather, mandi prices, and advisories.",
+    "who_it_serves": "Indian farmers",
+    "gap_for_smallholders": "No crop-specific imagery, zone maps, or walk-through guidance.",
+    "source": "Kisan Suvidha portal",
+    "url": "https://kisansuvidha.gov.in",
+    "verified_on": "2026-04-10"
+  },
+  {
+    "name": "DJI Agras",
+    "category": "Spraying drone",
+    "what_it_does": "Heavy-lift agricultural spraying and spreading drones.",
+    "who_it_serves": "Spraying service operators",
+    "gap_for_smallholders": "Spraying hardware only; does not diagnose or map before spraying.",
+    "source": "DJI Agriculture",
+    "url": "https://ag.dji.com",
+    "verified_on": "2026-04-10"
+  },
+  {
+    "name": "Namo Drone Didi",
+    "category": "Spraying drone",
+    "what_it_does": "Government scheme equipping 15,000 Women SHGs with spray drones.",
+    "who_it_serves": "Rural SHG drone entrepreneurs and farmers",
+    "gap_for_smallholders": "Focuses on spray delivery; lacks pre-spray scouting and zone triage.",
+    "source": "PIB India / MoAFW",
+    "url": "https://pib.gov.in",
+    "verified_on": "2026-04-10"
+  }
+]

@@ -1,0 +1,91 @@
+{
+  "columns": [
+    { "key": "drone_tools", "label": "Drone tools" },
+    { "key": "soil_sensors", "label": "Soil sensors" },
+    { "key": "weather_apps", "label": "Weather apps" },
+    { "key": "photo_apps", "label": "Photo apps" },
+    { "key": "agrivyaan", "label": "AgriVyaan" }
+  ],
+  "rows": [
+    {
+      "feature": "Whole-crop coverage",
+      "drone_tools": { "status": "yes", "verified_on": "2026-04-10", "source": "Pix4Dfields / Taranis docs" },
+      "soil_sensors": { "status": "no", "verified_on": "2026-04-10", "source": "Point-sensor architecture" },
+      "weather_apps": { "status": "no", "verified_on": "2026-04-10", "source": "Gridded forecast only" },
+      "photo_apps": { "status": "no", "verified_on": "2026-04-10", "source": "Single-leaf capture" },
+      "agrivyaan": { "status": "yes", "verified_on": "2026-04-10", "source": "Engine Stage 1 ortho & cells" }
+    },
+    {
+      "feature": "Soil data integration",
+      "drone_tools": { "status": "no", "verified_on": "2026-04-10", "source": "Imagery-only workflows" },
+      "soil_sensors": { "status": "yes", "verified_on": "2026-04-10", "source": "CropX / Fasal specs" },
+      "weather_apps": { "status": "no", "verified_on": "2026-04-10", "source": "Weather-only apps" },
+      "photo_apps": { "status": "no", "verified_on": "2026-04-10", "source": "Leaf-photo only" },
+      "agrivyaan": { "status": "yes", "verified_on": "2026-04-10", "source": "Soil Health Card OCR + baseline" }
+    },
+    {
+      "feature": "Weather & ET0 balance",
+      "drone_tools": { "status": "partial", "verified_on": "2026-04-10", "source": "Some enterprise suites" },
+      "soil_sensors": { "status": "yes", "verified_on": "2026-04-10", "source": "Micro-climate nodes" },
+      "weather_apps": { "status": "yes", "verified_on": "2026-04-10", "source": "Open-Meteo / IMD" },
+      "photo_apps": { "status": "partial", "verified_on": "2026-04-10", "source": "Plantix weather tab" },
+      "agrivyaan": { "status": "yes", "verified_on": "2026-04-10", "source": "Open-Meteo cache + ET0" }
+    },
+    {
+      "feature": "History & weak-spot memory",
+      "drone_tools": { "status": "partial", "verified_on": "2026-04-10", "source": "Season archive" },
+      "soil_sensors": { "status": "partial", "verified_on": "2026-04-10", "source": "Time-series logs" },
+      "weather_apps": { "status": "no", "verified_on": "2026-04-10", "source": "No crop zone memory" },
+      "photo_apps": { "status": "no", "verified_on": "2026-04-10", "source": "Unlinked leaf snaps" },
+      "agrivyaan": { "status": "yes", "verified_on": "2026-04-10", "source": "180-day local.db memory" }
+    },
+    {
+      "feature": "Person verification",
+      "drone_tools": { "status": "partial", "verified_on": "2026-04-10", "source": "Agronomist review in enterprise" },
+      "soil_sensors": { "status": "no", "verified_on": "2026-04-10", "source": "Automated alerts" },
+      "weather_apps": { "status": "no", "verified_on": "2026-04-10", "source": "Automated advisories" },
+      "photo_apps": { "status": "no", "verified_on": "2026-04-10", "source": "Automated classifier" },
+      "agrivyaan": { "status": "yes", "verified_on": "2026-04-10", "source": "Operator-verified workflow" }
+    },
+    {
+      "feature": "Farmer language & voice",
+      "drone_tools": { "status": "no", "verified_on": "2026-04-10", "source": "English GIS dashboards" },
+      "soil_sensors": { "status": "partial", "verified_on": "2026-04-10", "source": "Fasal regional text" },
+      "weather_apps": { "status": "partial", "verified_on": "2026-04-10", "source": "Regional text" },
+      "photo_apps": { "status": "yes", "verified_on": "2026-04-10", "source": "Plantix local languages" },
+      "agrivyaan": { "status": "yes", "verified_on": "2026-04-10", "source": "Hindi + Fog <= 6 + voice" }
+    },
+    {
+      "feature": "Offline-capable report",
+      "drone_tools": { "status": "partial", "verified_on": "2026-04-10", "source": "Desktop stitching" },
+      "soil_sensors": { "status": "no", "verified_on": "2026-04-10", "source": "Cloud dashboard" },
+      "weather_apps": { "status": "no", "verified_on": "2026-04-10", "source": "Live network required" },
+      "photo_apps": { "status": "no", "verified_on": "2026-04-10", "source": "Cloud inference" },
+      "agrivyaan": { "status": "yes", "verified_on": "2026-04-10", "source": "Self-contained report.html" }
+    },
+    {
+      "feature": "Walk-through action plan",
+      "drone_tools": { "status": "no", "verified_on": "2026-04-10", "source": "Prescription maps only" },
+      "soil_sensors": { "status": "no", "verified_on": "2026-04-10", "source": "Irrigation alerts" },
+      "weather_apps": { "status": "no", "verified_on": "2026-04-10", "source": "General advisory" },
+      "photo_apps": { "status": "no", "verified_on": "2026-04-10", "source": "Chemical suggestions" },
+      "agrivyaan": { "status": "yes", "verified_on": "2026-04-10", "source": "Guided walk-through map" }
+    },
+    {
+      "feature": "Follow-up check",
+      "drone_tools": { "status": "unknown", "verified_on": "2026-04-10", "source": "Depends on service contract" },
+      "soil_sensors": { "status": "partial", "verified_on": "2026-04-10", "source": "Continuous sensor" },
+      "weather_apps": { "status": "no", "verified_on": "2026-04-10", "source": "No crop check" },
+      "photo_apps": { "status": "no", "verified_on": "2026-04-10", "source": "One-off upload" },
+      "agrivyaan": { "status": "yes", "verified_on": "2026-04-10", "source": "Change vs previous scan" }
+    },
+    {
+      "feature": "Smallholder DaaS pricing",
+      "drone_tools": { "status": "no", "verified_on": "2026-04-10", "source": "Hardware / SaaS license" },
+      "soil_sensors": { "status": "no", "verified_on": "2026-04-10", "source": "Sensor capex" },
+      "weather_apps": { "status": "yes", "verified_on": "2026-04-10", "source": "Free public apps" },
+      "photo_apps": { "status": "yes", "verified_on": "2026-04-10", "source": "Free consumer app" },
+      "agrivyaan": { "status": "yes", "verified_on": "2026-04-10", "source": "Shared-fleet per-acre DaaS" }
+    }
+  ]
+}

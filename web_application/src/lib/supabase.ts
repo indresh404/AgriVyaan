@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { DroneOperation, CropFinding } from '../types';
 
 // ── Agrivyaan / SIH2026 Supabase Project ─────────────────────────────────────
@@ -7,7 +7,8 @@ import type { DroneOperation, CropFinding } from '../types';
 const SUPABASE_URL = (import.meta.env && import.meta.env.VITE_SUPABASE_URL) || '';
 const SUPABASE_ANON_KEY = (import.meta.env && import.meta.env.VITE_SUPABASE_ANON_KEY) || '';
 
-export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+export const supabase: SupabaseClient | null =
+  SUPABASE_URL && SUPABASE_ANON_KEY ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
 // ── Raw DB Row Types ──────────────────────────────────────────────────────────
 export interface BookingRow {
@@ -44,6 +45,7 @@ export interface UserRow {
 
 /** Fetch all bookings ordered by booking_datetime desc */
 export async function fetchAllBookings(): Promise<BookingRow[]> {
+  if (!supabase) return [];
   const { data, error } = await supabase
     .from('bookings')
     .select('*')
@@ -57,6 +59,7 @@ export async function fetchAllBookings(): Promise<BookingRow[]> {
 
 /** Fetch all fields */
 export async function fetchAllFields(): Promise<FieldRow[]> {
+  if (!supabase) return [];
   const { data, error } = await supabase
     .from('fields')
     .select('*');
@@ -69,6 +72,7 @@ export async function fetchAllFields(): Promise<FieldRow[]> {
 
 /** Fetch all users */
 export async function fetchAllUsers(): Promise<UserRow[]> {
+  if (!supabase) return [];
   const { data, error } = await supabase
     .from('users')
     .select('fid, name, phone, location, email, main_crop');
@@ -81,6 +85,7 @@ export async function fetchAllUsers(): Promise<UserRow[]> {
 
 /** Update a booking's status */
 export async function updateBookingStatus(bookingId: string, status: string): Promise<void> {
+  if (!supabase) return;
   const { error } = await supabase
     .from('bookings')
     .update({ status })
@@ -92,30 +97,37 @@ export async function updateBookingStatus(bookingId: string, status: string): Pr
 
 /** Subscribe to realtime inserts & updates on the bookings table */
 export function subscribeToBookings(onchange: () => void) {
-  const channel = supabase
+  if (!supabase) return () => {};
+  const client = supabase;
+  const channel = client
     .channel('agrivyaan-bookings-realtime')
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'bookings' }, onchange)
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'bookings' }, onchange)
     .subscribe();
   return () => {
-    supabase.removeChannel(channel);
+    client.removeChannel(channel);
   };
 }
 
 // ── Auth Service Wrappers ─────────────────────────────────────────────────────
 export const supabaseAuthService = {
   async getSessionUser() {
-    const { data: { session } } = await supabase.auth.getSession();
-    return session?.user || {
+    if (supabase) {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.user) return session.user;
+    }
+    return {
       id: 'op-04',
       email: 'operator.vikram@agrivyaan.in',
       user_metadata: { name: 'Vikram Sharma', role: 'Operator Supervisor', badge: 'Operator #04' }
     };
   },
   async signIn(email: string) {
+    if (!supabase) return { data: { user: null, session: null }, error: new Error('Supabase not configured') };
     return await supabase.auth.signInWithOtp({ email });
   },
   async signOut() {
+    if (!supabase) return { error: null };
     return await supabase.auth.signOut();
   }
 };
@@ -125,7 +137,9 @@ export const subscribeToRealtimeTelemetry = (
   onOperationUpdate: (op: Partial<DroneOperation>) => void,
   onFindingUpdate: (finding: Partial<CropFinding>) => void
 ) => {
-  const channel = supabase
+  if (!supabase) return () => {};
+  const client = supabase;
+  const channel = client
     .channel('agriswarm-operations-realtime')
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'operations' }, (payload) => {
       onOperationUpdate(payload.new as Partial<DroneOperation>);
@@ -135,13 +149,14 @@ export const subscribeToRealtimeTelemetry = (
     })
     .subscribe();
   return () => {
-    supabase.removeChannel(channel);
+    client.removeChannel(channel);
   };
 };
 
 // ── Storage Service ───────────────────────────────────────────────────────────
 export const supabaseStorageService = {
   async uploadReportPdf(reportId: string, pdfBlob: Blob) {
+    if (!supabase) return `https://agriswarm-storage.local/reports/${reportId}.pdf`;
     const filePath = `reports/${reportId}.pdf`;
     const { data, error } = await supabase.storage
       .from('agriswarm-reports')
@@ -153,6 +168,7 @@ export const supabaseStorageService = {
     return data.path;
   },
   async getPublicUrl(path: string) {
+    if (!supabase) return path;
     const { data } = supabase.storage.from('agriswarm-reports').getPublicUrl(path);
     return data.publicUrl;
   }

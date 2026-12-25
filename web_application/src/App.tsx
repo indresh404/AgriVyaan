@@ -45,6 +45,8 @@ const WeatherView = lazy(() => import('./components/views/WeatherView').then(mod
 const LibraryView = lazy(() => import('./components/views/LibraryView').then(module => ({ default: module.LibraryView })));
 const OperatorWorkspaceView = lazy(() => import('./components/views/OperatorWorkspaceView').then(module => ({ default: module.OperatorWorkspaceView })));
 const AboutPage = lazy(() => import('./components/views/AboutPage').then(module => ({ default: module.AboutPage })));
+const PresentationShell = lazy(() => import('./features/presentation/PresentationShell').then(module => ({ default: module.PresentationShell })));
+const SlideshowPlayer = lazy(() => import('./features/presentation/SlideshowPlayer').then(module => ({ default: module.SlideshowPlayer })));
 
 const LOCAL_STORAGE_FIELDS_KEY = 'agriswarm_custom_fields';
 
@@ -380,8 +382,32 @@ export function App() {
   const pendingValidationsCount = findings.filter(f => f.status === 'Pending Validation').length;
   const pendingRequestsCount = requests.filter(r => r.status === 'Pending').length;
 
+  if (currentPath === '/about/presentation' || currentPath === '/about/presentation/') {
+    return (
+      <Suspense fallback={<div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: '#08120c', color: '#74d987', fontFamily: 'Inter, sans-serif' }}>Loading Presentation…</div>}>
+        <PresentationShell onExit={() => handleNavigatePath('/about')} />
+      </Suspense>
+    );
+  }
+
+  if (currentPath === '/about/slideshow' || currentPath === '/about/slideshow/') {
+    return (
+      <Suspense fallback={<div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: '#08120c', color: '#74d987', fontFamily: 'Inter, sans-serif' }}>Loading Slide show…</div>}>
+        <SlideshowPlayer onExit={() => handleNavigatePath('/about')} />
+      </Suspense>
+    );
+  }
+
   if (currentPath === '/about' || currentPath === '/about/') {
-    return <Suspense fallback={<div style={{ minHeight:'100vh',display:'grid',placeItems:'center',background:'#f6f7f3',color:'#52634a',fontFamily:'Inter, sans-serif' }}>Loading AgriVyaan…</div>}><AboutPage onBackToDashboard={() => { handleNavigatePath('/'); setActiveTab('dashboard'); }} /></Suspense>;
+    return (
+      <Suspense fallback={<div style={{ minHeight:'100vh',display:'grid',placeItems:'center',background:'#f6f7f3',color:'#52634a',fontFamily:'Inter, sans-serif' }}>Loading AgriVyaan…</div>}>
+        <AboutPage
+          onBackToDashboard={() => { handleNavigatePath('/'); setActiveTab('dashboard'); }}
+          onOpenPresentation={() => handleNavigatePath('/about/presentation')}
+          onOpenSlideshow={() => handleNavigatePath('/about/slideshow')}
+        />
+      </Suspense>
+    );
   }
 
   return (

@@ -1,0 +1,112 @@
+{
+  "assets": {
+    "survey_map_1": {
+      "src": "/assets/survey/map_1.png",
+      "alt": "Wide satellite map view of the surveyed agricultural area",
+      "credit": "Survey location screenshot",
+      "focalPoint": "53% 50%",
+      "themeVariant": "scrim-overlay",
+      "slides": ["010-title"]
+    },
+    "survey_map_2": {
+      "src": "/assets/survey/map_2.png",
+      "alt": "Close-up satellite map view of the surveyed potato plot",
+      "credit": "Survey location screenshot",
+      "focalPoint": "42% 42%",
+      "themeVariant": "scrim-overlay",
+      "slides": ["010-title"]
+    },
+    "full_crop": {
+      "src": "/presentation/survey/full_crop.webp",
+      "src1280": "/presentation/survey/full_crop-1280.webp",
+      "src640": "/presentation/survey/full_crop-640.webp",
+      "alt": "Aerial full-crop view of the surveyed potato plot in Pratapgarh",
+      "credit": "AgriVyaan survey capture (EXIF stripped)",
+      "focalPoint": "50% 50%",
+      "themeVariant": "scrim-overlay",
+      "slides": ["010-title", "085-survey-photos"]
+    },
+    "stage1_before": {
+      "src": "/presentation/survey/stage1_before.webp",
+      "alt": "Original Stage 1 aerial crop image before engine overlay",
+      "credit": "AgriVyaan engine export",
+      "focalPoint": "50% 50%",
+      "themeVariant": "neutral",
+      "slides": ["085-survey-photos", "120-ai-process"]
+    },
+    "stage1_after": {
+      "src": "/presentation/survey/stage1_after.webp",
+      "alt": "Stage 1 image with ranked weak-area boxes and zone overlay",
+      "credit": "AgriVyaan engine export",
+      "focalPoint": "50% 50%",
+      "themeVariant": "neutral",
+      "slides": ["085-survey-photos", "120-ai-process"]
+    },
+    "stage1_exg_heat": {
+      "src": "/presentation/survey/stage1_exg_heat.webp",
+      "alt": "Excess-green vegetation index heatmap across the surveyed crop",
+      "credit": "AgriVyaan engine export",
+      "focalPoint": "50% 50%",
+      "themeVariant": "neutral",
+      "slides": ["120-ai-process"]
+    },
+    "stage1_classes": {
+      "src": "/presentation/survey/stage1_classes.webp",
+      "alt": "Pixel classification map separating green canopy, yellow dry, brown, and soil",
+      "credit": "AgriVyaan engine export",
+      "focalPoint": "50% 50%",
+      "themeVariant": "neutral",
+      "slides": ["120-ai-process"]
+    },
+    "closeup_1": {
+      "src": "/presentation/survey/closeup_1.webp",
+      "alt": "Stage 2 close-up capture 1 of potato leaves",
+      "credit": "AgriVyaan survey capture (EXIF stripped)",
+      "focalPoint": "50% 50%",
+      "themeVariant": "neutral",
+      "slides": ["085-survey-photos", "120-ai-process"]
+    },
+    "closeup_2": {
+      "src": "/presentation/survey/closeup_2.webp",
+      "alt": "Stage 2 close-up capture 2 of potato leaves",
+      "credit": "AgriVyaan survey capture (EXIF stripped)",
+      "focalPoint": "50% 50%",
+      "themeVariant": "neutral",
+      "slides": ["085-survey-photos", "120-ai-process"]
+    },
+    "closeup_3": {
+      "src": "/presentation/survey/closeup_3.webp",
+      "alt": "Stage 2 close-up capture 3 of potato leaves",
+      "credit": "AgriVyaan survey capture (EXIF stripped)",
+      "focalPoint": "50% 50%",
+      "themeVariant": "neutral",
+      "slides": ["085-survey-photos", "120-ai-process"]
+    },
+    "ground_ortho": {
+      "src": "/presentation/data/ground.webp",
+      "alt": "Warped survey crop image aligned inside the KML boundary",
+      "credit": "AgriVyaan engine export",
+      "focalPoint": "50% 50%",
+      "themeVariant": "neutral",
+      "slides": ["130-live-map"]
+    },
+    "drone_photo": {
+      "src": "/assets/about/Drone.png",
+      "alt": "AgriSwarm F450-class quadcopter prototype",
+      "credit": "AgriVyaan hardware build",
+      "focalPoint": "50% 50%",
+      "themeVariant": "neutral",
+      "slides": ["110-architecture"]
+    }
+  },
+  "missingScreenshots": [
+    "app_voice_agent",
+    "app_add_crop",
+    "app_booking",
+    "app_suggestions",
+    "app_zone_map",
+    "app_soil_card",
+    "app_reports",
+    "app_stores"
+  ]
+}
