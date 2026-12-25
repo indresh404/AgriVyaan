@@ -179,10 +179,9 @@ def render_report(cfg, run_dir: Path) -> str:
         "One self-contained HTML file: relative images, inline SVG charts, no external libraries and no network calls."
     )
     # Inline guide assets (vendored three.js kept locally in viewer/vendor).
-    three_block = f"<script>\n{three_js}\n</script>\n" if three_js else ""
-    guide_js_block = f"<script>\n{guide_js}\n</script>\n" if guide_js else ""
+    # Note: viewer/report.html already wraps {{JS}} in <script>...</script>.
     full_css = css + ("\n/* Walk-through map */\n" + guide_css if guide_css else "")
-    full_js = js + ("\n" + three_block + guide_js_block if (three_js or guide_js) else "")
+    full_js = "\n".join(part for part in (js, three_js, guide_js) if part)
     tokens = {
         "{{TITLE}}": p1.esc(title),
         "{{CSS}}": full_css,

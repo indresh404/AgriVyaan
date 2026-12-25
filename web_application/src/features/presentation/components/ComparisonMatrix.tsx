@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import gsap from 'gsap';
+import React from 'react';
+import { motion } from 'motion/react';
 import comparisonData from '../content/comparison.json';
 import { MOTION } from '../theme/motion';
 
@@ -9,83 +9,75 @@ interface ComparisonMatrixProps {
   reducedMotion?: boolean;
 }
 
-const STATUS_BADGE: Record<string, { symbol: string; label: string; cls: string }> = {
-  yes: { symbol: '✓', label: 'Yes', cls: 'text-[var(--pres-accent)] font-bold' },
-  partial: { symbol: '◐', label: 'Partial', cls: 'text-[var(--pres-accent-warm)] font-semibold' },
-  no: { symbol: '✕', label: 'No', cls: 'text-[var(--pres-text-subtle)]' },
-  unknown: { symbol: '—', label: 'Unknown', cls: 'text-[var(--pres-text-subtle)]' },
+const STATUS_BADGE: Record<string, { symbol: string; label: string; color: string }> = {
+  yes: { symbol: '✓', label: 'Yes', color: 'var(--ok)' },
+  partial: { symbol: '◐', label: 'Partial', color: 'var(--warn)' },
+  no: { symbol: '✕', label: 'No', color: 'var(--subtle)' },
+  unknown: { symbol: '—', label: 'Unknown', color: 'var(--subtle)' },
 };
 
 export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({ active, step, reducedMotion = false }) => {
-  const tableRef = useRef<HTMLTableElement>(null);
-
-  useEffect(() => {
-    const el = tableRef.current;
-    if (!el || !active) return;
-    const cells = el.querySelectorAll('.cm-tick');
-    if (reducedMotion) {
-      gsap.set(cells, { opacity: 1, scale: 1 });
-      return;
-    }
-    const ctx = gsap.context(() => {
-      gsap.fromTo(
-        cells,
-        { opacity: 0, scale: 0.7 },
-        { opacity: 1, scale: 1, duration: 0.35, stagger: 0.015, ease: MOTION.easeOut }
-      );
-    }, el);
-    return () => ctx.revert();
-  }, [active, reducedMotion]);
-
   const highlightAgri = step >= 1;
 
   return (
-    <div className="pres-glass p-3 overflow-x-auto">
-      <table ref={tableRef} className="w-full text-left border-collapse text-xs">
-        <thead>
-          <tr className="border-b border-[var(--pres-border)]">
-            <th className="py-2 px-2.5 text-[var(--pres-text-muted)] font-semibold">Capability</th>
-            {comparisonData.columns.map((col) => (
-              <th
-                key={col.key}
-                className={`py-2 px-2.5 text-center font-semibold ${
-                  col.key === 'agrivyaan' && highlightAgri
-                    ? 'text-[var(--pres-accent)] bg-[rgba(116,217,135,0.12)] rounded-t-lg'
-                    : 'text-[var(--pres-text-muted)]'
-                }`}
-              >
-                {col.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {comparisonData.rows.map((row) => (
-            <tr key={row.feature} className="border-b border-[var(--pres-border)]/50 last:border-b-0">
-              <td className="py-1.5 px-2.5 text-[var(--pres-text)] font-medium">{row.feature}</td>
-              {comparisonData.columns.map((col) => {
-                const cell = (row as unknown as Record<string, { status: string; verified_on?: string; source?: string }>)[col.key];
-                const info = STATUS_BADGE[cell?.status || 'unknown'] || STATUS_BADGE.unknown;
-                const isAgri = col.key === 'agrivyaan';
-                return (
-                  <td
-                    key={col.key}
-                    title={cell ? `${info.label} · ${cell.source || ''} (${cell.verified_on || ''})` : 'Unknown'}
-                    className={`py-1.5 px-2 text-center ${
-                      isAgri && highlightAgri ? 'bg-[rgba(116,217,135,0.09)]' : ''
-                    }`}
-                  >
-                    <span className={`cm-tick inline-flex items-center justify-center gap-1 ${info.cls}`}>
-                      <span aria-hidden="true">{info.symbol}</span>
-                      <span className="sr-only">{info.label}</span>
-                    </span>
-                  </td>
-                );
-              })}
-            </tr>
+    <table style={{ width: '100%', textAlign: 'left', borderCollapse: 'collapse', fontSize: '0.78rem' }}>
+      <thead>
+        <tr style={{ borderBottom: '1px solid var(--border)' }}>
+          <th style={{ padding: '7px 8px', color: 'var(--muted)', fontWeight: 600 }}>Capability</th>
+          {comparisonData.columns.map((col) => (
+            <th
+              key={col.key}
+              style={{
+                padding: '7px 8px',
+                textAlign: 'center',
+                fontWeight: 700,
+                color: col.key === 'agrivyaan' && highlightAgri ? 'var(--accent)' : 'var(--muted)',
+                background: col.key === 'agrivyaan' && highlightAgri ? 'color-mix(in srgb, var(--accent) 12%, transparent)' : undefined,
+                borderRadius: col.key === 'agrivyaan' ? '8px 8px 0 0' : undefined,
+              }}
+            >
+              {col.label}
+            </th>
           ))}
-        </tbody>
-      </table>
-    </div>
+        </tr>
+      </thead>
+      <tbody>
+        {comparisonData.rows.map((row, rIdx) => (
+          <tr key={row.feature} style={{ borderBottom: '1px solid var(--border)' }}>
+            <td style={{ padding: '6px 8px', fontWeight: 600 }}>{row.feature}</td>
+            {comparisonData.columns.map((col) => {
+              const cell = row[col.key as keyof typeof row] as {
+                status: string;
+                verified_on?: string;
+                source?: string;
+              };
+              const verified = Boolean(cell?.verified_on && cell?.source);
+              const badge = verified ? STATUS_BADGE[cell.status] || STATUS_BADGE.unknown : STATUS_BADGE.unknown;
+              return (
+                <td
+                  key={col.key}
+                  title={cell?.source ? `${badge.label} (${cell.source}, ${cell.verified_on})` : badge.label}
+                  style={{
+                    padding: '6px 8px',
+                    textAlign: 'center',
+                    background: col.key === 'agrivyaan' && highlightAgri ? 'color-mix(in srgb, var(--accent) 10%, transparent)' : undefined,
+                  }}
+                >
+                  <motion.span
+                    initial={reducedMotion ? { opacity: 1 } : { opacity: 0, scale: 0.7 }}
+                    animate={active ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.7 }}
+                    transition={{ duration: reducedMotion ? 0 : 0.25, delay: reducedMotion ? 0 : rIdx * 0.03, ease: MOTION.easeOut }}
+                    style={{ display: 'inline-block', color: badge.color, fontWeight: 700 }}
+                    aria-label={badge.label}
+                  >
+                    {badge.symbol}
+                  </motion.span>
+                </td>
+              );
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 };

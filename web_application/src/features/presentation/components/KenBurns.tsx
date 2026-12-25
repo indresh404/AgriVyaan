@@ -1,39 +1,61 @@
-import React, { useEffect, useRef } from 'react';
-import gsap from 'gsap';
+import React from 'react';
+import { motion } from 'motion/react';
 
 interface KenBurnsProps {
   src: string;
   alt: string;
   active: boolean;
   reducedMotion?: boolean;
+  overlay?: string;
   className?: string;
 }
 
-export const KenBurns: React.FC<KenBurnsProps> = ({ src, alt, active, reducedMotion = false, className = '' }) => {
-  const imgRef = useRef<HTMLImageElement>(null);
-
-  useEffect(() => {
-    const el = imgRef.current;
-    if (!el || !active || reducedMotion) return;
-    const tween = gsap.fromTo(
-      el,
-      { scale: 1.0, xPercent: 0, yPercent: 0 },
-      { scale: 1.08, xPercent: -1.5, yPercent: -1.0, duration: 14, ease: 'none', repeat: -1, yoyo: true }
-    );
-    return () => {
-      tween.kill();
-    };
-  }, [active, reducedMotion]);
-
+export const KenBurns: React.FC<KenBurnsProps> = ({
+  src,
+  alt,
+  active,
+  reducedMotion = false,
+  overlay,
+  className = '',
+}) => {
   return (
-    <div className={`overflow-hidden relative ${className}`}>
-      <img
-        ref={imgRef}
+    <div
+      className={className}
+      style={{
+        position: 'absolute',
+        inset: 0,
+        overflow: 'hidden',
+        zIndex: 0,
+      }}
+    >
+      <motion.img
         src={src}
         alt={alt}
         loading="lazy"
-        className="w-full h-full object-cover will-change-transform"
+        initial={{ scale: 1, x: '0%', y: '0%' }}
+        animate={
+          active && !reducedMotion
+            ? { scale: [1, 1.07, 1], x: ['0%', '-1.2%', '0%'], y: ['0%', '-0.8%', '0%'] }
+            : { scale: 1, x: '0%', y: '0%' }
+        }
+        transition={{ duration: 16, repeat: Infinity, ease: 'easeInOut' }}
+        style={{
+          width: '100%',
+          height: '100%',
+          objectFit: 'cover',
+          willChange: 'transform',
+        }}
       />
+      {overlay && (
+        <div
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            background: overlay,
+          }}
+        />
+      )}
     </div>
   );
 };

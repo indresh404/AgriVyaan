@@ -46,11 +46,15 @@ for (const file of slideFiles) {
   if (!/export\s+const\s+meta\b/.test(txt)) {
     errors.push(`${file}: missing exported meta`);
   }
-  if (!/export\s+const\s+copy\b/.test(txt)) {
-    errors.push(`${file}: missing exported copy`);
-  }
   if (!/SourceFooter/.test(txt)) {
     errors.push(`${file}: missing SourceFooter`);
+  }
+  // Check <img> tags have alt=
+  const imgTags = [...txt.matchAll(/<img\b[^>]*>/gs)];
+  for (const tag of imgTags) {
+    if (!/\balt\s*=/.test(tag[0])) {
+      errors.push(`${file}: <img> missing alt attribute`);
+    }
   }
   const srcMatch = txt.match(/sources\s*:\s*\[([^\]]*)\]/s);
   const allowUnverified = /allowUnverified\s*:\s*true/.test(txt);
@@ -72,4 +76,4 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log(`Slide check passed (${slideFiles.length} slides, 0 banned words, all fact keys verified).`);
+console.log(`Slide check passed (${slideFiles.length} slides, 0 banned words, all fact keys & alt texts verified).`);

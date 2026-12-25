@@ -69,4 +69,5 @@ def test_one_command_offline_no_open():
     assert 'id="copy-summary-btn"' in html
     assert 'id="copy-report-btn"' in html
     assert "@media print" in html
+    assert html.lower().count("<script") == html.lower().count("</script>")
     assert not re.search(r'(?:src|href)=["\']https?://', html, flags=re.IGNORECASE)

@@ -5,7 +5,9 @@ interface BeforeAfterProps {
   afterSrc: string;
   beforeLabel: string;
   afterLabel: string;
-  alt: string;
+  alt?: string;
+  beforeAlt?: string;
+  afterAlt?: string;
 }
 
 export const BeforeAfter: React.FC<BeforeAfterProps> = ({
@@ -13,33 +15,109 @@ export const BeforeAfter: React.FC<BeforeAfterProps> = ({
   afterSrc,
   beforeLabel,
   afterLabel,
-  alt,
+  alt = 'Comparison image',
+  beforeAlt,
+  afterAlt,
 }) => {
   const [pos, setPos] = useState<number>(52);
 
   return (
-    <div className="relative w-full h-full min-h-[260px] rounded-xl overflow-hidden border border-[var(--pres-border)] bg-[#0c140e] select-none">
-      <img src={afterSrc} alt={`${alt} — ${afterLabel}`} className="w-full h-full object-contain block" />
+    <div
+      style={{
+        position: 'relative',
+        width: '100%',
+        height: '100%',
+        minHeight: 240,
+        borderRadius: 12,
+        overflow: 'hidden',
+        border: '1px solid var(--border)',
+        background: '#0c140e',
+        userSelect: 'none',
+      }}
+    >
+      <img
+        src={afterSrc}
+        alt={afterAlt || `${alt} — ${afterLabel}`}
+        style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+      />
       <div
-        className="absolute inset-0 overflow-hidden bg-[#0c140e]"
-        style={{ clipPath: `inset(0 ${100 - pos}% 0 0)` }}
+        style={{
+          position: 'absolute',
+          inset: 0,
+          overflow: 'hidden',
+          background: '#0c140e',
+          clipPath: `inset(0 ${100 - pos}% 0 0)`,
+        }}
       >
-        <img src={beforeSrc} alt={`${alt} — ${beforeLabel}`} className="w-full h-full object-contain block" />
+        <img
+          src={beforeSrc}
+          alt={beforeAlt || `${alt} — ${beforeLabel}`}
+          style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+        />
       </div>
 
       <div
-        className="absolute top-0 bottom-0 w-0.5 bg-[var(--pres-accent-warm)] shadow-[0_0_12px_rgba(242,184,75,0.8)] pointer-events-none"
-        style={{ left: `${pos}%` }}
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          top: 0,
+          bottom: 0,
+          width: 2,
+          background: 'var(--accent-warm)',
+          boxShadow: '0 0 12px rgba(240, 179, 66, 0.7)',
+          pointerEvents: 'none',
+          left: `${pos}%`,
+        }}
       >
-        <div className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-[var(--pres-accent-warm)] text-[#09120c] font-bold flex items-center justify-center text-xs shadow-lg">
+        <div
+          style={{
+            position: 'absolute',
+            top: '50%',
+            transform: 'translate(-50%, -50%)',
+            width: 30,
+            height: 30,
+            borderRadius: 999,
+            background: 'var(--accent-warm)',
+            color: '#09120c',
+            fontWeight: 700,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: 12,
+          }}
+        >
           ↔
         </div>
       </div>
 
-      <span className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-black/70 text-white">
+      <span
+        style={{
+          position: 'absolute',
+          top: 10,
+          left: 10,
+          padding: '3px 9px',
+          borderRadius: 6,
+          fontSize: '0.72rem',
+          fontWeight: 600,
+          background: 'rgba(0,0,0,0.72)',
+          color: '#ffffff',
+        }}
+      >
         {beforeLabel}
       </span>
-      <span className="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-black/70 text-[var(--pres-accent)]">
+      <span
+        style={{
+          position: 'absolute',
+          top: 10,
+          right: 10,
+          padding: '3px 9px',
+          borderRadius: 6,
+          fontSize: '0.72rem',
+          fontWeight: 600,
+          background: 'rgba(0,0,0,0.72)',
+          color: '#6cd482',
+        }}
+      >
         {afterLabel}
       </span>
 
@@ -50,7 +128,14 @@ export const BeforeAfter: React.FC<BeforeAfterProps> = ({
         value={pos}
         aria-label={`Compare ${beforeLabel} and ${afterLabel}`}
         onChange={(e) => setPos(Number(e.target.value))}
-        className="absolute inset-0 w-full h-full opacity-0 cursor-ew-resize"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          width: '100%',
+          height: '100%',
+          opacity: 0,
+          cursor: 'ew-resize',
+        }}
       />
     </div>
   );

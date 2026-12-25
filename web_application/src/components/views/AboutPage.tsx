@@ -104,7 +104,7 @@ const RevealOnScroll: React.FC<{
   );
 };
 
-export const AboutPage: React.FC<AboutPageProps> = ({ onBackToDashboard, onOpenPresentation, onOpenSlideshow }) => {
+export const AboutPage: React.FC<AboutPageProps> = ({ onBackToDashboard, onOpenPresentation }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const scrollSectionRef = useRef<HTMLDivElement>(null);
@@ -698,14 +698,6 @@ export const AboutPage: React.FC<AboutPageProps> = ({ onBackToDashboard, onOpenP
                 >
                   <Sparkles size={15} />
                   <span>Presentation</span>
-                </button>
-
-                <button
-                  onClick={onOpenSlideshow}
-                  className="px-6 py-3 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-bold transition-all shadow-lg hover:shadow-xl hover:scale-102 flex items-center gap-2 cursor-pointer"
-                >
-                  <Video size={15} />
-                  <span>Slide show</span>
                 </button>
 
                 <button

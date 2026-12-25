@@ -1,26 +1,31 @@
-# AgriVyaan Presentation & Slide Show
+# AgriVyaan Web Presentation
+
+Offline-first, accessible, light/dark presentation deck for AgriVyaan (`/about/presentation` and `/about/slideshow`).
 
 ## IMPLEMENTED
-- **About page**: Hero updated with **Presentation** (`/about/presentation`) and **Slide show** (`/about/slideshow`) buttons, `Press F for fullscreen` hint, and accurate copy (human-verified crop check, farmer never owns a drone, possible patterns, three services: Crop check, Spraying, Check and spray). Lazy-loaded via `React.lazy`.
-- **PresentationShell (`PresentationShell.tsx`)**: Keyboard navigation (Arrow keys, Space/Shift+Space, PageUp/PageDown, Home/End, 1–9, F fullscreen, N speaker notes, O overview grid, L laser pointer trail, T EN/HI toggle, ? help, Esc exit), touch swipe, URL hash sync, auto-hiding controls, `prefers-reduced-motion`, print stylesheet.
-- **SlideshowPlayer (`SlideshowPlayer.tsx`)**: Auto-play ad mode (`?fast` cut supported), Play/Pause, Prev/Next, Replay, Loop, Fullscreen, Share link, optional ambient audio toggle (`/presentation/audio/ambient.mp3`), pauses when tab hidden.
-- **12 Slides (`slides/010-intro.tsx` .. `110-closing.tsx`)**: Staggered GSAP entrances, animated number counters, animated SVG bar/donut/line charts, interactive architecture diagram, draggable Stage 1 before/after slider, real exported survey images, `LiveMap` (2D/3D + hover phone cursor + scripted walk in ad mode), comparison matrix, roadmap, and source footers.
-- **Self-hosted fonts & data**: `@fontsource/space-grotesk`, `@fontsource/inter`, `@fontsource/noto-sans-devanagari`; `facts.json`, `interviews.json`, `existing_systems.json`, `comparison.json`.
-- **Slide checker (`npm run check:slides`)**: Validates `meta`, `copy`, `SourceFooter`, blocks `to_verify` facts, and scans for banned words.
+- **Shell & Theme (`PresentationShell.tsx`, `theme/tokens.css`, `theme/theme.ts`):** Light and dark themes with `prefers-color-scheme` default, `localStorage` persistence, circular View Transitions reveal from the toggle button (`D`), fluid `clamp()` 16:9 stage scaling, `T` English/Hindi toggle, `N` speaker notes, `O` overview grid, `L` laser pointer, `F` fullscreen, `?` help, `P` auto-play (pause/replay/loop), URL hash `#slide.step`, `aria-live` announcements, and print stylesheet.
+- **Self-hosted Fonts & Libraries (`theme/fonts.css`):** Self-hosted `@fontsource/sora`, `@fontsource/space-grotesk`, `@fontsource/inter`, and `@fontsource/noto-sans-devanagari`; `motion` for transitions, `animejs` for count-ups and SVG path drawing, `d3-scale` / `d3-shape` for charts, and lazy-loaded `three` for the optional 3D map view.
+- **21 Slides (`slides/010-title.tsx` .. `slides/200-closing.tsx`):** Auto-discovered by `registry.ts` sorted by filename, mounting only the active and next slide.
+- **Real Engine Export (`export-web`):** `public/presentation/data/survey_manifest.json`, `guide.json`, `ground.webp`, and stripped WebP survey images from `run_20261225_074333_8d96`.
+- **Interactive Live Map (`LiveMap.tsx`, `Map3DCanvas.tsx`):** Plain ground map with no default highlights, floating phone UI with arrow & approximate distance, category filters, undo/reset, keyboard + touch support, scripted auto-play path, and lazy WebGL 3D view.
+- **Verification Scripts:** `npm run check:slides` (meta, SourceFooter, fact confidence, alt text, banned words) and `node --test scripts/test-presentation.mjs`.
 
 ## TESTED
-- `npm run check:slides` (12 slides, 0 banned words, all fact keys verified).
-- `npm run build` (`tsc -b && vite build`).
-- `backend/engine`: `export-web` exported 16 WebP images and 67 checksummed files to `public/presentation/`; `pytest` passed 37 tests covering guide, Part B compare/modes, fusion formula parity, export-web sanitisation, and offline report checks.
+- `npm run check:slides`: passed on 21 slides (0 banned words, all fact keys & alt texts verified).
+- `node --test scripts/test-presentation.mjs`: unit tests for registry order, `to_verify` blocking, step logic, map geometry, and banned-word scan.
+- `npm run build`: TypeScript + Vite production build.
 
 ## TO VERIFY
-- Visual review and Playwright end-to-end walkthrough of all 12 slides, slideshow auto-play, and `report.html` Offline/Online/Compare switch in a browser.
-- Agronomist / KVK review of starting thresholds (`config.yaml`), growth-stage rules, water-balance rules, and blight-weather rules.
+- Capture real Flutter app screenshots into `public/presentation/app/` and wire them into `content/assets.manifest.json` for Slide 140.
+- Verify any `to_verify` facts (such as `rural_internet_gap`) before enabling them on slides.
+- Run Playwright E2E + Lighthouse accessibility audit against the built preview server.
 
 ## Honest Limits
-- Statistics are only as good as their listed sources and years; several figures (e.g., FAO 20–40% pest loss, lab-to-field accuracy drop) are global, not India-specific.
-- Existing-system information is from public pages checked on 2026-04-10.
-- The survey is one crop and three close-ups, so no accuracy is claimed.
-- Plants in 3D are illustrations scaled from measured green cover; ground is flat.
-- Business and battery-coverage numbers are estimates until FPO trials.
+- Many statistics are historical or global, not India-specific, so geography and year are shown on every chart and footer.
+- Existing-system information is from public pages checked on `2026-04-10`.
+- The survey is one 0.16-acre potato crop and three close-ups in Pratapgarh, UP; no accuracy is claimed.
+- Spot positions are approximate (~5.56 m) until crop corners are matched.
+- History and soil card records in the engine are entered records.
+- Business numbers are estimates until trials.
 - Swarm coordination is simulation only.
+- Rules for stage, water, and blight weather await agronomist or KVK review.

@@ -1,119 +1,136 @@
 import React, { useState } from 'react';
+import { motion } from 'motion/react';
 
-interface NodeInfo {
+interface ArchNode {
   id: string;
   label: string;
+  sub: string;
   x: number;
   y: number;
-  role: string;
+  w: number;
+  h: number;
   onlineOnly?: boolean;
+  role: string;
 }
 
-const NODES: NodeInfo[] = [
-  { id: 'drone', label: 'Drone + Phone (Optix)', x: 20, y: 78, role: 'Captures low-altitude whole-crop and close-up photos.' },
-  { id: 'engine', label: 'Processing Engine', x: 215, y: 78, role: 'Runs Stage 1 ExG/HSV, Stage 2 spots, change, and fusion locally.' },
-  { id: 'store', label: 'Local Store (SQLite)', x: 410, y: 78, role: 'Caches scans, soil card baseline, and 180-day weak-spot memory.' },
-  { id: 'online', label: 'Online Additions', x: 410, y: 12, role: 'Open-Meteo weather/ET0, Sarvam OCR & voice, cloud sync.', onlineOnly: true },
-  { id: 'backend', label: 'Backend & Report', x: 605, y: 78, role: 'Generates self-contained HTML report and operator review queue.' },
-  { id: 'clients', label: 'Farmer App · Web · Operator', x: 605, y: 146, role: 'Plain-language voice summary, walk-through map, and booking.' },
+const NODES: ArchNode[] = [
+  { id: 'capture', label: 'Drone & Phone (Optix)', sub: 'Stage 1 + Stage 2 RGB', x: 24, y: 88, w: 170, h: 66, role: 'Captures full-crop aerial and leaf close-up photos offline.' },
+  { id: 'engine', label: 'Processing Engine', sub: 'ExG, triage, fusion', x: 240, y: 88, w: 170, h: 66, role: 'Runs green-vs-soil math, weak-area ranking, and soil/weather fusion.' },
+  { id: 'store', label: 'Local Store', sub: 'SQLite & report.html', x: 456, y: 88, w: 160, h: 66, role: 'Stores 180-day crop memory and self-contained offline reports.' },
+  { id: 'online', label: 'Online Additions', sub: 'Weather, Sarvam OCR/Voice, Sync', x: 456, y: 196, w: 195, h: 64, onlineOnly: true, role: 'Fetches Open-Meteo ET0, runs Sarvam STT/TTS/OCR, and syncs when reachable.' },
+  { id: 'backend', label: 'Backend & Auth', sub: 'FastAPI + Supabase', x: 670, y: 88, w: 155, h: 66, onlineOnly: true, role: 'Validates tokens, stores synced bookings, and serves operator portal.' },
+  { id: 'clients', label: 'Farmer, Operator & Web', sub: 'App, Dashboard, Guide', x: 670, y: 196, w: 170, h: 64, role: 'Operator verifies findings; farmer gets plain-language voice report.' },
+];
+
+const EDGES = [
+  { from: 'capture', to: 'engine', d: 'M 194 121 L 240 121', onlineOnly: false },
+  { from: 'engine', to: 'store', d: 'M 410 121 L 456 121', onlineOnly: false },
+  { from: 'store', to: 'clients', d: 'M 536 154 L 536 175 L 755 175 L 755 196', onlineOnly: false },
+  { from: 'store', to: 'backend', d: 'M 616 121 L 670 121', onlineOnly: true },
+  { from: 'engine', to: 'online', d: 'M 325 154 L 325 228 L 456 228', onlineOnly: true },
+  { from: 'online', to: 'backend', d: 'M 651 228 L 748 228 L 748 154', onlineOnly: true },
 ];
 
 interface ArchitectureDiagramProps {
+  mode: 'offline' | 'online';
   active: boolean;
-  reducedMotion?: boolean;
+  reducedMotion: boolean;
 }
 
-export const ArchitectureDiagram: React.FC<ArchitectureDiagramProps> = ({ reducedMotion = false }) => {
-  const [showOnline, setShowOnline] = useState<boolean>(true);
-  const [selected, setSelected] = useState<NodeInfo | null>(null);
+export const ArchitectureDiagram: React.FC<ArchitectureDiagramProps> = ({
+  mode,
+  active,
+  reducedMotion,
+}) => {
+  const [selected, setSelected] = useState<ArchNode>(NODES[1]);
 
   return (
-    <div className="pres-glass p-4 flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setShowOnline(false)}
-            className={`px-3 py-1 rounded-full text-xs font-semibold border transition-colors ${
-              !showOnline
-                ? 'bg-[var(--pres-accent)] text-[#08120c] border-transparent'
-                : 'border-[var(--pres-border)] text-[var(--pres-text-muted)]'
-            }`}
-          >
-            Offline path
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowOnline(true)}
-            className={`px-3 py-1 rounded-full text-xs font-semibold border transition-colors ${
-              showOnline
-                ? 'bg-[var(--pres-info)] text-[#08120c] border-transparent'
-                : 'border-[var(--pres-border)] text-[var(--pres-text-muted)]'
-            }`}
-          >
-            Offline + Online additions
-          </button>
-        </div>
-        <span className="text-xs text-[var(--pres-text-muted)]">
-          {selected ? selected.role : 'Hover or click any node to inspect its role'}
-        </span>
-      </div>
-
-      <svg viewBox="0 0 780 205" className="w-full h-auto" role="img" aria-label="AgriVyaan system architecture diagram">
-        <defs>
-          <marker id="arch-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-            <path d="M0 1 L9 5 L0 9 Z" fill="#74d987" />
-          </marker>
-          <style>{`
-            .arch-wire { fill: none; stroke: rgba(116,217,135,0.65); stroke-width: 2.2; stroke-dasharray: 6 6; ${
-              reducedMotion ? '' : 'animation: archFlow 2s linear infinite;'
-            } }
-            .arch-wire-online { stroke: rgba(91,184,245,0.75); }
-            @keyframes archFlow { to { stroke-dashoffset: -24; } }
-          `}</style>
-        </defs>
-
-        <path className="arch-wire" d="M170 103 L212 103" markerEnd="url(#arch-arr)" />
-        <path className="arch-wire" d="M365 103 L407 103" markerEnd="url(#arch-arr)" />
-        <path className="arch-wire" d="M560 103 L602 103" markerEnd="url(#arch-arr)" />
-        <path className="arch-wire" d="M680 128 L680 144" markerEnd="url(#arch-arr)" />
-        {showOnline && (
-          <>
-            <path className="arch-wire arch-wire-online" d="M485 62 L485 76" markerEnd="url(#arch-arr)" />
-            <path className="arch-wire arch-wire-online" d="M560 37 C590 37, 590 95, 602 95" markerEnd="url(#arch-arr)" />
-          </>
-        )}
-
-        {NODES.map((n) => {
-          const muted = n.onlineOnly && !showOnline;
-          const isSel = selected?.id === n.id;
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <svg
+        viewBox="0 0 865 280"
+        role="img"
+        aria-label="AgriVyaan system architecture from drone and phone Optix through processing engine and local store to backend and farmer/operator apps"
+        style={{ width: '100%', height: 'auto', display: 'block' }}
+      >
+        {EDGES.map((e, i) => {
+          const disabled = mode === 'offline' && e.onlineOnly;
           return (
-            <g
-              key={n.id}
-              transform={`translate(${n.x}, ${n.y})`}
-              onMouseEnter={() => setSelected(n)}
-              onClick={() => setSelected(n)}
-              style={{ cursor: 'pointer', opacity: muted ? 0.28 : 1, transition: 'opacity 0.25s ease' }}
-              role="button"
-              tabIndex={0}
-              aria-label={`${n.label}: ${n.role}`}
-              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setSelected(n); }}
-            >
-              <rect
-                width="150"
-                height="48"
-                rx="10"
-                fill={n.onlineOnly ? 'rgba(91,184,245,0.14)' : 'rgba(116,217,135,0.12)'}
-                stroke={isSel ? '#f2b84b' : n.onlineOnly ? '#5bb8f5' : '#74d987'}
-                strokeWidth={isSel ? 2.5 : 1.5}
+            <g key={`${e.from}-${e.to}`} opacity={disabled ? 0.2 : 0.9}>
+              <path
+                d={e.d}
+                fill="none"
+                stroke={e.onlineOnly ? 'var(--accent-cool)' : 'var(--accent)'}
+                strokeWidth={2.4}
+                strokeDasharray={e.onlineOnly ? '5 4' : undefined}
               />
-              <text x="75" y="28" textAnchor="middle" fill="#f3f7f2" fontSize="11.5" fontWeight="600">
-                {n.label}
-              </text>
+              {active && !reducedMotion && !disabled && (
+                <circle r={4} fill={e.onlineOnly ? 'var(--accent-cool)' : 'var(--accent-warm)'}>
+                  <animateMotion dur={`${1.8 + i * 0.2}s`} repeatCount="indefinite" path={e.d} />
+                </circle>
+              )}
             </g>
           );
         })}
+
+        {NODES.map((n) => {
+          const disabled = mode === 'offline' && n.onlineOnly;
+          const isSel = selected.id === n.id;
+          return (
+            <motion.g
+              key={n.id}
+              tabIndex={0}
+              role="button"
+              aria-label={`${n.label}: ${n.role}`}
+              onClick={() => setSelected(n)}
+              onMouseEnter={() => setSelected(n)}
+              onKeyDown={(ev) => {
+                if (ev.key === 'Enter' || ev.key === ' ') {
+                  ev.preventDefault();
+                  setSelected(n);
+                }
+              }}
+              style={{ cursor: 'pointer', opacity: disabled ? 0.3 : 1 }}
+            >
+              <rect
+                x={n.x}
+                y={n.y}
+                width={n.w}
+                height={n.h}
+                rx={12}
+                fill="var(--surface-solid)"
+                stroke={isSel ? 'var(--accent-warm)' : n.onlineOnly ? 'var(--accent-cool)' : 'var(--accent)'}
+                strokeWidth={isSel ? 2.6 : 1.6}
+              />
+              <text x={n.x + 12} y={n.y + 26} fill="var(--text)" fontSize={12.5} fontWeight={700}>
+                {n.label}
+              </text>
+              <text x={n.x + 12} y={n.y + 45} fill="var(--muted)" fontSize={10.5}>
+                {n.sub}
+              </text>
+            </motion.g>
+          );
+        })}
       </svg>
+
+      <div
+        className="pres-glass"
+        style={{
+          padding: '10px 14px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 12,
+          fontSize: '0.84rem',
+        }}
+      >
+        <div>
+          <strong style={{ color: 'var(--accent)' }}>{selected.label}:</strong>{' '}
+          <span style={{ color: 'var(--muted)' }}>{selected.role}</span>
+        </div>
+        <span className="pres-pill" style={{ flexShrink: 0 }}>
+          {mode === 'offline' ? 'Offline path active' : 'Online additions active'}
+        </span>
+      </div>
     </div>
   );
 };

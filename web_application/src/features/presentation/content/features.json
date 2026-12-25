@@ -1,0 +1,72 @@
+{
+  "sarvam_verified_languages": [
+    { "code": "hi-IN", "label": "Hindi", "stt": true, "tts": true },
+    { "code": "en-IN", "label": "English (India)", "stt": true, "tts": true },
+    { "code": "mr-IN", "label": "Marathi", "stt": true, "tts": true },
+    { "code": "gu-IN", "label": "Gujarati", "stt": true, "tts": true },
+    { "code": "pa-IN", "label": "Punjabi", "stt": true, "tts": true },
+    { "code": "ta-IN", "label": "Tamil", "stt": true, "tts": true },
+    { "code": "kn-IN", "label": "Kannada", "stt": true, "tts": true },
+    { "code": "te-IN", "label": "Telugu", "stt": true, "tts": true },
+    { "code": "ml-IN", "label": "Malayalam", "stt": true, "tts": true },
+    { "code": "bn-IN", "label": "Bengali", "stt": true, "tts": true }
+  ],
+  "features": [
+    {
+      "id": "voice_agent",
+      "title": "Voice AI agent",
+      "status": "implemented",
+      "summary": "Floating bubble with listening, thinking, and speaking states; opens screens and highlights UI parts via Sarvam STT and TTS.",
+      "screenshotKey": "app_voice_agent"
+    },
+    {
+      "id": "add_crop_voice",
+      "title": "Add crop by voice",
+      "status": "in_progress",
+      "summary": "Add Crop and Add Field screens exist; guided voice-first filling is wired through the assistant anchor.",
+      "screenshotKey": "app_add_crop"
+    },
+    {
+      "id": "booking",
+      "title": "Service booking",
+      "status": "implemented",
+      "summary": "Book Crop check, Spraying, or Check and spray from the scans flow.",
+      "screenshotKey": "app_booking"
+    },
+    {
+      "id": "suggestions_memory",
+      "title": "Suggestions & weak-spot memory",
+      "status": "implemented",
+      "summary": "Tracks recurring weak zones across scans with plain-language next steps.",
+      "screenshotKey": "app_suggestions"
+    },
+    {
+      "id": "red_zone_map",
+      "title": "Map with red zones",
+      "status": "implemented",
+      "summary": "Offline MapLibre explorer with KML boundaries, coloured zone overlays, and straight-line walk guidance.",
+      "screenshotKey": "app_zone_map"
+    },
+    {
+      "id": "soil_health_card",
+      "title": "Soil health card reading",
+      "status": "implemented",
+      "summary": "Photo upload, OCR extraction, farmer review screen, and saved soil baseline.",
+      "screenshotKey": "app_soil_card"
+    },
+    {
+      "id": "reports_voice",
+      "title": "Reports with voice note",
+      "status": "implemented",
+      "summary": "Plain-language findings with audio playback in the farmer's language.",
+      "screenshotKey": "app_reports"
+    },
+    {
+      "id": "nearby_stores",
+      "title": "Nearby stores",
+      "status": "in_progress",
+      "summary": "Optional link inside a verified action, ranked by distance, never by payment; currently uses static local entries.",
+      "screenshotKey": "app_stores"
+    }
+  ]
+}

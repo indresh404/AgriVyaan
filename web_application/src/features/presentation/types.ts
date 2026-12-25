@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 
 export type PresentationMode = 'present' | 'ad';
 export type PresentationLang = 'en' | 'hi';
+export type PresentationTheme = 'light' | 'dark';
 
 export interface FactEntry {
   key: string;
@@ -19,7 +20,7 @@ export interface FactEntry {
 export interface SlideMeta {
   title: string;
   steps: number;
-  adSeconds: number;
+  adSeconds?: number;
   ad?: 'short' | 'full';
   needs3D?: boolean;
   sources?: string[];
@@ -33,6 +34,7 @@ export interface SlideProps {
   step: number;
   mode: PresentationMode;
   lang: PresentationLang;
+  theme: PresentationTheme;
   facts: Record<string, FactEntry>;
   reducedMotion: boolean;
   t: (en: string, hi?: string) => string;

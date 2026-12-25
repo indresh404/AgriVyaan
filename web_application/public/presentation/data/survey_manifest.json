@@ -1,6 +1,6 @@
 {
-  "exported_at": "2026-12-24T15:28:38+00:00",
-  "run_id": "run_20261224_104025_b9fb",
+  "exported_at": "2026-12-25T13:24:45+00:00",
+  "run_id": "run_20261225_074333_8d96",
   "approximate_area": true,
   "crop": {
     "name": "Crop A",
@@ -9,18 +9,18 @@
     "consent_confirmed": false
   },
   "stage1": {
-    "green_pct": 42.39,
-    "poor_area_count": 9,
-    "poor_area_total_m2": 37.45,
-    "poor_area_share_pct": 5.79,
+    "green_pct": 42.46,
+    "poor_area_count": 7,
+    "poor_area_total_m2": 28.0,
+    "poor_area_share_pct": 4.33,
     "position_error_m": 5.56,
     "classes": {
-      "green_pct": 42.39,
-      "yellow_dry_pct": 37.05,
-      "brown_pct": 18.4,
-      "soil_pct": 2.01,
+      "green_pct": 42.46,
+      "yellow_dry_pct": 37.07,
+      "brown_pct": 18.26,
+      "soil_pct": 2.06,
       "shadow_pct": 0.15,
-      "dry_pct": 55.45
+      "dry_pct": 55.33
     }
   },
   "stage2": {
@@ -32,9 +32,9 @@
   },
   "ground": {
     "path": "data/ground.webp",
-    "width": 811,
-    "height": 624,
-    "blur_preview": "data:image/webp;base64,UklGRmYAAABXRUJQVlA4IFoAAADwBACdASoYABIAPsFOpEwno6OiMBgIAPAYCWUAwcwPS4Ea1rjAHxN7OPw1iaCJTYAA/uiO70lRGPwo8eBdBn8YsGqXolwtQ/DDY0eALCdhRGzJ5qEAqCoAAAA="
+    "width": 368,
+    "height": 740,
+    "blur_preview": "data:image/webp;base64,UklGRkAAAABXRUJQVlA4IDQAAAAQAwCdASoMABgAPsFUoksnpKMhsAgA8BgJZQDImCxomQAA+vGyNlncNcn6McCiw2J6YUQA"
   },
   "images": {
     "full_crop": {
@@ -66,9 +66,9 @@
         "1280": "survey/stage1_exg_heat-1280.webp",
         "1920": "survey/stage1_exg_heat-1920.webp"
       },
-      "width": 811,
-      "height": 624,
-      "blur_preview": "data:image/webp;base64,UklGRo4AAABXRUJQVlA4IIIAAABwBQCdASoYABIAPsFUo0wnpKMiMBgIAPAYCWYAsR7eum+pgacK9tZH2hPc6hLezgjs/X4AAP7mgkMuiAE442VRr6qQy4mh8fBUa/qlz/B2IcNMcIW3RW68fGDIfDBfLSzd18kYqU6tI71bvlOyw4PRRy4g8kq7hqP6wlEPOI5wAAAA"
+      "width": 368,
+      "height": 740,
+      "blur_preview": "data:image/webp;base64,UklGRlYAAABXRUJQVlA4IEoAAABwAwCdASoMABgAPsFQoUqnpKMhsAgA8BgJYgCdMoADLVlrbEAA3WgMkAfHt5sIzWB//4Vr4l9363M8YfI6nQLU/fG+aTamyOgAAA=="
     },
     "stage1_plant_mask": {
       "src": "survey/stage1_plant_mask.webp",
@@ -77,9 +77,9 @@
         "1280": "survey/stage1_plant_mask-1280.webp",
         "1920": "survey/stage1_plant_mask-1920.webp"
       },
-      "width": 811,
-      "height": 624,
-      "blur_preview": "data:image/webp;base64,UklGRmQAAABXRUJQVlA4IFgAAAAwBACdASoYABIAPsFWo0wnpSMiMBgIAPAYCWkAACncFaFdzCCbn/mPXgAA/vXujy6mIvVKv4MQ5s6GniLP65BX5J1CqO9SRGK83lYdZbWILuW/hW/4wAAA"
+      "width": 368,
+      "height": 740,
+      "blur_preview": "data:image/webp;base64,UklGRk4AAABXRUJQVlA4IEIAAABwAwCdASoMABgAPsE0rFInoiUjmADwGAlpAABblT4vtL0EDAAA/qHxww2GveTokN8NUd4b0FwFSG+i7ExDZei2AAA="
     },
     "stage1_classes": {
       "src": "survey/stage1_classes.webp",
@@ -88,9 +88,9 @@
         "1280": "survey/stage1_classes-1280.webp",
         "1920": "survey/stage1_classes-1920.webp"
       },
-      "width": 811,
-      "height": 624,
-      "blur_preview": "data:image/webp;base64,UklGRnwAAABXRUJQVlA4IHAAAABQBQCdASoYABIAPsFWokunpSMhsBgIAPAYCWQAZ4ACVB9Cqg46BZ3B65TyXujAHz0hagAA/t2ZY/cZNvTtWrmThQ6yf/IdfT/hyh5u+ufH+FzE1Hv9tLQadLo/MVm8vKSZc5qTDbgDQldrrwCUIEAA"
+      "width": 368,
+      "height": 740,
+      "blur_preview": "data:image/webp;base64,UklGRlAAAABXRUJQVlA4IEQAAAAQAwCdASoMABgAPsFOoEqnpCMhsAgA8BgJZGW0TKAVGYAA/qfZHQO8uY5/Qr5M/W1sbbzjdrlWjx6cK8PHCqnMUlKAAA=="
     },
     "stage1_before": {
       "src": "survey/stage1_before.webp",
@@ -101,7 +101,7 @@
       },
       "width": 1086,
       "height": 1448,
-      "blur_preview": "data:image/webp;base64,UklGRkoAAABXRUJQVlA4ID4AAAAQAwCdASoSABgAPsFapU4npSMiKAgA8BgJZwDKtAIGDRAAWk8Jf65P0bcPv5spbCbyoMB0uvIvVOpf6YAAAA=="
+      "blur_preview": "data:image/webp;base64,UklGRkQAAABXRUJQVlA4IDgAAACQAwCdASoSABgAPsFWoUynpKOiKA1Q8BgJZwDN/Bu9NbyqgJoAAP1Wo83J+iM0bg0zWv5MXwAAAA=="
     },
     "stage1_after": {
       "src": "survey/stage1_after.webp",
@@ -112,7 +112,7 @@
       },
       "width": 1086,
       "height": 1448,
-      "blur_preview": "data:image/webp;base64,UklGRkYAAABXRUJQVlA4IDoAAAAQAwCdASoSABgAPsFcqE6npSQjKAgA8BgJZQDNhAN8o8AA5EN4NdzeDjkzEpJXF5g6/orWAyIxhXAA"
+      "blur_preview": "data:image/webp;base64,UklGRkoAAABXRUJQVlA4ID4AAAAQAwCdASoSABgAPsFcp06npSOjKAgA8BgJZwDDcBwVuYAA/Rd/CMM70FCXB0q5g8hHpbH2XUyzHjMK34AAAA=="
     },
     "closeup_1": {
       "src": "survey/closeup_1.webp",
@@ -123,7 +123,7 @@
       },
       "width": 261,
       "height": 472,
-      "blur_preview": "data:image/webp;base64,UklGRlYAAABXRUJQVlA4IEoAAADwAwCdASoNABgAPsFOoUqnpCMhsAgA8BgJYwC7ACHSyitIg5Le9M2AAP674mmyYWrnQZS4eEI6D4yANDyDx4BP4+LGVtVqgwAAAA=="
+      "blur_preview": "data:image/webp;base64,UklGRlYAAABXRUJQVlA4IEoAAADwAwCdASoNABgAPsFQoUqnpKMhsAgA8BgJYwC7ACHZ648roQhGHm4AAP674mmyaPFVfJj8j19g8RhrBf6rlPnU4JTrRxD5OQAAAA=="
     },
     "stage2_closeup_1_original": {
       "src": "survey/stage2_closeup_1_original.webp",
@@ -134,7 +134,7 @@
       },
       "width": 261,
       "height": 472,
-      "blur_preview": "data:image/webp;base64,UklGRlYAAABXRUJQVlA4IEoAAADQAwCdASoNABgAPsFQoUqnpKMhsAgA8BgJYwC7ACHRxT5ntW2wJGAA/rviabJhaudA9idNVvcn6trISynwnATHRJlVz3KUGAAAAA=="
+      "blur_preview": "data:image/webp;base64,UklGRlYAAABXRUJQVlA4IEoAAADwAwCdASoNABgAPsFQoUqnpKMhsAgA8BgJYwC7ACHZ648roQhGHm4AAP674mmyaPFVfJj8j19g8RhrBf6rlPnU4JTrRxD5OQAAAA=="
     },
     "stage2_closeup_1_spot_candidates": {
       "src": "survey/stage2_closeup_1_spot_candidates.webp",
@@ -156,7 +156,7 @@
       },
       "width": 265,
       "height": 462,
-      "blur_preview": "data:image/webp;base64,UklGRlgAAABXRUJQVlA4IEwAAAAQBACdASoOABgAPsFQoUqnpKMhsAgA8BgJZQCsACHhP6lQ0Pii9CDoQAD+okrCaHmYzzY392CMNBDRRGgkWvq1YWuMqJpEZ/nkoAAA"
+      "blur_preview": "data:image/webp;base64,UklGRlgAAABXRUJQVlA4IEwAAABQBACdASoOABgAPsFOoUqnpCMhsAgA8BgJZQCdACHhP6lQ0PijvaX7v/4AAP6iSsJoeZjPNjft1pEFjJ30vBhLunntSBnjGjmPX4AA"
     },
     "stage2_closeup_2_original": {
       "src": "survey/stage2_closeup_2_original.webp",
@@ -189,7 +189,7 @@
       },
       "width": 282,
       "height": 386,
-      "blur_preview": "data:image/webp;base64,UklGRm4AAABXRUJQVlA4IGIAAACQBACdASoSABgAPsFSn0qnpSKhsBgMAPAYCWcAtOgLx7E1IbPINsSPxqE/ugAA/iacUrFc/XYj5fq1bfe67r2og+LSFqle6E53W0nrl8e+XBvzK1pAaAnB6tGBdCshVSAAAA=="
+      "blur_preview": "data:image/webp;base64,UklGRmwAAABXRUJQVlA4IGAAAACwBACdASoSABgAPsFUnUsnpSKhsBgMAPAYCWcAuwALx7E1IbPINsSPxqE/JYCAAP4mnFKxXP12I+X6tW33uu69qLSINAyWJ9P6eE8TgTitaYNV3BvXrK+ln3YI//9VAAA="
     },
     "stage2_closeup_3_original": {
       "src": "survey/stage2_closeup_3_original.webp",
