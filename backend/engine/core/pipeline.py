@@ -11,18 +11,22 @@ import json
 import secrets
 from datetime import date, datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
+from . import calibration as calibration_mod
 from . import causes as causes_mod
 from . import change as change_mod
+from . import dryness_fusion as dryness_fusion_mod
 from . import fusion as fusion_mod
 from . import growth as growth_mod
 from . import guide as guide_mod
 from . import health as health_mod
+from . import inspection as inspection_mod
 from . import proof as proof_mod
 from . import report as report_mod
 from . import stage1 as stage1_mod
 from . import stage2 as stage2_mod
+from . import surface_dryness as dryness_mod
 from .timing import StepTimer
 from .util import ensure_dir, now_iso, now_utc, parse_date, read_json, sha256_json, write_json
 from ..models import inference as model_inference
@@ -234,28 +238,45 @@ def _compute_mode_bundle(
     neighbours_path: Optional[Path],
     model_status: List[Dict[str, Any]],
     base_inputs: List[Dict[str, Any]],
+    dryness: Optional[Dict[str, Any]] = None,
+    crop: Optional[Dict[str, Any]] = None,
+    last_watering_date: Optional[str] = None,
     build_guide: bool = True,
 ) -> Dict[str, Any]:
+    dfusion = dryness_fusion_mod.compute_dryness_fusion(
+        cfg,
+        dryness=dryness or {"usable": False, "dominant_state": "soil not visible", "zones": []},
+        weather=weather,
+        stage=stage,
+        crop=crop,
+        last_watering_date=last_watering_date,
+        anchor_date=anc_dt[:10],
+    )
     fusion = fusion_mod.compute_fusion(
         cfg, stage1=stage1, change=change, weather=weather, stage=stage,
         last_checked_iso=last_checked_iso, anchor_iso=anc_dt,
-        neighbours_path=neighbours_path,
+        neighbours_path=neighbours_path, dryness_fusion=dfusion,
     )
-    ctx = causes_mod.build_context(weather=weather, soil=soil_card, stage=stage, stage2=stage2, stage1=stage1, change=change)
+    ctx = causes_mod.build_context(
+        weather=weather, soil=soil_card, stage=stage, stage2=stage2,
+        stage1=stage1, change=change, dryness=dryness, dryness_fusion=dfusion,
+    )
     causes = causes_mod.evaluate_rules(cfg, ctx)
     health = health_mod.build_health(
         cfg, stage1=stage1, stage2=stage2, change=change, weather=weather, soil=soil_card,
         fusion=fusion, causes=causes, stage=stage, model_status=model_status, data_sources=base_inputs,
+        dryness_fusion=dfusion,
     )
     guide_data: Dict[str, Any] = {}
     if build_guide:
         try:
-            guide_data = guide_mod.build_targets(cfg, run_dir, stage1, stage2, causes, weather)
+            guide_data = guide_mod.build_targets(cfg, run_dir, stage1, stage2, causes, weather, dryness_fusion=dfusion)
         except Exception:  # noqa: BLE001
             guide_data = {}
     return {
         "status": "ok",
         "weather": weather,
+        "dryness_fusion": dfusion,
         "fusion": fusion,
         "causes": causes,
         "health": health,
@@ -275,6 +296,8 @@ def analyze(
     write_report: bool = True,
     probe: bool = True,
     mode: str = "both",
+    step_callback: Optional[Callable[[Dict[str, Any]], None]] = None,
+    readings_path: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Run the analysis pipeline in ``offline``, ``online``, or ``both`` mode and write outputs/<run_id>/."""
     mode = (mode or "both").lower()
@@ -290,6 +313,33 @@ def analyze(
     timer = StepTimer(slow_s)
     partial_reasons: List[str] = []
     health_mod.start_preload()
+
+    def _emit_step(step_name: str, images: Optional[Dict[str, str]] = None) -> None:
+        snap = {
+            "schema": 1,
+            "run_id": rid,
+            "started_at": started_at,
+            "finished_at": None,
+            "status": "running",
+            "partial_reasons": list(partial_reasons),
+            "slow_step_s": slow_s,
+            "timings": timer.to_list(),
+            "slow_steps": [s["step"] for s in timer.slow_steps()],
+        }
+        write_json(run_dir / "run.json", snap)
+        if step_callback is not None:
+            latest = snap["timings"][-1] if snap["timings"] else {"step": step_name}
+            try:
+                step_callback({
+                    "type": "step",
+                    "run_id": rid,
+                    "step": step_name,
+                    "entry": latest,
+                    "timings": snap["timings"],
+                    "images": images or {},
+                })
+            except Exception:  # noqa: BLE001
+                pass
 
     # -- inputs -------------------------------------------------------------
     with timer.step("inputs", "Read inputs, EXIF dates and SHA-256 hashes") as st:
@@ -343,6 +393,7 @@ def analyze(
 
         # -- Stage 2 ----------------------------------------------------------
         stage2 = stage2_mod.run_stage2(cfg, timer, rid, run_dir, stage_inputs, stage1, runtime)
+        _emit_step("stage2", (stage1.get("images") or {}))
         closeups = stage2.get("closeups") or []
         with_spots = [c for c in closeups if int(c.get("spot_count") or 0) > 0]
         st2_summary = {
@@ -379,6 +430,64 @@ def analyze(
                            for a in stage1.get("areas") or []]
             write_json(run_dir / "crops.json", crops_index)
             timer.mark(st, counts={"saved": crop_res.get("saved", 0)}, detail=f"{crop_res.get('saved', 0)} crop image(s) in crops/")
+        _emit_step("area_crops")
+
+        # -- Surface dryness (bare-soil lightness & cracks, uncalibrated) -------
+        with timer.step("surface_dryness", "Surface dryness from bare-soil lightness (uncalibrated estimate)") as st:
+            r_path = Path(readings_path) if readings_path else (resolved["dir"] / "ground_readings.json")
+            dryness = dryness_mod.analyze_surface_dryness(
+                cfg,
+                runtime["ortho"],
+                plant_mask=runtime.get("plant_mask"),
+                polygon_mask=runtime.get("polygon_mask"),
+                valid_mask=runtime.get("valid_mask"),
+                cells_info=runtime.get("cells_info"),
+                zones_info=runtime.get("zones_info"),
+                geom=runtime.get("geom"),
+                quality=stage1.get("quality"),
+                calibrated=False,
+                run_dir=run_dir,
+            )
+            cal_res = calibration_mod.calibrate_surface_dryness(
+                dryness,
+                r_path if r_path.is_file() else None,
+                frame=runtime.get("frame"),
+                image_id=(resolved.get("full_crop") or {}).get("file", "full_crop"),
+                altitude_m=crop.get("altitude_m"),
+            )
+            if cal_res.get("calibrated"):
+                dryness["calibrated"] = True
+                dryness["calibration_label"] = cal_res.get("label", "calibrated")
+                dryness["thresholds_label"] = "CALIBRATED"
+            dryness["calibration"] = cal_res
+            # Close-up surface dryness only when soil is visible
+            cu_dryness: List[Dict[str, Any]] = []
+            for cu in closeups:
+                cu_path = Path(cu.get("source_path") or "")
+                if not cu_path.is_file():
+                    cu_inp = next((x["path"] for x in (resolved.get("closeups") or []) if x.get("key") == cu.get("closeup_id")), None)
+                    cu_path = Path(cu_inp) if cu_inp else cu_path
+                if cu_path.is_file():
+                    import cv2 as _cv2
+                    cu_bgr = _cv2.imread(str(cu_path))
+                    if cu_bgr is not None:
+                        cu_res = dryness_mod.analyze_closeup_dryness(cfg, cu_bgr, quality=cu.get("quality"), run_dir=run_dir, closeup_id=cu.get("closeup_id", "closeup"))
+                        cu_dryness.append({"closeup_id": cu.get("closeup_id"), **cu_res})
+                        cu["soil_condition"] = {
+                            "skipped": bool(cu_res.get("skipped")),
+                            "soil_visible_pct": cu_res.get("soil_visible_pct", round(float(cu_res.get("soil_visible_share") or 0.0) * 100.0, 1)),
+                            "dominant_state": cu_res.get("dominant_state", "soil not visible"),
+                            "calibration_label": cu_res.get("calibration_label", "uncalibrated estimate"),
+                            "reason": cu_res.get("reason", ""),
+                        }
+            dryness["closeups"] = cu_dryness
+            timer.mark(
+                st,
+                status="ok" if dryness.get("usable") else "warn",
+                counts={"visible_cells": dryness.get("visible_cell_count", 0), "not_visible": dryness.get("not_visible_cell_count", 0)},
+                detail=f"{dryness.get('calibration_label')}; dominant: {dryness.get('dominant_state')}; soil visible {dryness.get('soil_visible_pct')}%",
+            )
+        _emit_step("surface_dryness", dryness.get("images") or {})
 
         # -- store current scan, entered records, history ------------------------
         with timer.step("records_db", "Write current scan and entered records to store/local.db") as st:
@@ -488,8 +597,10 @@ def analyze(
                 weather=weather, soil_card=soil_card, stage=stage,
                 last_checked_iso=last_checked_iso, anc_dt=anc_dt,
                 neighbours_path=n_path, model_status=model_status, base_inputs=base_inputs,
+                dryness=dryness, crop=crop, last_watering_date=last_watering,
                 build_guide=False,
             )
+            dfusion = offline_bundle["dryness_fusion"]
             fusion = offline_bundle["fusion"]
             top = ", ".join(f"{z['zone_id']}" for z in fusion.get("top_three") or [])
             timer.mark(st, counts={"zones": len(fusion.get("zones") or [])}, detail=f"top zones: {top or 'none'}; neighbour data: {'yes (simulated local)' if (fusion.get('neighbour') or {}).get('available') else 'none'}")
@@ -521,7 +632,7 @@ def analyze(
                     "reason": "OFFLINE_ONLY or offline probe enabled",
                     "last_cached_at": weather.get("fetched_at"),
                 }
-            elif probe_res.get("reachable"):
+            elif probe_res.get("online") or probe_res.get("reachable"):
                 try:
                     if lat is not None and lon is not None:
                         weather_mod.fetch_online(cfg, float(lat), float(lon), anchor_iso, now=now)
@@ -535,10 +646,12 @@ def analyze(
                         weather=on_weather, soil_card=soil_card, stage=stage,
                         last_checked_iso=last_checked_iso, anc_dt=anc_dt,
                         neighbours_path=n_path, model_status=model_status, base_inputs=base_inputs,
+                        dryness=dryness, crop=crop, last_watering_date=last_watering,
                         build_guide=False,
                     )
                     if mode == "online":
                         weather = online_bundle["weather"]
+                        dfusion = online_bundle["dryness_fusion"]
                         fusion = online_bundle["fusion"]
                         causes = online_bundle["causes"]
                         health = online_bundle["health"]
@@ -565,10 +678,51 @@ def analyze(
             "compare": compare_data,
         }
 
+        # -- inspection spots & walk order ---------------------------------------
+        with timer.step("inspection", "Select inspection spots, exclude false alarms, and plan walk route") as st:
+            insp = inspection_mod.filter_and_rank_spots(
+                cfg,
+                stage1.get("areas") or [],
+                polygon_frame=runtime["frame"].polygon,
+                fusion=fusion,
+                dryness_fusion=dfusion,
+                soil_card=soil_card,
+            )
+            insp_img = inspection_mod.render_inspection_map(
+                runtime["image_bgr"], runtime["georef"], runtime["frame"].polygon, insp
+            )
+            full_det_img = inspection_mod.render_full_detection_map(
+                runtime["ortho"],
+                runtime["geom"],
+                plant_mask=runtime.get("plant_mask"),
+                polygon_mask=runtime.get("polygon_mask"),
+                dryness=dryness,
+                areas=stage1.get("areas") or [],
+                inspection=insp,
+                stage2=stage2,
+            )
+            import cv2 as _cv2_insp
+            _cv2_insp.imwrite(str(run_dir / "images" / "stage1_inspection.png"), insp_img)
+            _cv2_insp.imwrite(str(run_dir / "images" / "stage1_annotated_all.png"), full_det_img)
+            insp["image"] = "images/stage1_inspection.png"
+            insp["annotated_all_image"] = "images/stage1_annotated_all.png"
+            stage1.setdefault("images", {})["inspection"] = "images/stage1_inspection.png"
+            stage1.setdefault("images", {})["annotated_all"] = "images/stage1_annotated_all.png"
+            timer.mark(
+                st,
+                counts={"spots": len(insp.get("spots") or []), "excluded": insp.get("excluded_count", 0)},
+                detail=f"{len(insp.get('spots') or [])} inspection spot(s), {insp.get('excluded_count', 0)} excluded, walk {insp['walk_order']['total_distance_m']} m",
+            )
+        _emit_step("inspection", {"inspection": "images/stage1_inspection.png"})
+
         # -- write run JSON files ------------------------------------------------
-        with timer.step("write_outputs", "Write run JSON files (stage 1, stage 2, change, weather, soil, fusion, causes, health, models)") as st:
+        with timer.step("write_outputs", "Write run JSON files (stage 1, stage 2, dryness, inspection, weather, soil, fusion, causes, health, models)") as st:
             write_json(run_dir / "stage1.json", stage1)
             write_json(run_dir / "stage2.json", stage2)
+            write_json(run_dir / "surface_dryness.json", dryness)
+            write_json(run_dir / "calibration.json", cal_res)
+            write_json(run_dir / "dryness_fusion.json", dfusion)
+            write_json(run_dir / "inspection.json", insp)
             write_json(run_dir / "kml.json", stage1.get("kml") or {})
             write_json(run_dir / "georef.json", stage1.get("georef") or {})
             write_json(run_dir / "change.json", change)
@@ -610,6 +764,8 @@ def analyze(
                 "report": "report.html", "index": "index.json", "manifest": "manifest.json",
                 "stage1": "stage1.json", "stage2": "stage2.json", "change": "change.json", "weather": "weather.json",
                 "soil": "soil.json", "fusion": "fusion.json", "causes": "causes.json", "health": "health.json",
+                "surface_dryness": "surface_dryness.json", "dryness_fusion": "dryness_fusion.json",
+                "calibration": "calibration.json", "inspection": "inspection.json",
                 "records": "records.json", "models": "models.json", "crops": "crops.json", "config_used": "config_used.json",
             },
             "limitations": [
@@ -691,6 +847,7 @@ def analyze(
         return {
             "run_id": rid, "run_dir": run_dir, "run": run, "stage1": stage1, "stage2": stage2, "change": change,
             "weather": weather, "soil": soil, "fusion": fusion, "causes": causes, "health": health,
+            "surface_dryness": dryness, "dryness_fusion": dfusion, "calibration": cal_res, "inspection": insp,
             "timings": run["timings"], "slow_steps": run["slow_steps"], "status": status, "partial_reasons": partial_reasons,
         }
     finally:

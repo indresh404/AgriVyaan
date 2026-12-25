@@ -191,6 +191,7 @@ def build_health(
     model_status: List[Dict[str, Any]],
     data_sources: List[Dict[str, Any]],
     flag_weather: bool = True,
+    dryness_fusion: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     summary = stage1.get("summary") or {}
     closeups = stage2.get("closeups") or []
@@ -351,6 +352,9 @@ def build_health(
         "condition": condition,
         "spots": spots,
         "water": water,
+        "water_suggestion": (dryness_fusion or {}).get("action", advice.get("action", "Not enough information")),
+        "moisture_note": (dryness_fusion or {}).get("moisture_note", "unknown"),
+        "next_water_date": None,  # only set when an agronomist-reviewed rule exists
         "pest": {
             "status": "unknown",
             "label": "unknown (not assessed by photos)",

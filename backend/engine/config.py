@@ -1,17 +1,19 @@
 """Configuration loader for the standalone engine.
 
 Loads ``engine/config.yaml``, merges optional overrides (used by tests) and
-exposes helper paths. Secrets are read only from environment variables or an
-untracked ``engine/.env`` file and are never logged.
+exposes helper paths. Secrets are read only from process environment variables or
+an external env file via ``engine/env.py`` (never from inside the repository)
+and are never logged.
 """
 from __future__ import annotations
 
 import copy
-import os
 from pathlib import Path
 from typing import Any, Dict, Optional
 
 import yaml
+
+from . import env as env_mod
 
 DEFAULT_ENGINE_DIR = Path(__file__).resolve().parent
 
@@ -131,27 +133,15 @@ class Config:
     # -- environment --------------------------------------------------------
     def env_file_values(self) -> Dict[str, str]:
         if self._dotenv is None:
-            values = self.backend_dir / ".env"  # e.g. existing backend secrets (untracked)
-            merged: Dict[str, str] = {}
-            if values.is_file():
-                merged.update(read_dotenv(values))
-            merged.update(read_dotenv(self.engine_dir / ".env"))
-            self._dotenv = merged
+            self._dotenv = env_mod.load_external_env()
         return self._dotenv
 
     def env(self, name: str, default: str = "") -> str:
-        """Environment variable > engine/.env > backend/.env > default."""
-        val = os.environ.get(name)
-        if val is not None and val != "":
-            return val
-        file_val = self.env_file_values().get(name, "")
-        if file_val != "":
-            return file_val
-        return default
+        """Process env > AGRI_ENV_FILE > ~/.agrivyaan/.env > default (never repo .env)."""
+        return env_mod.get_env(name, default)
 
     def env_flag(self, name: str, default: bool = False) -> bool:
-        raw = self.env(name, "true" if default else "false").strip().lower()
-        return raw in {"1", "true", "yes", "on"}
+        return env_mod.get_env_flag(name, default)
 
     # -- misc ---------------------------------------------------------------
     def clone(self, overrides: Optional[Dict[str, Any]] = None, engine_dir: Optional[Path] = None) -> "Config":

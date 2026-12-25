@@ -42,6 +42,17 @@ dataset/
 output/
 *.log
 
+# Engine generated files (keep inputs/, records/, data/, tests/, models/registry.json tracked)
+backend/engine/outputs/
+backend/engine/store/*.db
+backend/engine/store/cache/
+backend/engine/store/soil_drafts/
+backend/engine/ml/checkpoints/
+backend/engine/ml/dataset_cards/
+backend/engine/models/onnx/*
+!backend/engine/models/onnx/.gitkeep
+backend/engine/inputs/downloads/
+
 # OS / editor
 .DS_Store
 Thumbs.db

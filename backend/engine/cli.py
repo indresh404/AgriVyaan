@@ -404,6 +404,147 @@ def cmd_export_web(args) -> int:
     return 0
 
 
+def cmd_doctor(args) -> int:
+    from .doctor import print_doctor, run_doctor
+
+    cfg = load_config()
+    res = run_doctor(cfg, check_network=not getattr(args, "no_network", False))
+    if args.json:
+        print(json.dumps(res, indent=2))
+    else:
+        print_doctor(res)
+    return 0 if res.get("ok") else 1
+
+
+def cmd_clean(args) -> int:
+    from .clean import clean_engine
+
+    cfg = load_config()
+    res = clean_engine(cfg, keep=int(args.keep), dry_run=bool(args.dry_run))
+    if args.json:
+        print(json.dumps(res, indent=2))
+    else:
+        print(f"cleaned {len(res['deleted'])} item(s) (kept newest {res['kept_runs']} run(s), dry_run={res['dry_run']})")
+        for d in res["deleted"]:
+            print(f"  - {d}")
+    return 0
+
+
+def cmd_run(args) -> int:
+    import webbrowser
+    from .core import pipeline
+    from .doctor import print_doctor, run_doctor
+    from .viewer import server as viewer_server
+
+    cfg = load_config()
+    doc = run_doctor(cfg, check_network=not bool(args.offline))
+    if not doc.get("ok"):
+        print_doctor(doc, quiet_if_ok=True)
+        return 1
+
+    mode = "offline" if args.offline else ("online" if args.online else "both")
+    broker = viewer_server.LiveBroker()
+    broker.update({"type": "init", "mode": mode})
+
+    def _run_once() -> Dict[str, Any]:
+        return pipeline.analyze(
+            cfg,
+            offline_probe=bool(args.offline),
+            probe=not bool(args.offline),
+            mode=mode,
+            step_callback=broker.update,
+            readings_path=Path(args.readings) if getattr(args, "readings", None) else None,
+        )
+
+    port = int(getattr(args, "port", 8765))
+    try:
+        srv, base_url, _thr = viewer_server.start_background(
+            cfg, host="127.0.0.1", port=port, broker=broker, rerun_fn=lambda: _run_once()
+        )
+    except OSError:
+        srv, base_url, _thr = viewer_server.start_background(
+            cfg, host="127.0.0.1", port=0, broker=broker, rerun_fn=lambda: _run_once()
+        )
+
+    if not args.no_open:
+        webbrowser.open(f"{base_url}/live")
+
+    try:
+        res = _run_once()
+        rid = res["run_id"]
+        broker.update({
+            "type": "done",
+            "run_id": rid,
+            "status": res["status"],
+            "mode": mode,
+            "timings": res["timings"],
+            "report_url": f"/outputs/{rid}/report.html",
+        })
+        if getattr(args, "keep", None) is not None:
+            from .clean import clean_engine
+            clean_engine(cfg, keep=int(args.keep))
+
+        run_dir = res["run_dir"]
+        s1 = res["stage1"].get("summary") or {}
+        dry = res.get("surface_dryness") or {}
+        df = res.get("dryness_fusion") or {}
+        print(f"AgriVyaan run {rid} · status={res['status']} · mode={mode}")
+        print(f"crop: {(res['stage1'].get('crop') or {}).get('name')} · green {s1.get('green_pct')}% · weak areas {s1.get('poor_area_count')}")
+        print(f"surface dryness: {dry.get('dominant_state', 'unknown')} ({dry.get('calibration_label', 'uncalibrated estimate')}) · water: {df.get('card_label', 'Not enough information')}")
+        pipeline.print_timeline(res["timings"], float(res["run"].get("slow_step_s") or 30.0))
+        print(f"report: {run_dir / 'report.html'}")
+        print(f"live server: {base_url}/outputs/{rid}/report.html")
+        if not args.no_open:
+            print("Press Ctrl+C to stop the local server.")
+            try:
+                while True:
+                    import time as _t
+                    _t.sleep(0.5)
+            except KeyboardInterrupt:
+                pass
+        return 0
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def cmd_dryness(args) -> int:
+    import cv2
+    from .core import calibration as cal_mod
+    from .core import surface_dryness as sd_mod
+    from .core.util import ensure_dir, write_json, write_text
+
+    cfg = load_config()
+    img_path = Path(args.image)
+    if not img_path.is_file():
+        print(f"image not found: {img_path}")
+        return 2
+    bgr = cv2.imread(str(img_path))
+    if bgr is None:
+        print(f"could not read image: {img_path}")
+        return 2
+    out_dir = ensure_dir(Path(args.out) if args.out else (cfg.outputs_dir / f"dryness_{img_path.stem}"))
+    res = sd_mod.analyze_surface_dryness(cfg, bgr, run_dir=out_dir)
+    r_path = Path(args.readings) if args.readings else None
+    cal = cal_mod.calibrate_surface_dryness(res, r_path, image_id=img_path.name)
+    if cal.get("calibrated"):
+        res["calibrated"] = True
+        res["calibration_label"] = cal.get("label", "calibrated")
+    res["calibration"] = cal
+    write_json(out_dir / "surface_dryness.json", res)
+    html = (
+        "<!DOCTYPE html><meta charset='utf-8'><title>Surface Dryness</title>"
+        f"<h1>Surface Dryness — {img_path.name}</h1>"
+        f"<p><strong>{res.get('calibration_label')}</strong> · dominant: {res.get('dominant_state')} · soil visible: {res.get('soil_visible_pct')}%</p>"
+        f"<p>{res.get('summary_en')}</p>"
+        + "".join(f"<figure><figcaption>{k}</figcaption><img src='{v}' style='max-width:480px'></figure>" for k, v in (res.get("images") or {}).items())
+    )
+    write_text(out_dir / "dryness_report.html", html)
+    print(f"surface dryness ({res.get('calibration_label')}): dominant={res.get('dominant_state')}, soil_visible={res.get('soil_visible_pct')}%")
+    print(f"written: {out_dir / 'surface_dryness.json'} and {out_dir / 'dryness_report.html'}")
+    return 0
+
+
 # ---------------------------------------------------------------------------
 # parser
 # ---------------------------------------------------------------------------
@@ -488,12 +629,50 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--to", default="web_application/public/presentation", help="destination folder")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_export_web)
+
+    p = sub.add_parser("doctor", help="check Python, packages, external env, keys (not values), Tesseract, network, inputs, models and disk")
+    p.add_argument("--no-network", action="store_true")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_doctor)
+
+    p = sub.add_parser("clean", help="delete __pycache__, .pytest_cache, and old run folders beyond --keep N")
+    p.add_argument("--keep", type=int, default=3, help="number of newest run folders to keep (default: 3)")
+    p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_clean)
+
+    p = sub.add_parser("run", help="one-command run: preflight doctor, live server, pipeline, and standalone report.html")
+    p.add_argument("--port", type=int, default=8765)
+    p.add_argument("--offline", action="store_true")
+    p.add_argument("--online", action="store_true")
+    p.add_argument("--no-open", action="store_true")
+    p.add_argument("--keep", type=int, default=None)
+    p.add_argument("--readings", default=None, help="optional ground_readings.json for calibration")
+    p.set_defaults(func=cmd_run)
+
+    p = sub.add_parser("dryness", help="run surface dryness only on a single image for quick tuning")
+    p.add_argument("--image", required=True, help="path to photo")
+    p.add_argument("--readings", default=None, help="optional ground_readings.json")
+    p.add_argument("--out", default=None, help="output folder")
+    p.set_defaults(func=cmd_dryness)
     return ap
 
 
+_KNOWN_SUBCOMMANDS = {
+    "run", "analyze", "fetch-online", "soil-ocr", "soil-confirm", "report",
+    "prepare-records", "models", "train", "status", "serve", "ai-report",
+    "export-web", "doctor", "clean", "dryness",
+}
+
+
 def main(argv: Optional[List[str]] = None) -> int:
+    raw = list(sys.argv[1:] if argv is None else argv)
+    if not raw or (raw[0].startswith("-") and raw[0] not in ("-h", "--help")):
+        raw = ["run"] + raw
+    elif raw[0] not in _KNOWN_SUBCOMMANDS and raw[0] not in ("-h", "--help"):
+        pass
     ap = build_parser()
-    args = ap.parse_args(argv)
+    args = ap.parse_args(raw)
     try:
         return int(args.func(args) or 0)
     except KeyboardInterrupt:

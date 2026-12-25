@@ -15,15 +15,179 @@ from __future__ import annotations
 
 import json
 import mimetypes
+import queue
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib.parse import parse_qs, unquote, urlparse
 
 from ..core.util import read_json
 from ..soil import record as record_mod
 from ..store import local_db
+
+
+class LiveBroker:
+    """Thread-safe SSE broadcaster + latest state store for live runs."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._clients: List[queue.Queue] = []
+        self.state: Dict[str, Any] = {
+            "run_id": None,
+            "status": "idle",
+            "mode": "offline",
+            "timings": [],
+            "images": {},
+            "done": False,
+            "report_url": None,
+        }
+
+    def update(self, event: Dict[str, Any]) -> None:
+        with self._lock:
+            if event.get("run_id"):
+                self.state["run_id"] = event["run_id"]
+            if event.get("timings") is not None:
+                self.state["timings"] = list(event["timings"])
+            if event.get("images"):
+                self.state["images"].update(event["images"])
+            if event.get("mode"):
+                self.state["mode"] = event["mode"]
+            if event.get("type") == "done":
+                self.state["status"] = event.get("status", "complete")
+                self.state["done"] = True
+                self.state["report_url"] = event.get("report_url")
+            elif event.get("type") == "step":
+                self.state["status"] = "running"
+                self.state["done"] = False
+            payload = json.dumps(event, ensure_ascii=False)
+            dead: List[queue.Queue] = []
+            for q in self._clients:
+                try:
+                    q.put_nowait(payload)
+                except Exception:
+                    dead.append(q)
+            for q in dead:
+                if q in self._clients:
+                    self._clients.remove(q)
+
+    def snapshot(self) -> Dict[str, Any]:
+        with self._lock:
+            return json.loads(json.dumps(self.state))
+
+    def subscribe(self) -> queue.Queue:
+        q: queue.Queue = queue.Queue(maxsize=64)
+        with self._lock:
+            self._clients.append(q)
+        return q
+
+    def unsubscribe(self, q: queue.Queue) -> None:
+        with self._lock:
+            if q in self._clients:
+                self._clients.remove(q)
+
+
+LIVE_SKELETON_HTML = """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgriVyaan Live Run</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; margin: 0; background: #f6f7f5; color: #1d241e; }
+  header { position: sticky; top: 0; background: #fff; border-bottom: 1px solid #d9e0d8; padding: 12px 20px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+  .badge { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: #e8efe8; }
+  .btn { border: 1px solid #b9c5b8; background: #fff; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-weight: 600; }
+  .btn:hover { background: #eef3ee; }
+  main { max-width: 980px; margin: 20px auto; padding: 0 16px; }
+  .bar-wrap { background: #dde4dc; height: 10px; border-radius: 999px; overflow: hidden; margin: 12px 0; }
+  .bar { background: #2f7d46; height: 100%; width: 5%; transition: width 0.25s ease; }
+  .steps { display: grid; gap: 8px; margin-top: 14px; }
+  .step { background: #fff; border: 1px solid #dce3db; border-radius: 8px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .step small { color: #556156; display: block; }
+  .imgs { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin-top: 16px; }
+  .imgs img { width: 100%; border-radius: 8px; border: 1px solid #dce3db; background: #fff; }
+</style>
+</head>
+<body>
+<header>
+  <div><strong>AgriVyaan · Live Analysis</strong> <span class="badge" id="mode-badge">OFFLINE</span> <span class="badge" id="run-badge">starting…</span></div>
+  <div style="display:flex;gap:8px;align-items:center">
+    <button class="btn" id="rerun-btn" type="button">Re-run</button>
+    <button class="btn" id="live-btn" type="button">Get live data</button>
+    <a class="btn" id="open-report" href="#" style="display:none;text-decoration:none;color:inherit">Open full report</a>
+  </div>
+</header>
+<main>
+  <div id="status-line">Preparing pipeline…</div>
+  <div class="bar-wrap"><div class="bar" id="prog-bar"></div></div>
+  <div class="steps" id="steps-list"></div>
+  <div class="imgs" id="imgs-grid"></div>
+</main>
+<script>
+(function () {
+  var expectedSteps = 14;
+  function render(st) {
+    if (!st) return;
+    document.getElementById('mode-badge').textContent = (st.mode || 'offline').toUpperCase();
+    document.getElementById('run-badge').textContent = (st.run_id || 'pending') + ' · ' + (st.status || 'running');
+    var timings = st.timings || [];
+    var pct = st.done ? 100 : Math.min(95, Math.max(5, Math.round(timings.length / expectedSteps * 100)));
+    document.getElementById('prog-bar').style.width = pct + '%';
+    var totalS = timings.reduce(function (a, b) { return a + (b.duration_s || 0); }, 0);
+    document.getElementById('status-line').textContent = st.done
+      ? ('Finished in ' + totalS.toFixed(2) + ' s (' + timings.length + ' steps).')
+      : ('Completed ' + timings.length + ' step(s) · ' + totalS.toFixed(2) + ' s elapsed…');
+    var list = document.getElementById('steps-list');
+    list.innerHTML = timings.map(function (t) {
+      return '<div class="step"><div><strong>' + (t.step || '') + '</strong><small>' + (t.detail || t.label || '') + '</small></div>' +
+        '<div><span class="badge">' + (t.status || 'ok') + ' · ' + Number(t.duration_s || 0).toFixed(2) + 's</span></div></div>';
+    }).join('');
+    var imgs = st.images || {};
+    var grid = document.getElementById('imgs-grid');
+    if (st.run_id) {
+      grid.innerHTML = Object.keys(imgs).filter(function (k) { return typeof imgs[k] === 'string'; }).map(function (k) {
+        return '<div><small>' + k + '</small><img src="/outputs/' + encodeURIComponent(st.run_id) + '/' + imgs[k] + '" alt="' + k + '"></div>';
+      }).join('');
+    }
+    if (st.done && st.report_url) {
+      var link = document.getElementById('open-report');
+      link.href = st.report_url;
+      link.style.display = 'inline-block';
+      if (!window.__redirected) {
+        window.__redirected = true;
+        setTimeout(function () { window.location.href = st.report_url; }, 600);
+      }
+    }
+  }
+  function poll() {
+    fetch('/api/live-state').then(function (r) { return r.json(); }).then(render).catch(function () {});
+  }
+  poll();
+  if (window.EventSource) {
+    var es = new EventSource('/events');
+    es.onmessage = function () { poll(); };
+    es.onerror = function () { setInterval(poll, 1200); };
+  } else {
+    setInterval(poll, 1200);
+  }
+  document.getElementById('live-btn').onclick = function () {
+    fetch('/api/refresh-online', { method: 'POST' }).then(function (r) { return r.json(); }).then(function (d) {
+      document.getElementById('status-line').textContent = 'Weather refresh: ' + (d.status || 'done');
+    });
+  };
+  document.getElementById('rerun-btn').onclick = function () {
+    fetch('/api/rerun', { method: 'POST' }).then(function (r) { return r.json(); }).then(function () {
+      window.__redirected = false;
+      poll();
+    });
+  };
+})();
+</script>
+</body>
+</html>
+"""
 
 
 def _safe_join(root: Path, rel: str) -> Optional[Path]:
@@ -36,10 +200,11 @@ def _safe_join(root: Path, rel: str) -> Optional[Path]:
     return target
 
 
-def make_handler(cfg):
+def make_handler(cfg, broker: Optional[LiveBroker] = None, rerun_fn: Optional[Callable[[], None]] = None):
     viewer_dir = cfg.viewer_dir
     outputs_dir = cfg.outputs_dir
     drafts_dir = cfg.store_dir / "soil_drafts"
+    broker = broker or LiveBroker()
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "AgriVyaanEngine/1.0"
@@ -86,6 +251,36 @@ def make_handler(cfg):
             if path == "/health":
                 self._json(200, {"status": "ok"})
                 return
+            if path == "/live":
+                self._send(200, LIVE_SKELETON_HTML.encode("utf-8"), "text/html; charset=utf-8")
+                return
+            if path == "/api/live-state":
+                self._json(200, broker.snapshot())
+                return
+            if path == "/events":
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+                self.send_header("Cache-Control", "no-cache")
+                self.send_header("Connection", "keep-alive")
+                self.end_headers()
+                q = broker.subscribe()
+                try:
+                    init_payload = json.dumps(broker.snapshot(), ensure_ascii=False)
+                    self.wfile.write(f"data: {init_payload}\n\n".encode("utf-8"))
+                    self.wfile.flush()
+                    while True:
+                        try:
+                            msg = q.get(timeout=2.0)
+                            self.wfile.write(f"data: {msg}\n\n".encode("utf-8"))
+                            self.wfile.flush()
+                        except queue.Empty:
+                            self.wfile.write(b": keepalive\n\n")
+                            self.wfile.flush()
+                except Exception:
+                    pass
+                finally:
+                    broker.unsubscribe(q)
+                return
             if path in ("/", "/index.html"):
                 if (outputs_dir / "index.html").is_file():
                     self._file(outputs_dir / "index.html")
@@ -131,6 +326,13 @@ def make_handler(cfg):
                 except Exception as exc:  # noqa: BLE001
                     self._json(500, {"status": "failed", "error": f"{type(exc).__name__}: {exc}"})
                 return
+            if parsed.path == "/api/rerun":
+                if rerun_fn is not None:
+                    threading.Thread(target=rerun_fn, daemon=True).start()
+                    self._json(202, {"status": "started"})
+                else:
+                    self._json(200, {"status": "no rerun handler attached"})
+                return
             if parsed.path != "/api/soil-confirm":
                 self._json(404, {"error": "unknown endpoint"})
                 return
@@ -169,10 +371,28 @@ def make_handler(cfg):
     return Handler
 
 
-def make_server(cfg, host: Optional[str] = None, port: Optional[int] = None) -> Tuple[ThreadingHTTPServer, str]:
+class QuietThreadingHTTPServer(ThreadingHTTPServer):
+    """ThreadingHTTPServer that ignores normal browser socket disconnects."""
+
+    def handle_error(self, request: Any, client_address: Any) -> None:
+        import sys
+        exc = sys.exc_info()[1]
+        if isinstance(exc, (ConnectionAbortedError, ConnectionResetError, BrokenPipeError)):
+            return
+        super().handle_error(request, client_address)
+
+
+def make_server(
+    cfg,
+    host: Optional[str] = None,
+    port: Optional[int] = None,
+    *,
+    broker: Optional[LiveBroker] = None,
+    rerun_fn: Optional[Callable[[], None]] = None,
+) -> Tuple[ThreadingHTTPServer, str]:
     host = host or str(cfg.get("soil.review.host", "127.0.0.1"))
     port = int(port if port is not None else cfg.get("soil.review.port", 8765))
-    server = ThreadingHTTPServer((host, port), make_handler(cfg))
+    server = QuietThreadingHTTPServer((host, port), make_handler(cfg, broker=broker, rerun_fn=rerun_fn))
     base_url = f"http://{host}:{server.server_address[1]}"
     return server, base_url
 
@@ -189,8 +409,15 @@ def serve_forever(cfg, host: Optional[str] = None, port: Optional[int] = None) -
         server.server_close()
 
 
-def start_background(cfg, host: Optional[str] = None, port: Optional[int] = None) -> Tuple[ThreadingHTTPServer, str, threading.Thread]:
-    server, base_url = make_server(cfg, host, port)
+def start_background(
+    cfg,
+    host: Optional[str] = None,
+    port: Optional[int] = None,
+    *,
+    broker: Optional[LiveBroker] = None,
+    rerun_fn: Optional[Callable[[], None]] = None,
+) -> Tuple[ThreadingHTTPServer, str, threading.Thread]:
+    server, base_url = make_server(cfg, host, port, broker=broker, rerun_fn=rerun_fn)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     return server, base_url, thread

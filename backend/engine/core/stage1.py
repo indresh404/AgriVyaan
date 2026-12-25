@@ -311,13 +311,15 @@ def run_stage1(
         ortho, valid_mask = geo.warp_to_ortho(image_bgr, georef_obj, geom)
         inside = geo.polygon_mask(geom, frame.polygon)
         ortho_masked = np.where(inside[:, :, None], ortho, 0).astype(np.uint8)
+        ortho_rgba = cv2.cvtColor(ortho_masked, cv2.COLOR_BGR2BGRA)
+        ortho_rgba[:, :, 3] = np.where(inside & valid_mask, 255, 0).astype(np.uint8)
         result["ortho"] = {
             "px_per_m": geom["px_per_m"],
             "extent_m": geom["extent_m"],
             "size_px": list(geom["size_px"]),
             "valid_pixel_share": rnd(float(np.count_nonzero(valid_mask & inside) / max(1, np.count_nonzero(inside))), 4),
         }
-        _save(images_dir / "stage1_ortho.png", ortho_masked)
+        _save(images_dir / "stage1_ortho.png", ortho_rgba)
         _save(images_dir / "stage1_original.png", image_bgr)
         crop_mask_view = np.dstack([inside.astype(np.uint8) * 255] * 3)
         _save(images_dir / "stage1_crop_mask.png", crop_mask_view)
@@ -456,5 +458,16 @@ def run_stage1(
         "Thresholds are STARTING VALUES and not calibrated on this survey.",
     ]
     # in-memory handles for later stages (popped before the JSON is written)
-    result["_runtime"] = {"image_bgr": image_bgr, "georef": georef_obj, "frame": frame, "geom": geom, "ortho": ortho}
+    result["_runtime"] = {
+        "image_bgr": image_bgr,
+        "georef": georef_obj,
+        "frame": frame,
+        "geom": geom,
+        "ortho": ortho,
+        "plant_mask": pmask_o,
+        "polygon_mask": inside,
+        "valid_mask": valid_mask,
+        "cells_info": cells_info,
+        "zones_info": zones,
+    }
     return result

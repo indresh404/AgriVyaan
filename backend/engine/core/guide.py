@@ -442,12 +442,16 @@ def _load_operator_targets(cfg, frame_info: Dict[str, Any], position_error_m: fl
 
 
 def build_targets(cfg, run_dir: Path, stage1: Dict[str, Any], stage2: Dict[str, Any],
-                  causes: Dict[str, Any], weather: Dict[str, Any]) -> Dict[str, Any]:
+                  causes: Dict[str, Any], weather: Dict[str, Any],
+                  dryness_fusion: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     gcfg = cfg.section("guide")
     max_n = int(gcfg.get("max_targets_per_category", 2))
     arrival = float(gcfg.get("arrival_radius_m", 3.0))
     frame_info = ((stage1.get("georef") or {}).get("frame") or {})
     position_error_m = float((stage1.get("summary") or {}).get("position_error_m") or (stage1.get("georef") or {}).get("position_error_m") or 0.0)
+    if dryness_fusion is None:
+        dryness_fusion = read_json(Path(run_dir) / "dryness_fusion.json", None)
+    df_zones = {z["zone_id"]: z for z in ((dryness_fusion or {}).get("zones") or [])}
 
     # Optional operator file replaces automatic targets.
     operator_targets, operator_note = _load_operator_targets(cfg, frame_info, position_error_m)
@@ -504,7 +508,13 @@ def build_targets(cfg, run_dir: Path, stage1: Dict[str, Any], stage2: Dict[str, 
             sev = float(a.get("severity") or 0.0)
             # pest / blight-compatible from area evidence
             is_pest = pest_cause and (brown >= 2.0 or yellow >= 5.0 or dry >= 10.0)
-            is_water = (water_cause and (dry >= 8.0 or soil >= 8.0 or green < 20.0)) or (dry >= 15.0 or soil >= 15.0)
+            dfz = df_zones.get(a.get("zone_id")) or {}
+            if dfz:
+                has_dry_evidence = (dfz.get("image_state") == "likely dry") or (float(dfz.get("dryness_stress") or 0.0) >= 0.5)
+                weather_ok = dfz.get("weather_condition") not in ("heavy_recent_rain", "forecast_rain_1_2d", "recent_rain_1_2d")
+                is_water = has_dry_evidence and weather_ok
+            else:
+                is_water = (water_cause and (dry >= 8.0 or soil >= 8.0 or green < 20.0)) or (dry >= 15.0 or soil >= 15.0)
             if is_pest:
                 t = dict(base)
                 t.update({

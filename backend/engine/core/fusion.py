@@ -77,6 +77,7 @@ def compute_fusion(
     last_checked_iso: Optional[str] = None,
     anchor_iso: Optional[str] = None,
     neighbours_path: Optional[Path] = None,
+    dryness_fusion: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     fcfg = cfg.section("fusion")
     weights = {k: float(v) for k, v in (fcfg.get("weights") or {}).items()}
@@ -149,12 +150,29 @@ def compute_fusion(
         )
         green_by = {z["zone_id"]: z.get("green_pct") for z in fusion_input}
         direction_by = {z["zone_id"]: z.get("change_direction") for z in fusion_input}
+        dry_by = (dryness_fusion or {}).get("dryness_stress_by_zone") or {}
+        dry_w = float(cfg.get("surface_dryness.dryness_fusion_weight", 0.10)) if dryness_fusion else 0.0
         for row in res:
+            zid = row["zone_id"]
+            comps = dict(row["components"])
+            prio = float(row["priority"])
+            if dryness_fusion is not None:
+                ds = float(dry_by.get(zid, 0.0))
+                comps["dryness"] = round(ds, 3)
+                prio = round(min(1.0, max(0.0, prio * (1.0 - dry_w) + dry_w * ds)), 4)
+                band = "escalate" if prio >= escalate_at else ("review" if prio >= review_at else "monitor")
+            else:
+                band = row["band"]
             fused.append({
                 **row,
-                "green_pct": green_by.get(row["zone_id"]),
-                "change_direction": direction_by.get(row["zone_id"]),
+                "priority": prio,
+                "band": band,
+                "components": comps,
+                "green_pct": green_by.get(zid),
+                "change_direction": direction_by.get(zid),
             })
+        if dryness_fusion is not None:
+            fused.sort(key=lambda r: r["priority"], reverse=True)
     top = fused[:3]
     return {
         "zones": fused,

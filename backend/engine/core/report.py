@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional
 
 from . import report_parts1 as p1
 from . import report_parts2 as p2
+from . import report_sections as rsec
 from .util import ensure_dir, now_iso, read_json, read_text, write_text
 
 EXISTING_METRIC_FILES = {"dataset_eval_2022.json", "pipeline_smoke_test.json"}
@@ -103,6 +104,10 @@ def render_report(cfg, run_dir: Path) -> str:
     fusion = _read(run_dir, "fusion.json", {})
     modes = _read(run_dir, "modes.json", {})
     compare_data = _read(run_dir, "compare.json", {})
+    dryness = _read(run_dir, "surface_dryness.json", {})
+    dfusion = _read(run_dir, "dryness_fusion.json", {})
+    calibration = _read(run_dir, "calibration.json", {})
+    inspection = _read(run_dir, "inspection.json", {})
     soil_card = soil.get("soil_card") if isinstance(soil, dict) else None
 
     if not modes:
@@ -142,6 +147,8 @@ def render_report(cfg, run_dir: Path) -> str:
     glance = p1.glance_html(run, stage1, stage2, weather, health, change, soil_card)
     timeline = p1.timeline_html(run)
     stage1_sec = p1.stage1_html(stage1, stage1.get("images") or {})
+    insp_sec = rsec.inspection_plan_html(inspection, stage1)
+    dryness_sec = rsec.surface_dryness_html(dryness, dfusion, calibration, modes)
     cropmap = p1.crop_map_html(stage1, stage2)
     guide_obj = dict(guide) if isinstance(guide, dict) else {}
     ground = dict((guide_obj.get("ground") or {}))
@@ -184,6 +191,8 @@ def render_report(cfg, run_dir: Path) -> str:
         "{{AT_A_GLANCE}}": glance,
         "{{TIMELINE}}": timeline,
         "{{STAGE1}}": stage1_sec,
+        "{{INSPECTION_PLAN}}": insp_sec,
+        "{{SURFACE_DRYNESS}}": dryness_sec,
         "{{CROP_MAP}}": cropmap,
         "{{GUIDE}}": guide_sec,
         "{{STAGE2}}": stage2_sec,

@@ -45,13 +45,19 @@ class LocalFrame:
     polygon_lonlat: np.ndarray  # (N, 2)
     _to_frame_t: Any = field(repr=False, default=None)
     _to_wgs_t: Any = field(repr=False, default=None)
+    _cos_a: float = 1.0
+    _sin_a: float = 0.0
 
     def to_frame(self, lon: float, lat: float) -> Tuple[float, float]:
         x, y = self._to_frame_t.transform(lon, lat)
-        return float(x), float(y)
+        xr = float(x) * self._cos_a + float(y) * self._sin_a
+        yr = -float(x) * self._sin_a + float(y) * self._cos_a
+        return xr, yr
 
     def to_lonlat(self, x: float, y: float) -> Tuple[float, float]:
-        lon, lat = self._to_wgs_t.transform(x, y)
+        xu = float(x) * self._cos_a - float(y) * self._sin_a
+        yu = float(x) * self._sin_a + float(y) * self._cos_a
+        lon, lat = self._to_wgs_t.transform(xu, yu)
         return float(lon), float(lat)
 
     def points_to_lonlat(self, pts: Sequence[Sequence[float]]) -> List[List[float]]:
@@ -80,7 +86,14 @@ def build_local_frame(polygon_lonlat: Sequence[Sequence[float]]) -> LocalFrame:
     crs = CRS.from_proj4(f"+proj=aeqd +lat_0={lat0} +lon_0={lon0} +datum=WGS84 +units=m +no_defs")
     to_frame_t = Transformer.from_crs("EPSG:4326", crs, always_xy=True)
     to_wgs_t = Transformer.from_crs(crs, "EPSG:4326", always_xy=True)
-    poly = np.array([list(to_frame_t.transform(lon, lat)) for lon, lat in ring], dtype=np.float64)
+    poly_raw = np.array([list(to_frame_t.transform(lon, lat)) for lon, lat in ring], dtype=np.float64)
+    poly_raw[0] = (0.0, 0.0)
+    # Align primary edge A -> B horizontally (+x) so the orthophoto is straight and axis-aligned
+    angle = math.atan2(float(poly_raw[1, 1]), float(poly_raw[1, 0]))
+    cos_a, sin_a = math.cos(angle), math.sin(angle)
+    poly = np.empty_like(poly_raw)
+    poly[:, 0] = poly_raw[:, 0] * cos_a + poly_raw[:, 1] * sin_a
+    poly[:, 1] = -poly_raw[:, 0] * sin_a + poly_raw[:, 1] * cos_a
     poly[0] = (0.0, 0.0)
     return LocalFrame(
         origin_lonlat=(lon0, lat0),
@@ -89,6 +102,8 @@ def build_local_frame(polygon_lonlat: Sequence[Sequence[float]]) -> LocalFrame:
         polygon_lonlat=np.array(ring, dtype=np.float64),
         _to_frame_t=to_frame_t,
         _to_wgs_t=to_wgs_t,
+        _cos_a=cos_a,
+        _sin_a=sin_a,
     )
 
 
@@ -156,7 +171,7 @@ def _approximate_homography(image_size: Tuple[int, int], frame: LocalFrame, cfg)
     position_error_m = base + aspect_penalty + shape_penalty
     info = {
         "mode": "approximate_rectangle",
-        "label": "Approximate placement: photo assumed to frame the crop's rotated bounding rectangle",
+        "label": "Approximate placement: photo assumed to frame the crop's axis-aligned bounding box (same orientation)",
         "approx": True,
         "approximate": True,
         "position_error_m": round(position_error_m, 2),

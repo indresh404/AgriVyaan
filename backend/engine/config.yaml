@@ -243,6 +243,34 @@ health:
   # STARTING VALUE: used only when neither sowing date nor growth stage is known
   risk_factor_when_stage_unknown: 0.5
 
+inspect:
+  # STARTING VALUES: inspection spot cap and false-alarm exclusion rules
+  max_spots: 5
+  edge_buffer_m: 1.0
+  min_area_m2: 4.0
+  max_shadow_pct: 65.0
+  linearity_aspect_max: 8.0
+
+surface_dryness:
+  # STARTING VALUES: uncalibrated estimate from bare-soil lightness (OpenCV LAB L 0-255)
+  # Do not treat as root-zone soil moisture or calibrated percentage.
+  exg_floor: 0.08
+  shadow_v: 18
+  min_soil_frac: 0.15
+  min_crop_soil_share: 0.10
+  dry_dl: 12.0
+  wet_dl: -12.0
+  water_dl: -45.0
+  water_tex: 4.0
+  crack_k: 6.0
+  crack_min_len: 14
+  crack_cell: 0.04
+  crack_support_dl: 6.0
+  edge_buffer_m: 1.5
+  grid_fallback_rows: 6
+  grid_fallback_cols: 6
+  dryness_fusion_weight: 0.10
+
 guide:
   # STARTING VALUES: walk-through map thresholds and display numbers.
   enabled: true

@@ -1,120 +1,79 @@
-﻿# AgriVyaan Standalone Engine (backend/engine)
+﻿# AgriVyaan Standalone Engine (`backend/engine`)
 
-Offline-first crop analysis engine. Runs from command line, writes run artifacts, and builds a self-contained HTML report.
+Offline-first crop analysis engine. Runs from one command, streams live progress to a local report server, and writes a self-contained, printable, copyable `report.html`.
 
-## Quick run (PowerShell)
+## Quick start (one command)
 
-```powershell
-cd "D:\college\PROJECTS\AGRIVYAAN PROJECT\AgriVyaan\backend"
-$env:PYTHONIOENCODING='utf-8'
+Create your virtual environment **outside** the repository:
 
-# 1) Analyze real inputs (offline, online, or both — default: both)
-.\.venv\Scripts\python.exe -m engine.cli analyze --mode both
+- **Windows (PowerShell):**
+  ```powershell
+  python -m venv "$env:USERPROFILE\venvs\agrivyaan"
+  & "$env:USERPROFILE\venvs\agrivyaan\Scripts\Activate.ps1"
+  pip install -r backend\engine\requirements-engine.txt
+  ```
+- **Linux / macOS:**
+  ```bash
+  python3 -m venv ~/venvs/agrivyaan
+  source ~/venvs/agrivyaan/bin/activate
+  pip install -r backend/engine/requirements-engine.txt
+  ```
 
-# 2) Build/rebuild report for a run
-.\.venv\Scripts\python.exe -m engine.cli report --run engine\outputs\<run_id>
-
-# 2b) Print full AI data collection + processing breakdown & open report.html
-.\.venv\Scripts\python.exe -m engine.cli ai-report --open
-
-# 3) Open report
-start .\engine\outputs\<run_id>\report.html
-
-# 4) Optional local viewer server (localhost only, supports "Get live data")
-.\.venv\Scripts\python.exe -m engine.cli serve
-# open http://127.0.0.1:8765/
-
-# 5) Export sanitised assets to the web presentation
-.\.venv\Scripts\python.exe -m engine.cli export-web --run <run_id> --to ..\web_application\public\presentation
-
-# 6) Run engine tests
-.\.venv\Scripts\python.exe -m pytest engine\tests -q
-```
-
-## Main commands
+Run from `backend/`:
 
 ```powershell
-cd backend
-$env:PYTHONIOENCODING='utf-8'
-
-# Analyze survey inputs
-.\.venv\Scripts\python.exe -m engine.cli analyze
-
-# Fetch weather online (separate step; cached locally)
-.\.venv\Scripts\python.exe -m engine.cli fetch-online
-
-# Soil card OCR draft (offline/manual supported)
-.\.venv\Scripts\python.exe -m engine.cli soil-ocr --image inputs\full_crop.jpeg --offline
-
-# Confirm soil draft (after review)
-.\.venv\Scripts\python.exe -m engine.cli soil-confirm --id <draft_id> --checked --acknowledge <FLAG_IDS>
-
-# Rebuild report
-.\.venv\Scripts\python.exe -m engine.cli report --run engine\outputs\<run_id>
-
-# Status
-.\.venv\Scripts\python.exe -m engine.cli status
-
-# Serve outputs/viewer locally
-.\.venv\Scripts\python.exe -m engine.cli serve
-
-# Impact simulator (FastAPI dashboard)
-.\.venv\Scripts\python.exe -m engine.cli impact-sim
-# open http://127.0.0.1:8787/
+python -m engine
 ```
 
-## Inputs (real survey data)
+Flags: `--offline`, `--online`, `--no-open`, `--port 8765`, `--keep 3`, `--readings engine/inputs/ground_readings.json`.
 
-Place files in `backend/engine/inputs/`:
-- `full_crop.jpeg`
-- `closeup_1.png`, `closeup_2.png`, `closeup_3.png`
-- `crop.kml`
-- `crop.json`
-- `placements.json` (optional/manual placement helper)
-- `corners.json` (optional georef corners)
-- `guide_targets.json` (optional operator-selected walk-through places)
+## Pipeline process
 
-## Outputs
+1. **Inputs & SHA-256:** Reads `inputs/full_crop.*`, `closeup_1..3.*`, `crop.kml`, `crop.json`, and optional `corners.json` / `placements.json` / `ground_readings.json`.
+2. **KML & Georef:** Parses geodesic area and aligns the photo. Without `corners.json`, uses approximate bounding-box placement (the run is marked `partial` with larger position error; use `tools/pick_corners.html` to generate `corners.json` for tighter alignment).
+3. **Stage 1 & Stage 2:** Quality gate, orthorectification, ExG/VARI/HSV classes, `2 m` cells, `6×6` zones, weak-area merging, and close-up spot candidates (`possible pattern`).
+4. **Surface Dryness & Calibration:** Relative bare-soil lightness (`dL`) + crack hints (`uncalibrated estimate` unless 4–10 readings exist in `ground_readings.json`).
+5. **Fusion, Inspection Plan & Report:** Combines aerial anomaly, cached Open-Meteo weather, growth stage, entered soil card, and surface dryness; highlights healthy, less growth, possible pattern, dry/wet soil, standing water/shadow, and walk route on `report.html`.
 
-Each run writes to `backend/engine/outputs/<run_id>/`:
-- `report.html` (self-contained, offline)
-- `run.json`, `index.json`, `manifest.json`
-- `stage1.json`, `stage2.json`, `weather.json`, `soil.json`, `health.json`, `change.json`, `causes.json`
-- images in `images/`, crops in `crops/`
-- walk-through: `guide.json`, `ground.png`, `ground_meta.json`
+## Other commands
 
-## Folder structure
+- `python -m engine doctor` — check Python, packages, external env, keys (never values), Tesseract, network, inputs, models, and disk.
+- `python -m engine clean --keep 3` — remove `__pycache__`, `.pytest_cache`, and old `outputs/run_*` folders beyond the newest 3.
+- `python -m engine dryness --image <file>` — run surface dryness only on a single photo.
+- `python -m engine soil-ocr --image <file>` / `soil-confirm` — Soil Health Card OCR draft and review.
+- `python -m engine train <build-cards|split|fit|evaluate|registry>` — optional ONNX model workflow.
+- `python -m engine export-web --run <run_id>` — export sanitised assets.
 
-- `core/` analysis pipeline, report, georef, guide
-- `viewer/` report templates/assets
-- `online/` weather fetch/cache (separate command)
-- `soil/` OCR + parsing + validation
-- `records/` prepared entered records
-- `store/` local DB/cache
-- `impact/` impact simulator (seeded, FastAPI + dashboard)
-- `tests/` automated tests
+## Environment variables (external `.env` only)
+
+Copy `engine/.env.example` to `~/.agrivyaan/.env` (Windows: `%USERPROFILE%\.agrivyaan\.env`) or set `AGRI_ENV_FILE`. **Never place `.env` inside the repository.**
+
+| Variable | Purpose | Required |
+| --- | --- | --- |
+| `SARVAM_API_KEY` | Cloud Soil Health Card OCR | Optional |
+| `HF_TOKEN` | Gated Hugging Face downloads | Optional |
+| `TESSERACT_CMD` | Path to local Tesseract binary | Optional |
+| `OFFLINE_ONLY` | Force offline mode (`false` default) | Optional |
+| `OPEN_METEO_BASE` | Override Open-Meteo API base | Optional |
 
 ## IMPLEMENTED
 
-- Offline analyze pipeline (Stage 1/2, change, health, causes, report).
-- Weather fetch-online with local cache (analyze does not fetch).
-- Soil OCR draft + confirm flow; confirmed card used as baseline.
-- Walk-through map section (2D) with targets, arrival, action ticks, log export.
-- Manifest hashes, provenance labels (`captured`/`fetched`/`entered`).
+- One-command `python -m engine` with preflight `doctor`, local server (`127.0.0.1`), SSE `/events` + polling fallback, incremental `run.json`, and standalone `report.html`.
+- Stage 1 inspection spots (`inspect.max_spots`, false-alarm exclusions, nearest-neighbour walk order).
+- Surface dryness (`core/surface_dryness.py`, `core/dryness_fusion.py`, `core/calibration.py`, `data/water_rules.json`) with hatch-pattern overlays, `dL` histogram, decision matrix, and printable ground reading sheet.
+- Printable (`@media print`), copyable (`Copy summary` / `Copy report`), bilingual (`EN / हि` + `T` key) report with zero external URLs.
 
 ## TESTED
 
-- `pytest engine/tests` passes (automated unit/integration tests for georef, stage1/2, soil, weather, pipeline, ML guards, guide).
+- `pytest engine/tests -q`: unit and acceptance tests for `surface_dryness`, `dryness_fusion`, `calibration`, `inspection`, `clean`, `env`, `georef`, `stage1/2`, `soil`, `weather`, `pipeline`, `ml`, `guide`, and forbidden-word/offline checks.
 
 ## TO VERIFY
 
-- Field position accuracy (approx georef when corners are missing).
-- Agronomy thresholds/rules (all STARTING VALUES).
-- Model outputs (disabled until real trained weights + metrics; not validated on this survey).
-- Impact simulator numbers are simulated projections, not actual field results.
+- Agronomist / KVK review of all `STARTING VALUES` in `config.yaml` and `data/*.json`.
+- Field position accuracy when `corners.json` is absent.
+- Surface dryness calibration against 4 to 10 real ground readings per camera and height.
+- Optional ONNX models (remain disabled until trained weights + metrics files exist; not validated on this survey).
 
-## Notes
+## Honest limits
 
-- No pesticide dose/brand, no yield guarantee, no confirmed disease claim.
-- Weather is gridded model data, not on-farm measurement.
-- Soil card is entered baseline, not current soil lab result.
+Positions are approximate. One image shows one moment. Zone colours show less vegetation, not a diagnosis. History and the soil card are entered records. Surface dryness is not root-zone moisture; shadows, soil type, and canopy affect it, and thresholds are uncalibrated starting values. Weather is gridded model data. Water, stage, and blight-weather rules need agronomist or KVK review before real use.

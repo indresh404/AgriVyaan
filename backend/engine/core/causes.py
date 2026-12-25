@@ -118,6 +118,31 @@ def evaluate_rules(cfg, context: Dict[str, Any], *, rules_name: str = "cause_rul
         "would_confirm": fallback.get("would_confirm", ""),
         "label_kind": "always listed because the rules cannot confirm any cause",
     }
+    # Surface dryness evidence for water stress / waterlogging
+    dryness = context.get("dryness") or {}
+    dfusion = context.get("dryness_fusion") or {}
+    if dryness.get("usable"):
+        dom = dryness.get("dominant_state")
+        if dom == "likely dry":
+            causes.append({
+                "id": "surface_dryness_stress",
+                "label": "Possible surface dryness / water stress (uncalibrated)",
+                "score": 0.55,
+                "evidence": [{"text": f"Bare soil looks {dom} ({dryness.get('calibration_label', 'uncalibrated estimate')}).", "weight": 0.55, "signal": "dryness.dominant_state"}],
+                "would_confirm": "Check soil 2-5 cm deep by hand or probe.",
+                "source": "surface_dryness + water_rules.json (STARTING VALUES)",
+                "label_kind": "possible cause to check, not a diagnosis",
+            })
+        elif dom == "possible standing water or shadow" or (dom == "likely wet" and dfusion.get("weather_condition") == "heavy_recent_rain"):
+            causes.append({
+                "id": "surface_waterlogging",
+                "label": "Possible standing water or poor drainage (uncalibrated)",
+                "score": 0.55,
+                "evidence": [{"text": f"Bare soil state is {dom}.", "weight": 0.55, "signal": "dryness.dominant_state"}],
+                "would_confirm": "Walk to the spot and check if water is standing or soil is saturated.",
+                "source": "surface_dryness + water_rules.json (STARTING VALUES)",
+                "label_kind": "possible cause to check, not a diagnosis",
+            })
     return {
         "agronomist_reviewed": reviewed,
         "reviewed_label": "reviewed by an agronomist" if reviewed else "not reviewed by an agronomist (STARTING VALUES)",
@@ -138,6 +163,8 @@ def build_context(
     stage2: Optional[Dict[str, Any]] = None,
     stage1: Optional[Dict[str, Any]] = None,
     change: Optional[Dict[str, Any]] = None,
+    dryness: Optional[Dict[str, Any]] = None,
+    dryness_fusion: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Context dict whose dotted paths match data/cause_rules.json signals."""
     soil_values: Dict[str, Any] = {}
@@ -152,4 +179,6 @@ def build_context(
         "stage2": stage2 or {},
         "stage1": stage1 or {},
         "change": change or {},
+        "dryness": dryness or {},
+        "dryness_fusion": dryness_fusion or {},
     }

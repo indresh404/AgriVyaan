@@ -347,23 +347,29 @@ def fusion_html(fusion: Dict[str, Any], weather: Dict[str, Any], soil_card: Opti
 
     # 2. Animated flow diagram (inline SVG, offline)
     parts.append("<h3>Fusion data flow</h3>")
+    w_anom = fmt(weights.get("anomaly"), 2)
+    w_chg = fmt(weights.get("change"), 2)
+    w_wea = fmt(weights.get("weather"), 2)
+    w_stg = fmt(float(weights.get("stage") or 0) + float(weights.get("recency") or 0), 2)
+    top_z = (fusion.get("top_three") or [{}])[0]
+    top_lbl = f"{top_z.get('zone_id', '—')} ({fmt(top_z.get('priority'), 2)})" if top_z.get("zone_id") else "Ranked"
     parts.append(
         '<div class="fusion-flow-wrap">'
-        '<svg class="fusion-flow-svg" viewBox="0 0 760 190" role="img" aria-label="Fusion inputs flowing to zone priority and actions">'
-        '<defs><marker id="farr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L9 5 L0 9 Z" fill="currentColor"/></marker></defs>'
-        '<g class="fn-node"><rect x="14" y="14" width="150" height="32" rx="6"/><text x="89" y="34" text-anchor="middle">Aerial anomaly</text></g>'
-        '<g class="fn-node ' + ("" if c_avail else "fn-muted") + '"><rect x="14" y="54" width="150" height="32" rx="6"/><text x="89" y="74" text-anchor="middle">Change vs last</text></g>'
-        '<g class="fn-node ' + ("" if w_avail else "fn-muted") + '" id="fn-weather"><rect x="14" y="94" width="150" height="32" rx="6"/><text x="89" y="114" text-anchor="middle">Weather risk</text></g>'
-        '<g class="fn-node"><rect x="14" y="134" width="150" height="32" rx="6"/><text x="89" y="154" text-anchor="middle">Stage &amp; memory</text></g>'
-        '<path class="fn-wire" d="M164 30 C220 30, 220 95, 280 95" marker-end="url(#farr)"/>'
-        '<path class="fn-wire ' + ("" if c_avail else "fn-muted") + '" d="M164 70 C220 70, 220 95, 280 95" marker-end="url(#farr)"/>'
-        '<path class="fn-wire ' + ("" if w_avail else "fn-muted") + '" d="M164 110 C220 110, 220 95, 280 95" marker-end="url(#farr)"/>'
-        '<path class="fn-wire" d="M164 150 C220 150, 220 95, 280 95" marker-end="url(#farr)"/>'
-        '<g class="fn-core"><rect x="284" y="64" width="160" height="62" rx="10"/><text x="364" y="91" text-anchor="middle" font-weight="700">Priority Fusion</text><text x="364" y="110" text-anchor="middle" font-size="11">sum(weight * input)</text></g>'
-        '<path class="fn-wire" d="M444 95 L516 95" marker-end="url(#farr)"/>'
-        '<g class="fn-node"><rect x="520" y="64" width="105" height="62" rx="8"/><text x="572" y="91" text-anchor="middle" font-weight="700">Zone Rank</text><text x="572" y="110" text-anchor="middle" font-size="11">Escalate/Review</text></g>'
-        '<path class="fn-wire" d="M625 95 L662 95" marker-end="url(#farr)"/>'
-        '<g class="fn-node"><rect x="666" y="64" width="84" height="62" rx="8"/><text x="708" y="91" text-anchor="middle" font-weight="700">Actions</text><text x="708" y="110" text-anchor="middle" font-size="11">Walk-through</text></g>'
+        '<svg class="fusion-flow-svg" viewBox="0 0 760 200" role="img" aria-label="Fusion inputs flowing to zone priority and actions">'
+        '<defs><marker id="farr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 1 L9 5 L0 9 Z" fill="#34d399"/></marker></defs>'
+        '<path class="fn-wire" fill="none" stroke="#34d399" stroke-width="2" d="M180 30 C230 30, 230 100, 286 100" marker-end="url(#farr)"/>'
+        f'<path class="fn-wire {"" if c_avail else "fn-muted"}" fill="none" stroke="#34d399" stroke-width="2" d="M180 76 C230 76, 230 100, 286 100" marker-end="url(#farr)"/>'
+        f'<path class="fn-wire {"" if w_avail else "fn-muted"}" fill="none" stroke="#34d399" stroke-width="2" d="M180 122 C230 122, 230 100, 286 100" marker-end="url(#farr)"/>'
+        '<path class="fn-wire" fill="none" stroke="#34d399" stroke-width="2" d="M180 168 C230 168, 230 100, 286 100" marker-end="url(#farr)"/>'
+        '<path class="fn-wire" fill="none" stroke="#34d399" stroke-width="2" d="M454 100 L506 100" marker-end="url(#farr)"/>'
+        '<path class="fn-wire" fill="none" stroke="#34d399" stroke-width="2" d="M626 100 L658 100" marker-end="url(#farr)"/>'
+        f'<g class="fn-node"><rect x="14" y="12" width="166" height="36" rx="6" fill="#102117" stroke="#2e7d52" stroke-width="1.5"/><text x="97" y="28" text-anchor="middle" font-weight="700" font-size="11" fill="#ecfdf5">Aerial anomaly</text><text x="97" y="42" text-anchor="middle" font-size="10" fill="#a7f3d0">weight {esc(w_anom)} · active</text></g>'
+        f'<g class="fn-node {"" if c_avail else "fn-muted"}"><rect x="14" y="58" width="166" height="36" rx="6" fill="#102117" stroke="#2e7d52" stroke-width="1.5"/><text x="97" y="74" text-anchor="middle" font-weight="700" font-size="11" fill="#ecfdf5">Change vs last</text><text x="97" y="88" text-anchor="middle" font-size="10" fill="#a7f3d0">weight {esc(w_chg)} · {"active" if c_avail else "unavailable"}</text></g>'
+        f'<g class="fn-node {"" if w_avail else "fn-muted"}" id="fn-weather"><rect x="14" y="104" width="166" height="36" rx="6" fill="#102117" stroke="#2e7d52" stroke-width="1.5"/><text x="97" y="120" text-anchor="middle" font-weight="700" font-size="11" fill="#ecfdf5">Weather risk</text><text x="97" y="134" text-anchor="middle" font-size="10" fill="#a7f3d0">weight {esc(w_wea)} · {"active" if w_avail else "unavailable"}</text></g>'
+        f'<g class="fn-node"><rect x="14" y="150" width="166" height="36" rx="6" fill="#102117" stroke="#2e7d52" stroke-width="1.5"/><text x="97" y="166" text-anchor="middle" font-weight="700" font-size="11" fill="#ecfdf5">Stage &amp; memory</text><text x="97" y="180" text-anchor="middle" font-size="10" fill="#a7f3d0">weight {esc(w_stg)} · active</text></g>'
+        '<g class="fn-core"><rect x="290" y="68" width="164" height="64" rx="10" fill="#183a28" stroke="#34d399" stroke-width="2"/><text x="372" y="95" text-anchor="middle" font-weight="700" font-size="12" fill="#ecfdf5">Priority Fusion</text><text x="372" y="114" text-anchor="middle" font-size="10" fill="#a7f3d0">sum(weight × input)</text></g>'
+        f'<g class="fn-node"><rect x="510" y="68" width="116" height="64" rx="8" fill="#102117" stroke="#2e7d52" stroke-width="1.5"/><text x="568" y="95" text-anchor="middle" font-weight="700" font-size="12" fill="#ecfdf5">Zone Rank</text><text x="568" y="114" text-anchor="middle" font-size="10" fill="#a7f3d0">Top: {esc(top_lbl)}</text></g>'
+        '<g class="fn-node"><rect x="662" y="68" width="88" height="64" rx="8" fill="#102117" stroke="#2e7d52" stroke-width="1.5"/><text x="706" y="95" text-anchor="middle" font-weight="700" font-size="12" fill="#ecfdf5">Actions</text><text x="706" y="114" text-anchor="middle" font-size="10" fill="#a7f3d0">Walk plan</text></g>'
         '</svg></div>'
     )
 
@@ -429,22 +435,22 @@ def ai_simulation_html(
     )
     parts.append(
         '<div class="aisim-graph-wrap">'
-        '<svg class="aisim-svg" id="aisim-svg" viewBox="0 0 920 210" role="img" aria-label="Interactive AI processing pipeline graph">'
-        '<defs><marker id="aiarr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">'
-        '<path d="M0 1 L9 5 L0 9 Z" fill="#1c5b3b"/></marker></defs>'
-        '<path class="aisim-wire" d="M115 62 L150 62" marker-end="url(#aiarr)"/>'
-        '<path class="aisim-wire" d="M260 62 L295 62" marker-end="url(#aiarr)"/>'
-        '<path class="aisim-wire" d="M415 62 L450 62" marker-end="url(#aiarr)"/>'
-        '<path class="aisim-wire" d="M565 62 L600 62" marker-end="url(#aiarr)"/>'
-        '<path class="aisim-wire" d="M715 62 L750 62" marker-end="url(#aiarr)"/>'
-        '<path class="aisim-wire" d="M815 94 L815 128 L495 128" marker-end="url(#aiarr)"/>'
-        '<g class="aisim-node active" data-step="0" tabindex="0"><rect x="10" y="30" width="105" height="64" rx="8"/><text x="62" y="56" text-anchor="middle" font-weight="700">1. Inputs</text><text x="62" y="74" text-anchor="middle" font-size="10">Photo + KML</text></g>'
-        '<g class="aisim-node" data-step="1" tabindex="0"><rect x="155" y="30" width="105" height="64" rx="8"/><text x="207" y="56" text-anchor="middle" font-weight="700">2. Quality</text><text x="207" y="74" text-anchor="middle" font-size="10">Blur &amp; glare</text></g>'
-        '<g class="aisim-node" data-step="2" tabindex="0"><rect x="300" y="30" width="115" height="64" rx="8"/><text x="357" y="56" text-anchor="middle" font-weight="700">3. Stage 1</text><text x="357" y="74" text-anchor="middle" font-size="10">ExG / VARI / HSV</text></g>'
-        '<g class="aisim-node" data-step="3" tabindex="0"><rect x="455" y="30" width="110" height="64" rx="8"/><text x="510" y="56" text-anchor="middle" font-weight="700">4. Weak Areas</text><text x="510" y="74" text-anchor="middle" font-size="10">MAD clusters</text></g>'
-        '<g class="aisim-node" data-step="4" tabindex="0"><rect x="605" y="30" width="110" height="64" rx="8"/><text x="660" y="56" text-anchor="middle" font-weight="700">5. Stage 2</text><text x="660" y="74" text-anchor="middle" font-size="10">Spot tiles</text></g>'
-        '<g class="aisim-node" data-step="5" tabindex="0"><rect x="755" y="30" width="145" height="64" rx="8"/><text x="827" y="56" text-anchor="middle" font-weight="700">6. Context</text><text x="827" y="74" text-anchor="middle" font-size="10">Weather + Soil + Change</text></g>'
-        '<g class="aisim-node" data-step="6" tabindex="0"><rect x="330" y="102" width="160" height="58" rx="10"/><text x="410" y="127" text-anchor="middle" font-weight="700">7. Priority Fusion</text><text x="410" y="145" text-anchor="middle" font-size="10">Ranked zones &amp; guide</text></g>'
+        '<svg class="aisim-svg" id="aisim-svg" viewBox="0 0 920 190" role="img" aria-label="Interactive AI processing pipeline graph">'
+        '<defs><marker id="aiarr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">'
+        '<path d="M0 1 L9 5 L0 9 Z" fill="#34d399"/></marker></defs>'
+        '<path class="aisim-wire" data-from="0" data-to="1" fill="none" stroke="#34d399" stroke-width="2" d="M115 62 L151 62" marker-end="url(#aiarr)"/>'
+        '<path class="aisim-wire" data-from="1" data-to="2" fill="none" stroke="#34d399" stroke-width="2" d="M260 62 L296 62" marker-end="url(#aiarr)"/>'
+        '<path class="aisim-wire" data-from="2" data-to="3" fill="none" stroke="#34d399" stroke-width="2" d="M415 62 L451 62" marker-end="url(#aiarr)"/>'
+        '<path class="aisim-wire" data-from="3" data-to="4" fill="none" stroke="#34d399" stroke-width="2" d="M565 62 L601 62" marker-end="url(#aiarr)"/>'
+        '<path class="aisim-wire" data-from="4" data-to="5" fill="none" stroke="#34d399" stroke-width="2" d="M715 62 L751 62" marker-end="url(#aiarr)"/>'
+        '<path class="aisim-wire" data-from="5" data-to="6" fill="none" stroke="#34d399" stroke-width="2" d="M827 94 L827 131 L494 131" marker-end="url(#aiarr)"/>'
+        '<g class="aisim-node active" data-step="0" tabindex="0"><rect x="10" y="30" width="105" height="64" rx="8" fill="#102117" stroke="#2e7d52" stroke-width="1.5"/><text x="62" y="54" text-anchor="middle" font-weight="700" font-size="12" fill="#ecfdf5">1. Inputs</text><text x="62" y="74" text-anchor="middle" font-size="10" fill="#a7f3d0">Photo + KML</text></g>'
+        '<g class="aisim-node" data-step="1" tabindex="0"><rect x="155" y="30" width="105" height="64" rx="8" fill="#102117" stroke="#2e7d52" stroke-width="1.5"/><text x="207" y="54" text-anchor="middle" font-weight="700" font-size="12" fill="#ecfdf5">2. Quality</text><text x="207" y="74" text-anchor="middle" font-size="10" fill="#a7f3d0">Blur &amp; glare</text></g>'
+        '<g class="aisim-node" data-step="2" tabindex="0"><rect x="300" y="30" width="115" height="64" rx="8" fill="#102117" stroke="#2e7d52" stroke-width="1.5"/><text x="357" y="54" text-anchor="middle" font-weight="700" font-size="12" fill="#ecfdf5">3. Stage 1</text><text x="357" y="74" text-anchor="middle" font-size="10" fill="#a7f3d0">ExG / VARI / HSV</text></g>'
+        '<g class="aisim-node" data-step="3" tabindex="0"><rect x="455" y="30" width="110" height="64" rx="8" fill="#102117" stroke="#2e7d52" stroke-width="1.5"/><text x="510" y="54" text-anchor="middle" font-weight="700" font-size="12" fill="#ecfdf5">4. Weak Areas</text><text x="510" y="74" text-anchor="middle" font-size="10" fill="#a7f3d0">MAD clusters</text></g>'
+        '<g class="aisim-node" data-step="4" tabindex="0"><rect x="605" y="30" width="110" height="64" rx="8" fill="#102117" stroke="#2e7d52" stroke-width="1.5"/><text x="660" y="54" text-anchor="middle" font-weight="700" font-size="12" fill="#ecfdf5">5. Stage 2</text><text x="660" y="74" text-anchor="middle" font-size="10" fill="#a7f3d0">Spot tiles</text></g>'
+        '<g class="aisim-node" data-step="5" tabindex="0"><rect x="755" y="30" width="145" height="64" rx="8" fill="#102117" stroke="#2e7d52" stroke-width="1.5"/><text x="827" y="54" text-anchor="middle" font-weight="700" font-size="12" fill="#ecfdf5">6. Context</text><text x="827" y="74" text-anchor="middle" font-size="10" fill="#a7f3d0">Weather + Soil + Change</text></g>'
+        '<g class="aisim-node" data-step="6" tabindex="0"><rect x="330" y="102" width="160" height="58" rx="10" fill="#102117" stroke="#2e7d52" stroke-width="1.5"/><text x="410" y="126" text-anchor="middle" font-weight="700" font-size="12" fill="#ecfdf5">7. Priority Fusion</text><text x="410" y="145" text-anchor="middle" font-size="10" fill="#a7f3d0">Ranked zones &amp; guide</text></g>'
         '</svg></div>'
     )
     parts.append('<div id="aisim-detail" class="evidence"></div>')

@@ -112,7 +112,10 @@ def header_html(run: Dict[str, Any], stage1: Dict[str, Any], weather: Dict[str, 
     )
     if status == "partial":
         reasons = run.get("partial_reasons") or []
-        parts.append('<div class="flag"><b>Partial run.</b> Some data or steps are missing: ' + esc("; ".join(reasons) or "not stated") + "</div>")
+        hint = ""
+        if any("corners.json" in str(r) for r in reasons):
+            hint = " <small>(Approximate bounding-box placement is used when 4 corner points in <code>inputs/corners.json</code> are not yet picked via <code>tools/pick_corners.html</code>.)</small>"
+        parts.append('<div class="flag"><b>Partial run.</b> Some data or steps are missing: ' + esc("; ".join(reasons) or "not stated") + hint + "</div>")
     parts.append('<div class="grid cols-4" style="margin-top:10px">')
     parts.append(stat("Crop", esc(crop.get("crop", "unknown")), esc(crop.get("name", ""))))
     parts.append(stat("As-of anchor date", esc(run.get("anchor_date", "unknown")), esc(run.get("anchor_source", ""))))

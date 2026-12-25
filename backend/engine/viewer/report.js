@@ -238,6 +238,31 @@
       });
     }
 
+    function updatePipelineConnectors() {
+      var boxes = {};
+      Array.prototype.forEach.call(svgEl.querySelectorAll(".aisim-node"), function (n) {
+        var r = n.querySelector("rect");
+        if (r && r.getBBox) {
+          boxes[n.getAttribute("data-step")] = r.getBBox();
+        }
+      });
+      Array.prototype.forEach.call(svgEl.querySelectorAll(".aisim-wire"), function (w) {
+        var a = boxes[w.getAttribute("data-from")];
+        var b = boxes[w.getAttribute("data-to")];
+        if (!a || !b) return;
+        if (Math.abs((a.y + a.height / 2) - (b.y + b.height / 2)) < 20) {
+          var y = a.y + a.height / 2;
+          w.setAttribute("d", "M" + (a.x + a.width).toFixed(1) + " " + y.toFixed(1) + " L" + (b.x - 4).toFixed(1) + " " + y.toFixed(1));
+        } else {
+          var sx = a.x + a.width / 2;
+          var sy = a.y + a.height;
+          var ey = b.y + b.height / 2;
+          var ex = b.x + b.width + 4;
+          w.setAttribute("d", "M" + sx.toFixed(1) + " " + sy.toFixed(1) + " L" + sx.toFixed(1) + " " + ey.toFixed(1) + " L" + ex.toFixed(1) + " " + ey.toFixed(1));
+        }
+      });
+    }
+
     function showStep(idx) {
       activeStep = Math.max(0, Math.min(steps.length - 1, idx));
       var nodes = svgEl.querySelectorAll(".aisim-node");
@@ -285,6 +310,8 @@
       });
     }
     showStep(0);
+    updatePipelineConnectors();
+    window.addEventListener("resize", updatePipelineConnectors);
 
     // 2. Live 12-Month Field & Impact Simulation (runs offline in browser)
     var ctrlEl = document.getElementById("aisim-controls");
@@ -434,10 +461,97 @@
     runAndRenderSim();
   }
 
+  function copyText(text, btn, origLabel) {
+    function done() {
+      if (btn) {
+        btn.textContent = "Copied!";
+        setTimeout(function () { btn.textContent = origLabel; }, 1600);
+      }
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(function () { fallbackCopy(text, done); });
+    } else {
+      fallbackCopy(text, done);
+    }
+  }
+
+  function fallbackCopy(text, done) {
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.left = "-9999px";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); } catch (e) { /* ignore */ }
+    document.body.removeChild(ta);
+    done();
+  }
+
+  function cleanSectionText(el) {
+    if (!el) return "";
+    var clone = el.cloneNode(true);
+    var removeSel = "script, style, svg, button, input, select, .no-print, .ba-controls, .aisim-toolbar, .fusion-whatif";
+    Array.prototype.forEach.call(clone.querySelectorAll(removeSel), function (n) { n.remove(); });
+    var isHi = root().getAttribute("data-lang") === "hi";
+    Array.prototype.forEach.call(clone.querySelectorAll(isHi ? ".lang-en" : ".lang-hi"), function (n) { n.remove(); });
+    return (clone.innerText || clone.textContent || "").replace(/\n{3,}/g, "\n\n").trim();
+  }
+
+  function initCopy() {
+    var sumBtn = document.getElementById("copy-summary-btn");
+    if (sumBtn) {
+      sumBtn.addEventListener("click", function () {
+        var parts = [];
+        ["glance", "inspection-plan", "surface-dryness", "actions"].forEach(function (id) {
+          var t = cleanSectionText(document.getElementById(id));
+          if (t) parts.push(t);
+        });
+        copyText(parts.join("\n\n---\n\n"), sumBtn, "Copy summary");
+      });
+    }
+    var fullBtn = document.getElementById("copy-report-btn");
+    if (fullBtn) {
+      fullBtn.addEventListener("click", function () {
+        var t = cleanSectionText(document.querySelector("main"));
+        copyText(t, fullBtn, "Copy report");
+      });
+    }
+  }
+
+  function initLangToggle() {
+    var btn = document.getElementById("lang-btn");
+    function setLang(lang) {
+      if (lang === "hi") {
+        root().setAttribute("data-lang", "hi");
+        if (btn) { btn.textContent = "हि / EN"; btn.setAttribute("aria-label", "Language: Hindi"); }
+      } else {
+        root().removeAttribute("data-lang");
+        if (btn) { btn.textContent = "EN / हि"; btn.setAttribute("aria-label", "Language: English"); }
+      }
+      try { window.localStorage.setItem("av-lang", lang); } catch (e) { /* ignore */ }
+    }
+    try {
+      if (window.localStorage.getItem("av-lang") === "hi") setLang("hi");
+    } catch (e) { /* ignore */ }
+    function toggle() {
+      setLang(root().getAttribute("data-lang") === "hi" ? "en" : "hi");
+    }
+    if (btn) btn.addEventListener("click", toggle);
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key === "t" || ev.key === "T") {
+        var tag = (ev.target && ev.target.tagName || "").toLowerCase();
+        if (tag === "input" || tag === "textarea" || tag === "select") return;
+        toggle();
+      }
+    });
+  }
+
   function boot() {
     initTheme();
     initSliders();
     initPrint();
+    initCopy();
     initTotop();
     initModesAndFusion();
     initAiSimulation();
