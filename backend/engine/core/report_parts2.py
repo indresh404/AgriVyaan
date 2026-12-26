@@ -117,7 +117,8 @@ def weather_html(weather: Dict[str, Any]) -> str:
     parts.append(f'<div class="evidence"><p>{badge("Water advice: " + str(adv.get("action", "unknown")), btn)} '
                  f'{badge("thresholds: STARTING VALUES", "warn")} {badge("rules skipped" if adv.get("rules_skipped") else "rules applied", "warn" if adv.get("rules_skipped") else "ok")}</p>'
                  f'<p><b>Reason:</b> {esc(adv.get("reason", ""))}</p>'
-                 f'<p class="small">Rule: {esc(adv.get("rule", ""))}. Last watering record: {esc(str((adv.get("inputs") or {}).get("last_watering_date") or "not recorded"))}. '
+                 f'<p class="small"><b>Consistent recommendation:</b> Check root-zone moisture before watering. '
+                 f'Rule: {esc(adv.get("rule", ""))}. Last watering record: {esc(str((adv.get("inputs") or {}).get("last_watering_date") or "not recorded"))}. '
                  f'{esc(adv.get("note", ""))} Advice depends on unreviewed rules and gridded data; check by hand before acting.</p></div>')
     bl = weather.get("blight")
     if bl:
@@ -320,7 +321,8 @@ def compare_html(compare_data: Dict[str, Any]) -> str:
 
 
 def fusion_html(fusion: Dict[str, Any], weather: Dict[str, Any], soil_card: Optional[Dict[str, Any]],
-                change: Dict[str, Any], stage2: Dict[str, Any], compare_data: Dict[str, Any]) -> str:
+                change: Dict[str, Any], stage2: Dict[str, Any], compare_data: Dict[str, Any],
+                env_risk_data: Optional[Dict[str, Any]] = None) -> str:
     parts: List[str] = []
     weights = fusion.get("weights") or {}
     w_avail = (weather or {}).get("status") in ("ok", "partial")
@@ -329,14 +331,81 @@ def fusion_html(fusion: Dict[str, Any], weather: Dict[str, Any], soil_card: Opti
     n_avail = bool((fusion.get("neighbour") or {}).get("available"))
     sp_avail = bool((stage2.get("summary") or {}).get("placed_count"))
 
-    parts.append(f'<p class="lead">{badge("STARTING VALUES", "warn")} Priority combines aerial, change, weather, growth stage, soil and memory inputs. '
+    parts.append(f'<p class="lead">{badge("STARTING VALUES", "warn")} Priority combines aerial, change, weather, growth stage, soil, memory, and environmental disaster-risk inputs. '
                  f'{esc(fusion.get("note", ""))}</p>')
+
+    # Environmental Risk Fusion (Open-Meteo Rainfall + NDMA SACHET RSS)
+    er = env_risk_data if isinstance(env_risk_data, dict) else {}
+    rain_fc = er.get("rainfall_forecast") or {}
+    sachet_feed = er.get("sachet_feed") or {}
+    matched_alerts = er.get("matched_alerts") or []
+    advisories = er.get("advisories") or []
+    overall_er = str(er.get("overall_environmental_risk") or "risk unknown")
+    sachet_status = str(sachet_feed.get("data_status") or "unavailable")
+    sachet_stale = bool(sachet_feed.get("is_stale", True))
+    sachet_avail = sachet_status in ("live", "cached") and not sachet_feed.get("limitation", "").startswith("NDMA SACHET")
+
+    w_ind = (weather or {}).get("indicators") or {}
+    rain_3d = w_ind.get("forecast_rain_3d_mm")
+    rain_24h = rain_fc.get("next_24h_rain_mm")
+    rain_48h = rain_fc.get("next_48h_rain_mm")
+
+    er_badge_kind = "bad" if overall_er == "HIGH" else ("warn" if overall_er in ("MODERATE", "risk unknown", "partial (alerts unavailable)") else "ok")
+    sachet_badge_txt = f"{sachet_status} (cached/stale)" if (sachet_status == "cached" or (sachet_stale and sachet_status != "unavailable")) else sachet_status
+    sachet_badge_kind = "ok" if sachet_status == "live" else "warn"
+
+    sachet_note = sachet_feed.get("limitation") or (
+        "NDMA SACHET public RSS endpoints returned text/html (portal SPA) or offline mode is active; "
+        "no live CAP/RSS XML alerts were parsed (status: risk unknown / alerts unavailable)."
+    )
+    rain_txt = (
+        f"24h: {fmt(rain_24h, 1)} mm · 48h: {fmt(rain_48h, 1)} mm · 3d: {fmt(rain_3d, 1)} mm"
+        if rain_24h is not None
+        else (f"3d: {fmt(rain_3d, 2)} mm" if rain_3d is not None else "unavailable (risk unknown)")
+    )
+    rain_rule = (
+        "Heavy rain forecast. Check soil moisture before irrigating."
+        if ((rain_24h is not None and float(rain_24h) >= 30.0) or (rain_3d is not None and float(rain_3d) >= 30.0))
+        else "No heavy rain threshold (>= 30 mm) exceeded; verify root-zone moisture before irrigating."
+        if (rain_24h is not None or rain_3d is not None)
+        else "Rainfall forecast unavailable (risk unknown)."
+    )
+    parts.append(f'<h3>Environmental Risk Fusion (Open-Meteo Rainfall + NDMA SACHET Alerts) {badge("Risk: " + overall_er, er_badge_kind)}</h3>')
+    parts.append(
+        table(
+            ["Signal", "Status / Value", "Deterministic Rule / Action"],
+            [
+                ["Open-Meteo rain forecast", esc(rain_txt), esc(rain_rule)],
+                ["NDMA SACHET disaster alerts", badge(sachet_badge_txt, sachet_badge_kind) + f' · matched: {len(matched_alerts)} (expired filtered: {esc(sachet_feed.get("expired_filtered_count", 0))}, outside area: {esc(sachet_feed.get("outside_area_filtered_count", 0))})', esc(sachet_note)],
+                ["Dam release & flood rule", "Requires verified release + downstream evidence", "If downstream exposure is unknown, report 'Downstream exposure unknown'. Never invent arrival times."],
+                ["Cyclone rule", "Matched polygon / district + valid window", "Cyclone warning: avoid unsafe fieldwork."],
+            ],
+        )
+    )
+    if matched_alerts:
+        al_rows = []
+        for al in matched_alerts:
+            al_rows.append([
+                badge(esc(al.get("hazard_type", "advisory")), "bad" if al.get("exposure_status") in ("verified_downstream", "in_flood_alert_area", "in_cyclone_alert_area") else "warn"),
+                esc(al.get("affected_area", "")),
+                f'{esc(al.get("issue_time", "N/A"))} → {esc(al.get("expiry_time", "N/A"))}',
+                esc(al.get("reason", al.get("title", ""))),
+                esc(al.get("suggested_action", "")),
+                f'<a href="{esc(al.get("source_link", "https://sachet.ndma.gov.in/"))}">Source</a>',
+            ])
+        parts.append("<h4>Matched Disaster &amp; Flood Alerts</h4>")
+        parts.append(table(["Hazard", "Affected Area", "Validity Window", "Reason", "Suggested Action", "Source"], al_rows))
+    elif advisories:
+        adv_rows = [[esc(a.get("rule")), badge(esc(a.get("severity")), "warn"), esc(a.get("reason")), esc(a.get("suggested_action"))] for a in advisories]
+        parts.append("<h4>Active Deterministic Environmental Advisories</h4>")
+        parts.append(table(["Rule", "Severity", "Reason", "Suggested Action"], adv_rows))
 
     # 1. Inputs table
     in_rows = [
         ["Aerial anomaly", "Stage 1 photo", "Both", "Current scan", fmt(weights.get("anomaly"), 2), badge("active", "ok")],
         ["Change since last scan", "local.db history", "Both", "Entered record", fmt(weights.get("change"), 2), badge("active" if c_avail else "unavailable", "ok" if c_avail else "warn")],
         ["Weather risk", "Open-Meteo", "Online / cache", esc((weather or {}).get("fetched_at") or "unknown"), fmt(weights.get("weather"), 2), badge("active" if w_avail else "unavailable", "ok" if w_avail else "warn")],
+        ["Disaster & flood alerts", "NDMA SACHET + Rain", "Online / cache", esc(sachet_feed.get("fetched_at") or "unavailable"), "Advisory gate", badge(sachet_badge_txt, sachet_badge_kind)],
         ["Growth stage", "Crop calendar", "Both", "Sowing date", fmt(weights.get("stage"), 2), badge("active", "ok")],
         ["Soil-card prior", "Entered card", "Both", "Baseline", "Prior only", badge("active" if s_avail else "not entered", "ok" if s_avail else "warn")],
         ["Spot memory", "Stage 2 / memory", "Both", "180-day window", fmt(weights.get("days_since_checked"), 2), badge("active" if sp_avail else "baseline", "info")],
@@ -353,23 +422,27 @@ def fusion_html(fusion: Dict[str, Any], weather: Dict[str, Any], soil_card: Opti
     w_stg = fmt(float(weights.get("stage") or 0) + float(weights.get("recency") or 0), 2)
     top_z = (fusion.get("top_three") or [{}])[0]
     top_lbl = f"{top_z.get('zone_id', '—')} ({fmt(top_z.get('priority'), 2)})" if top_z.get("zone_id") else "Ranked"
+    dis_active = sachet_avail or bool(matched_alerts) or (overall_er not in ("risk unknown",))
+    dis_lbl = f"{overall_er} · {len(matched_alerts)} alert(s)" if matched_alerts else f"{overall_er} · {sachet_status}"
     parts.append(
         '<div class="fusion-flow-wrap">'
-        '<svg class="fusion-flow-svg" viewBox="0 0 760 200" role="img" aria-label="Fusion inputs flowing to zone priority and actions">'
+        '<svg class="fusion-flow-svg" viewBox="0 0 760 248" role="img" aria-label="Fusion inputs including disaster alerts flowing to zone priority and actions">'
         '<defs><marker id="farr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 1 L9 5 L0 9 Z" fill="#34d399"/></marker></defs>'
-        '<path class="fn-wire" fill="none" stroke="#34d399" stroke-width="2" d="M180 30 C230 30, 230 100, 286 100" marker-end="url(#farr)"/>'
-        f'<path class="fn-wire {"" if c_avail else "fn-muted"}" fill="none" stroke="#34d399" stroke-width="2" d="M180 76 C230 76, 230 100, 286 100" marker-end="url(#farr)"/>'
-        f'<path class="fn-wire {"" if w_avail else "fn-muted"}" fill="none" stroke="#34d399" stroke-width="2" d="M180 122 C230 122, 230 100, 286 100" marker-end="url(#farr)"/>'
-        '<path class="fn-wire" fill="none" stroke="#34d399" stroke-width="2" d="M180 168 C230 168, 230 100, 286 100" marker-end="url(#farr)"/>'
-        '<path class="fn-wire" fill="none" stroke="#34d399" stroke-width="2" d="M454 100 L506 100" marker-end="url(#farr)"/>'
-        '<path class="fn-wire" fill="none" stroke="#34d399" stroke-width="2" d="M626 100 L658 100" marker-end="url(#farr)"/>'
+        '<path class="fn-wire" fill="none" stroke="#34d399" stroke-width="2" d="M180 30 C235 30, 235 124, 286 124" marker-end="url(#farr)"/>'
+        f'<path class="fn-wire {"" if c_avail else "fn-muted"}" fill="none" stroke="#34d399" stroke-width="2" d="M180 77 C235 77, 235 124, 286 124" marker-end="url(#farr)"/>'
+        f'<path class="fn-wire {"" if w_avail else "fn-muted"}" fill="none" stroke="#34d399" stroke-width="2" d="M180 124 L286 124" marker-end="url(#farr)"/>'
+        f'<path class="fn-wire {"" if dis_active else "fn-muted"}" fill="none" stroke="#fbbf24" stroke-width="2" d="M180 171 C235 171, 235 124, 286 124" marker-end="url(#farr)"/>'
+        '<path class="fn-wire" fill="none" stroke="#34d399" stroke-width="2" d="M180 218 C235 218, 235 124, 286 124" marker-end="url(#farr)"/>'
+        '<path class="fn-wire" fill="none" stroke="#34d399" stroke-width="2" d="M454 124 L506 124" marker-end="url(#farr)"/>'
+        '<path class="fn-wire" fill="none" stroke="#34d399" stroke-width="2" d="M626 124 L658 124" marker-end="url(#farr)"/>'
         f'<g class="fn-node"><rect x="14" y="12" width="166" height="36" rx="6" fill="#102117" stroke="#2e7d52" stroke-width="1.5"/><text x="97" y="28" text-anchor="middle" font-weight="700" font-size="11" fill="#ecfdf5">Aerial anomaly</text><text x="97" y="42" text-anchor="middle" font-size="10" fill="#a7f3d0">weight {esc(w_anom)} · active</text></g>'
-        f'<g class="fn-node {"" if c_avail else "fn-muted"}"><rect x="14" y="58" width="166" height="36" rx="6" fill="#102117" stroke="#2e7d52" stroke-width="1.5"/><text x="97" y="74" text-anchor="middle" font-weight="700" font-size="11" fill="#ecfdf5">Change vs last</text><text x="97" y="88" text-anchor="middle" font-size="10" fill="#a7f3d0">weight {esc(w_chg)} · {"active" if c_avail else "unavailable"}</text></g>'
-        f'<g class="fn-node {"" if w_avail else "fn-muted"}" id="fn-weather"><rect x="14" y="104" width="166" height="36" rx="6" fill="#102117" stroke="#2e7d52" stroke-width="1.5"/><text x="97" y="120" text-anchor="middle" font-weight="700" font-size="11" fill="#ecfdf5">Weather risk</text><text x="97" y="134" text-anchor="middle" font-size="10" fill="#a7f3d0">weight {esc(w_wea)} · {"active" if w_avail else "unavailable"}</text></g>'
-        f'<g class="fn-node"><rect x="14" y="150" width="166" height="36" rx="6" fill="#102117" stroke="#2e7d52" stroke-width="1.5"/><text x="97" y="166" text-anchor="middle" font-weight="700" font-size="11" fill="#ecfdf5">Stage &amp; memory</text><text x="97" y="180" text-anchor="middle" font-size="10" fill="#a7f3d0">weight {esc(w_stg)} · active</text></g>'
-        '<g class="fn-core"><rect x="290" y="68" width="164" height="64" rx="10" fill="#183a28" stroke="#34d399" stroke-width="2"/><text x="372" y="95" text-anchor="middle" font-weight="700" font-size="12" fill="#ecfdf5">Priority Fusion</text><text x="372" y="114" text-anchor="middle" font-size="10" fill="#a7f3d0">sum(weight × input)</text></g>'
-        f'<g class="fn-node"><rect x="510" y="68" width="116" height="64" rx="8" fill="#102117" stroke="#2e7d52" stroke-width="1.5"/><text x="568" y="95" text-anchor="middle" font-weight="700" font-size="12" fill="#ecfdf5">Zone Rank</text><text x="568" y="114" text-anchor="middle" font-size="10" fill="#a7f3d0">Top: {esc(top_lbl)}</text></g>'
-        '<g class="fn-node"><rect x="662" y="68" width="88" height="64" rx="8" fill="#102117" stroke="#2e7d52" stroke-width="1.5"/><text x="706" y="95" text-anchor="middle" font-weight="700" font-size="12" fill="#ecfdf5">Actions</text><text x="706" y="114" text-anchor="middle" font-size="10" fill="#a7f3d0">Walk plan</text></g>'
+        f'<g class="fn-node {"" if c_avail else "fn-muted"}"><rect x="14" y="59" width="166" height="36" rx="6" fill="#102117" stroke="#2e7d52" stroke-width="1.5"/><text x="97" y="75" text-anchor="middle" font-weight="700" font-size="11" fill="#ecfdf5">Change vs last</text><text x="97" y="89" text-anchor="middle" font-size="10" fill="#a7f3d0">weight {esc(w_chg)} · {"active" if c_avail else "unavailable"}</text></g>'
+        f'<g class="fn-node {"" if w_avail else "fn-muted"}" id="fn-weather"><rect x="14" y="106" width="166" height="36" rx="6" fill="#102117" stroke="#2e7d52" stroke-width="1.5"/><text x="97" y="122" text-anchor="middle" font-weight="700" font-size="11" fill="#ecfdf5">Weather risk</text><text x="97" y="136" text-anchor="middle" font-size="10" fill="#a7f3d0">weight {esc(w_wea)} · {"active" if w_avail else "unavailable"}</text></g>'
+        f'<g class="fn-node {"" if dis_active else "fn-muted"}" id="fn-disaster"><rect x="14" y="153" width="166" height="36" rx="6" fill="#1f1a0d" stroke="#d97706" stroke-width="1.5"/><text x="97" y="169" text-anchor="middle" font-weight="700" font-size="11" fill="#fef3c7">Disaster &amp; Flood (SACHET)</text><text x="97" y="183" text-anchor="middle" font-size="10" fill="#fde68a">{esc(dis_lbl)}</text></g>'
+        f'<g class="fn-node"><rect x="14" y="200" width="166" height="36" rx="6" fill="#102117" stroke="#2e7d52" stroke-width="1.5"/><text x="97" y="216" text-anchor="middle" font-weight="700" font-size="11" fill="#ecfdf5">Stage &amp; memory</text><text x="97" y="230" text-anchor="middle" font-size="10" fill="#a7f3d0">weight {esc(w_stg)} · active</text></g>'
+        '<g class="fn-core"><rect x="290" y="90" width="164" height="68" rx="10" fill="#183a28" stroke="#34d399" stroke-width="2"/><text x="372" y="118" text-anchor="middle" font-weight="700" font-size="12" fill="#ecfdf5">Priority &amp; Risk Fusion</text><text x="372" y="137" text-anchor="middle" font-size="10" fill="#a7f3d0">zone score + hazard rules</text></g>'
+        f'<g class="fn-node"><rect x="510" y="90" width="116" height="68" rx="8" fill="#102117" stroke="#2e7d52" stroke-width="1.5"/><text x="568" y="118" text-anchor="middle" font-weight="700" font-size="12" fill="#ecfdf5">Zone Rank</text><text x="568" y="137" text-anchor="middle" font-size="10" fill="#a7f3d0">Top: {esc(top_lbl)}</text></g>'
+        '<g class="fn-node"><rect x="662" y="90" width="88" height="68" rx="8" fill="#102117" stroke="#2e7d52" stroke-width="1.5"/><text x="706" y="118" text-anchor="middle" font-weight="700" font-size="12" fill="#ecfdf5">Actions</text><text x="706" y="137" text-anchor="middle" font-size="10" fill="#a7f3d0">Walk + Safety</text></g>'
         '</svg></div>'
     )
 
@@ -671,7 +744,7 @@ def guide_html(guide: Dict[str, Any], ground_meta: Optional[Dict[str, Any]]) -> 
     foot = (
         '<p class="small" style="margin-top:8px">'
         'Ground image is the real survey photo. Plants in the 3D view are drawn from measured green cover and are illustrative, not individual real plants. '
-        'Elevation is not measured, the ground is flat. The watering click is an on-screen task tick with an animation. It does not control any equipment.'
+        'Elevation is not measured, the ground is flat. The watering click is an on-screen checklist tick only (not actual irrigation verification). It does not control any equipment.'
         '</p>'
     )
     body = chips_html + '<div class="guide-wrap"><div id="guide-root"></div></div>' + foot

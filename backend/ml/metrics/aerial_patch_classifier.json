@@ -1,0 +1,27 @@
+{
+  "model_name": "aerial_patch_classifier",
+  "version": "2.0.0-mobilenetv3-large-uav2022",
+  "trained": true,
+  "experimental_only": false,
+  "backbone": "mobilenetv3_large_100",
+  "dataset": "UAV Potato Alternaria Dataset 2022 (Date-grouped split: Train 20220704+06, Val 20220708, Test 20220712)",
+  "classes": [
+    "alternaria_compatible",
+    "healthy"
+  ],
+  "input_size": 224,
+  "train_images": 1350,
+  "val_images": 899,
+  "test_images": 908,
+  "frozen_val_threshold": 0.7,
+  "test_accuracy": 0.9064,
+  "alternaria_precision": 0.8632,
+  "alternaria_recall": 0.8912,
+  "alternaria_f1": 0.877,
+  "balanced_accuracy": 0.9033,
+  "roc_auc": 0.9652,
+  "pr_auc": 0.9547,
+  "onnx_parity_max_diff": 4.8e-07,
+  "weights_sha256": "cda0f8e310985387627e1de8eb96a322f10723f71dd7d7bd95c05fd5d21ca1e1",
+  "note": "Evaluated on untouched Date 20220712 (n=908); not validated on this survey."
+}

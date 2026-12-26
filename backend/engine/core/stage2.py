@@ -16,6 +16,7 @@ from shapely.geometry import Point, Polygon
 
 from . import quality as quality_mod
 from . import spots as spots_mod
+from . import surface_dryness as dryness_mod
 from . import vegetation as veg
 from .util import ensure_dir, read_json, rnd
 
@@ -43,6 +44,57 @@ def _class_shares_over_plant(labels: np.ndarray, plant: np.ndarray) -> Dict[str,
     }
     out["dry_pct"] = round(out["yellow_dry_pct"] + out["brown_pct"], 2)
     return out
+
+
+def assess_closeup_soil_condition(img_bgr: np.ndarray, plant: np.ndarray, labels: np.ndarray) -> Dict[str, Any]:
+    """Estimate visible bare-soil surface condition in a close-up frame (uncalibrated visual cue)."""
+    total_px = max(1, int(plant.size))
+    soil_mask = (~plant) & (labels == veg.SOIL)
+    soil_px = int(np.count_nonzero(soil_mask))
+    if soil_px < int(0.03 * total_px):
+        # Fall back to all non-plant pixels if HSV soil class is narrow
+        soil_mask = ~plant
+        soil_px = int(np.count_nonzero(soil_mask))
+    soil_share_pct = round(float(soil_px / total_px * 100.0), 2)
+
+    if soil_share_pct < 5.0 or soil_px < 100:
+        return {
+            "state": "soil not visible",
+            "soil_share_pct": soil_share_pct,
+            "median_lab_l": None,
+            "crack_pct": 0.0,
+            "summary": f"Minimal bare soil exposed ({soil_share_pct:.1f}% of frame); canopy covers view.",
+            "note": "Uncalibrated visual surface cue only; not a root-zone moisture sensor.",
+        }
+
+    lab = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2LAB)
+    L_chan = lab[:, :, 0].astype(np.float32)
+    hsv = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2HSV)
+    V_chan = hsv[:, :, 2].astype(np.float32)
+
+    median_L = round(float(np.median(L_chan[soil_mask])), 1)
+    median_V = round(float(np.median(V_chan[soil_mask])), 1)
+    crack_mask = dryness_mod.detect_cracks(L_chan, soil_mask)
+    crack_pct = round(float(np.count_nonzero(crack_mask) / max(1, soil_px) * 100.0), 2)
+
+    if crack_pct >= 1.5 or median_L >= 145.0:
+        state = "likely dry"
+        summary = f"Light/pale bare soil (LAB L {median_L:.0f}) or surface cracking ({crack_pct:.1f}% crack px) across {soil_share_pct:.1f}% exposed soil."
+    elif median_L <= 78.0 and median_V <= 85.0:
+        state = "likely wet / shaded"
+        summary = f"Dark bare soil surface (LAB L {median_L:.0f}) across {soil_share_pct:.1f}% exposed soil; may be moist or shaded."
+    else:
+        state = "ok / moderate"
+        summary = f"Moderate bare-soil surface tone (LAB L {median_L:.0f}, cracks {crack_pct:.1f}%) across {soil_share_pct:.1f}% exposed soil."
+
+    return {
+        "state": state,
+        "soil_share_pct": soil_share_pct,
+        "median_lab_l": median_L,
+        "crack_pct": crack_pct,
+        "summary": summary,
+        "note": "Uncalibrated visual surface cue only; verify root-zone moisture by hand or probe.",
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -343,6 +395,7 @@ def run_stage2(
             labels = veg.classify_hsv(img, _stage2_veg_cfg(cfg))
             classes_pct = _class_shares_over_plant(labels, plant)
             plant_pct = rnd(float(np.count_nonzero(plant) / max(1, ih * iw) * 100.0), 2)
+            soil_cond = assess_closeup_soil_condition(img, plant, labels)
 
             spot_res = spots_mod.detect_spots(img, plant, cfg)
             cand_mask = spot_res.pop("_candidate_mask", None)
@@ -389,6 +442,36 @@ def run_stage2(
                 model_public = {k: v for k, v in model_res.items() if k != "tiles"}
                 model_public["tiles"] = model_res.get("tiles", [])[:200]
 
+            # Real ConvNeXt-Small potato leaf classification (offline cached)
+            ai_classification = None
+            try:
+                from PIL import Image as _PilImage
+                from app.services.ml.potato_classifier import get_potato_classifier
+
+                clf = get_potato_classifier()
+                if not clf.is_loaded:
+                    clf.load()
+                if clf.is_loaded:
+                    rgb_pil = _PilImage.fromarray(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
+                    cls_res = clf.predict(rgb_pil).to_dict()
+                    cls_res["inference_status"] = cls_res.get("status", "possible_disease")
+                    cls_res["verification_status"] = "pending"
+                    cls_res["aoi_id"] = location.get("zone_id") or location.get("area_id") or "unassigned"
+                    ai_classification = cls_res
+                else:
+                    ai_classification = {
+                        "model_id": clf.model_id,
+                        "inference_status": "model_unavailable",
+                        "verification_status": "pending",
+                    }
+            except Exception as _ai_exc:
+                ai_classification = {
+                    "model_id": "ixrbhii/potato-disease-convnext",
+                    "inference_status": "model_unavailable",
+                    "error": str(_ai_exc),
+                    "verification_status": "pending",
+                }
+
             card = {
                 "closeup_id": key,
                 "image": item["file"],
@@ -398,6 +481,7 @@ def run_stage2(
                 "exg_threshold": exg_thr,
                 "plant_pct_of_frame": plant_pct,
                 "classes_pct_of_plant": classes_pct,
+                "soil_condition": soil_cond,
                 "spots": spots,
                 "spot_count": spot_res["spot_count"],
                 "affected_share_pct": spot_res["affected_share_pct"],
@@ -406,6 +490,7 @@ def run_stage2(
                 "location": location,
                 "proof_area_id": location.get("proof_area_id"),
                 "model": model_public,
+                "ai_classification": ai_classification,
                 "model_error": model_error,
                 "images": imgs,
             }

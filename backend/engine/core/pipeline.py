@@ -202,6 +202,75 @@ def _scan_findings(run_id: str, stage1: Dict[str, Any], created_at: str) -> tupl
     return scan_id, summary, findings
 
 
+def _evaluate_env_risk_from_cache(
+    cfg,
+    *,
+    weather: Dict[str, Any],
+    lat: float,
+    lon: float,
+    place: Dict[str, Any],
+    now: Optional[datetime] = None,
+) -> Dict[str, Any]:
+    """Evaluate Environmental Risk Fusion strictly from cached weather + cached SACHET alerts (no network)."""
+    try:
+        from app.services.fusion import env_risk as env_risk_mod
+
+        cached = env_risk_mod.read_sachet_cache()
+        if cached and isinstance(cached.get("alerts"), list):
+            sachet_res: Dict[str, Any] = {
+                "data_status": "cached",
+                "is_stale": True,
+                "fetched_at": cached.get("fetched_at"),
+                "source_url": cached.get("source_url") or env_risk_mod.SACHET_DEFAULT_URL,
+                "alerts": cached["alerts"],
+                "limitation": "Cached SACHET alerts used during offline analyze; never presented as live.",
+            }
+        else:
+            sachet_res = {
+                "data_status": "unavailable",
+                "is_stale": True,
+                "fetched_at": None,
+                "source_url": env_risk_mod.SACHET_DEFAULT_URL,
+                "alerts": [],
+                "limitation": env_risk_mod.ACCESS_LIMITATION_NOTE,
+            }
+
+        weather_payload: Optional[Dict[str, Any]] = None
+        if (weather or {}).get("status") in ("ok", "partial"):
+            rain_3d = ((weather or {}).get("indicators") or {}).get("forecast_rain_3d_mm")
+            if rain_3d is not None:
+                # 48h proxy distribution if raw hourly cache is not passed directly
+                per_hr = float(rain_3d) / 72.0
+                weather_payload = {"hourly": {"precipitation": [per_hr] * 48}}
+            # Prefer exact raw forecast cache file if present
+            f_file = (((weather or {}).get("cache") or {}).get("forecast") or {}).get("cache_file")
+            if f_file:
+                f_path = cfg.cache_dir / f_file
+                if f_path.is_file():
+                    raw_f = read_json(f_path, None)
+                    if isinstance(raw_f, dict) and isinstance(raw_f.get("hourly"), dict):
+                        weather_payload = raw_f
+
+        return env_risk_mod.evaluate_environmental_risk_fusion(
+            weather_payload=weather_payload,
+            sachet_result=sachet_res,
+            lat=lat,
+            lon=lon,
+            district=place.get("district"),
+            state=place.get("state"),
+            now=now,
+        )
+    except Exception as exc:  # noqa: BLE001
+        return {
+            "overall_environmental_risk": "risk unknown",
+            "rainfall_forecast": {"available": False, "next_24h_rain_mm": None, "next_48h_rain_mm": None},
+            "sachet_feed": {"data_status": "unavailable", "is_stale": True, "limitation": str(exc)},
+            "matched_alerts": [],
+            "advisories": [],
+            "disclaimer": "Environmental Risk Fusion unavailable; reporting risk unknown.",
+        }
+
+
 def _weather_missing(cfg, *, anchor_date: str, last_water: Optional[str], error: Optional[str] = None) -> Dict[str, Any]:
     """Fallback context used only if reading the cache fails unexpectedly."""
     now = now_utc()
@@ -619,6 +688,10 @@ def analyze(
             if summ and not summ.get("sentence_limit_ok"):
                 partial_reasons.append("summary sentence length exceeded the limit")
 
+        env_risk_data = _evaluate_env_risk_from_cache(
+            cfg, weather=weather, lat=float(lat), lon=float(lon), place=(weather.get("place") or crop.get("place") or {}), now=now,
+        )
+
         # -- optional online pass when mode is online or both --------------------
         online_bundle: Dict[str, Any] = {
             "status": "unavailable",
@@ -727,6 +800,7 @@ def analyze(
             write_json(run_dir / "georef.json", stage1.get("georef") or {})
             write_json(run_dir / "change.json", change)
             write_json(run_dir / "weather.json", weather)
+            write_json(run_dir / "env_risk.json", env_risk_data)
             write_json(run_dir / "soil.json", soil)
             write_json(run_dir / "fusion.json", fusion)
             write_json(run_dir / "causes.json", causes)
@@ -891,6 +965,18 @@ def fetch_online(cfg, *, now: Optional[datetime] = None, include_geocode: bool =
             report["geocode"] = geocode_mod.geocode(cfg, lat, lon)
         except Exception as exc:  # noqa: BLE001
             report["geocode"] = {"status": "failed", "error": f"{type(exc).__name__}: {exc}"}
+    try:
+        import asyncio
+        from app.services.fusion import env_risk as env_risk_mod
+
+        sachet_res = asyncio.run(env_risk_mod.fetch_sachet_alerts(offline_only=False))
+        report["sachet_alerts"] = {
+            "data_status": sachet_res.get("data_status"),
+            "alert_count": len(sachet_res.get("alerts") or []),
+            "limitation": sachet_res.get("limitation"),
+        }
+    except Exception as exc:  # noqa: BLE001
+        report["sachet_alerts"] = {"data_status": "unavailable", "error": f"{type(exc).__name__}: {exc}"}
     return report
 
 

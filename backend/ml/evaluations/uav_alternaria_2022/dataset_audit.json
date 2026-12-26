@@ -1,0 +1,40 @@
+{
+  "dataset": "UAV Potato Alternaria Dataset 2022",
+  "csv_path": "D:\\college\\PROJECTS\\AGRIVYAAN PROJECT\\AgriVyaan\\backend\\dataset\\UAV Potato Alternaria Dataset 2022\\Overview_information_2022.csv",
+  "total_rows": 3157,
+  "matched_by_random_name": 0,
+  "matched_by_original_name_fallback": 3157,
+  "missing_files": 0,
+  "corrupted_images": 0,
+  "duplicate_images_by_md5": 0,
+  "image_dimensions": [
+    "256x256"
+  ],
+  "class_distribution": {
+    "0_negative_or_low": 2130,
+    "1_alternaria_early_blight": 1027
+  },
+  "label_definition_note": "Label 1 = Alternaria / early blight symptoms present in UAV patch; Label 0 = negative/low-symptom patch (not guaranteed to be 100% healthy potato foliage, may include soil/background).",
+  "by_date": {
+    "20220704": {
+      "total": 833,
+      "label_0": 677,
+      "label_1": 156
+    },
+    "20220706": {
+      "total": 517,
+      "label_0": 264,
+      "label_1": 253
+    },
+    "20220708": {
+      "total": 899,
+      "label_0": 621,
+      "label_1": 278
+    },
+    "20220712": {
+      "total": 908,
+      "label_0": 568,
+      "label_1": 340
+    }
+  }
+}

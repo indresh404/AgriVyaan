@@ -1,0 +1,19 @@
+{
+  "model_name": "leaf_classifier",
+  "version": "1.0.0-convnext-small",
+  "trained": true,
+  "source_model_id": "ixrbhii/potato-disease-convnext",
+  "source_revision": "c14b0e9b3410078e16d9df8a001e8d5caad90f06",
+  "classes": [
+    "early_blight",
+    "late_blight",
+    "healthy"
+  ],
+  "input_size": 224,
+  "author_reported_accuracy": 0.96,
+  "author_reported_macro_f1": 0.971,
+  "author_held_out_images": 247,
+  "onnx_parity_max_diff": 1.61e-06,
+  "weights_sha256": "ac9cc44a31d3dd3a9398d33ed0fde063206a760040ff24e3a3c22b3703d5b4fa",
+  "note": "Exported from ixrbhii/potato-disease-convnext (CC BY 4.0). Author test metrics are NOT AgriVyaan survey accuracy."
+}

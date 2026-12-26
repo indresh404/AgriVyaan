@@ -19,7 +19,8 @@ export type NavTab =
   | 'flight-history'
   | 'recommendations'
   | 'stores'
-  | 'sync';
+  | 'sync'
+  | 'simulation-lab';
 
 export type PriorityLevel = 'High' | 'Medium' | 'Low';
 export type RequestStatus = 'Pending' | 'Accepted' | 'Scheduled' | 'In Progress' | 'Completed' | 'Rejected';

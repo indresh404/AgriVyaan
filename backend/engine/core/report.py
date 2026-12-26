@@ -108,6 +108,16 @@ def render_report(cfg, run_dir: Path) -> str:
     dfusion = _read(run_dir, "dryness_fusion.json", {})
     calibration = _read(run_dir, "calibration.json", {})
     inspection = _read(run_dir, "inspection.json", {})
+    env_risk_data = _read(run_dir, "env_risk.json", None)
+    if not isinstance(env_risk_data, dict):
+        try:
+            from . import pipeline as _pipe_mod
+            cent = ((stage1.get("kml") or {}).get("centroid_lonlat")) or [82.1837, 25.9517]
+            env_risk_data = _pipe_mod._evaluate_env_risk_from_cache(
+                cfg, weather=weather, lat=float(cent[1]), lon=float(cent[0]), place=weather.get("place") or {},
+            )
+        except Exception:
+            env_risk_data = None
     soil_card = soil.get("soil_card") if isinstance(soil, dict) else None
 
     if not modes:
@@ -159,14 +169,25 @@ def render_report(cfg, run_dir: Path) -> str:
         ground["data_uri"] = "data:image/png;base64," + _b64.b64encode(gpath.read_bytes()).decode("ascii")
     guide_obj["ground"] = ground
     guide_sec = p2.guide_html(guide_obj, ground)
+    eval_data = read_json(cfg.ml_metrics_dir / "potato_convnext_eval.json", None)
+    uav_eval_dir = cfg.ml_metrics_dir.parent / "evaluations" / "uav_alternaria_2022"
+    uav_eval = read_json(uav_eval_dir / "evaluation_metrics.json", None)
+    uav_charts: Dict[str, str] = {}
+    if uav_eval_dir.is_dir():
+        import base64 as _b64
+        for cname in ("confusion_matrix", "metrics_comparison", "roc_pr_curves", "aoi_coverage"):
+            cpath = uav_eval_dir / f"{cname}.png"
+            if cpath.is_file():
+                uav_charts[cname] = "data:image/png;base64," + _b64.b64encode(cpath.read_bytes()).decode("ascii")
     stage2_sec = p1.stage2_html(stage2, stage1)
+    ai_leaf_sec = p1.ai_leaf_disease_html(stage2, run, eval_data=eval_data, uav_eval=uav_eval, uav_charts=uav_charts)
     change_sec = p2.change_html(change, stage1, records)
     weather_sec = p2.weather_html(weather)
     soil_sec = p2.soil_html(soil_card, soil.get("summary") if isinstance(soil, dict) else None)
     causes_sec = p2.causes_html(causes)
     actions_sec = p2.actions_html(health)
     compare_sec = p2.compare_html(modes_compact.get("compare") or {})
-    fusion_sec = p2.fusion_html(fusion, weather, soil_card, change, stage2, modes_compact.get("compare") or {})
+    fusion_sec = p2.fusion_html(fusion, weather, soil_card, change, stage2, modes_compact.get("compare") or {}, env_risk_data=env_risk_data)
     ai_sim_sec = p2.ai_simulation_html(run, stage1, stage2, weather, fusion, causes)
     models_sec = p2.models_html(models if isinstance(models, list) else [], existing_metrics, new_metrics)
     sources_sec = p2.sources_html(run, health, weather, stage1, stage2, change, guide if isinstance(guide, dict) else None)
@@ -195,6 +216,7 @@ def render_report(cfg, run_dir: Path) -> str:
         "{{CROP_MAP}}": cropmap,
         "{{GUIDE}}": guide_sec,
         "{{STAGE2}}": stage2_sec,
+        "{{AI_LEAF_DISEASE}}": ai_leaf_sec,
         "{{CHANGE}}": change_sec,
         "{{WEATHER}}": weather_sec,
         "{{SOIL}}": soil_sec,
