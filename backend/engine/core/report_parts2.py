@@ -343,7 +343,7 @@ def fusion_html(fusion: Dict[str, Any], weather: Dict[str, Any], soil_card: Opti
     overall_er = str(er.get("overall_environmental_risk") or "risk unknown")
     sachet_status = str(sachet_feed.get("data_status") or "unavailable")
     sachet_stale = bool(sachet_feed.get("is_stale", True))
-    sachet_avail = sachet_status in ("live", "cached") and not sachet_feed.get("limitation", "").startswith("NDMA SACHET")
+    sachet_avail = sachet_status in ("live", "cached")
 
     w_ind = (weather or {}).get("indicators") or {}
     rain_3d = w_ind.get("forecast_rain_3d_mm")

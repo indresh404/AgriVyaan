@@ -18,12 +18,13 @@ import httpx
 from shapely.geometry import Point, Polygon
 
 SACHET_DEFAULT_URL = "https://sachet.ndma.gov.in/cap_public_website/rss/rss_india.xml"
+SACHET_JSON_URL = "https://sachet.ndma.gov.in/cap_public_website/FetchAllAlertDetails"
 CACHE_PATH = Path(__file__).resolve().parents[2] / "data" / "sachet_cache.json"
+_IST_TZ = timezone(timedelta(hours=5, minutes=30))
 
 ACCESS_LIMITATION_NOTE = (
-    "NDMA SACHET public RSS endpoints may return text/html (portal SPA) instead of CAP/RSS XML "
-    "when accessed without browser session or state-specific feed URLs. When XML is unavailable, "
-    "the system falls back to cached alerts (marked stale) or reports 'risk unknown'."
+    "NDMA SACHET public RSS XML endpoints may return text/html (portal SPA); AgriVyaan falls back "
+    "to SACHET's public FetchAllAlertDetails CAP JSON feed, then local cache (marked stale), or reports 'risk unknown'."
 )
 
 
@@ -31,6 +32,14 @@ def _parse_dt(val: Optional[str]) -> Optional[datetime]:
     if not val:
         return None
     s = str(val).strip()
+    for fmt_str, tz in (
+        ("%a %b %d %H:%M:%S IST %Y", _IST_TZ),
+        ("%a %b %d %H:%M:%S UTC %Y", timezone.utc),
+    ):
+        try:
+            return datetime.strptime(s, fmt_str).replace(tzinfo=tz)
+        except Exception:
+            pass
     try:
         dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
         return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
@@ -160,6 +169,55 @@ def write_sachet_cache(alerts: List[Dict[str, Any]], *, source_url: str, cache_p
     cache_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
 
+def parse_sachet_json(items: List[Dict[str, Any]], *, source_url: str = SACHET_JSON_URL) -> List[Dict[str, Any]]:
+    """Parse NDMA SACHET FetchAllAlertDetails JSON array into normalized alert dictionaries."""
+    alerts: List[Dict[str, Any]] = []
+    for idx, row in enumerate(items or []):
+        if not isinstance(row, dict):
+            continue
+        ident = row.get("identifier")
+        dtype = str(row.get("disaster_type") or "Weather Advisory").strip()
+        msg = str(row.get("warning_message") or "").strip()
+        area_desc = str(row.get("area_description") or "India").strip()
+        iss_dt = _parse_dt(row.get("effective_start_time"))
+        exp_dt = _parse_dt(row.get("effective_end_time"))
+        hazard = _infer_hazard_type(f"{dtype} {msg}")
+
+        circle: Optional[Dict[str, float]] = None
+        centroid = str(row.get("centroid") or "").strip()
+        if "," in centroid:
+            try:
+                lon_s, lat_s = centroid.split(",", 1)
+                area_km2 = float(row.get("area_covered") or 2500.0)
+                radius_km = max(10.0, min(250.0, math.sqrt(max(area_km2, 1.0) / math.pi)))
+                circle = {"lat": float(lat_s), "lon": float(lon_s), "radius_km": round(radius_km, 2)}
+            except Exception:
+                circle = None
+
+        link = (
+            f"https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier={ident}"
+            if ident is not None
+            else "https://sachet.ndma.gov.in/"
+        )
+        alerts.append({
+            "alert_id": str(ident or f"sachet-json-{idx}"),
+            "source": str(row.get("alert_source") or "NDMA SACHET"),
+            "source_link": link,
+            "hazard_type": hazard,
+            "title": f"{dtype} ({row.get('severity_level') or row.get('severity') or 'Alert'})",
+            "reason": msg or f"{dtype} alert for {area_desc}",
+            "affected_area": area_desc,
+            "issue_time": iss_dt.isoformat() if iss_dt else None,
+            "expiry_time": exp_dt.isoformat() if exp_dt else None,
+            "polygon": None,
+            "circle": circle,
+            "verified_release": False,
+            "downstream_evidence": False,
+            "is_simulated": False,
+        })
+    return alerts
+
+
 async def fetch_sachet_alerts(
     *,
     rss_url: str = SACHET_DEFAULT_URL,
@@ -168,7 +226,7 @@ async def fetch_sachet_alerts(
     offline_only: bool = False,
     cache_path: Path = CACHE_PATH,
 ) -> Dict[str, Any]:
-    """Fetch live SACHET RSS/CAP XML, or fall back honestly to cached / unavailable."""
+    """Fetch live SACHET RSS/CAP XML (or public CAP JSON fallback), else cached / unavailable."""
     now = datetime.now(timezone.utc)
     if not offline_only:
         headers = {"Accept": "application/rss+xml, application/xml, text/xml"}
@@ -189,6 +247,25 @@ async def fetch_sachet_alerts(
                     "limitation": None,
                 }
         except Exception as exc:
+            if rss_url == SACHET_DEFAULT_URL:
+                try:
+                    async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as client:
+                        jresp = await client.get(SACHET_JSON_URL, headers={"Accept": "application/json"})
+                        jresp.raise_for_status()
+                        raw_items = jresp.json()
+                        if isinstance(raw_items, list):
+                            alerts = parse_sachet_json(raw_items, source_url=SACHET_JSON_URL)
+                            write_sachet_cache(alerts, source_url=SACHET_JSON_URL, cache_path=cache_path)
+                            return {
+                                "data_status": "live",
+                                "is_stale": False,
+                                "fetched_at": now.isoformat(),
+                                "source_url": SACHET_JSON_URL,
+                                "alerts": alerts,
+                                "limitation": "SACHET RSS XML returned portal HTML; using NDMA SACHET FetchAllAlertDetails CAP JSON feed.",
+                            }
+                except Exception as jexc:
+                    exc = jexc
             limitation = f"{ACCESS_LIMITATION_NOTE} (Live check detail: {type(exc).__name__}: {str(exc)[:120]})"
     else:
         limitation = "Offline mode enabled; live NDMA SACHET fetch skipped."
