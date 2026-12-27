@@ -25,6 +25,43 @@ log = structlog.get_logger()
 DEFAULT_MODEL_ID = "ixrbhii/potato-disease-convnext"
 DEFAULT_REVISION = "c14b0e9b3410078e16d9df8a001e8d5caad90f06"
 DEFAULT_CONFIDENCE_THRESHOLD = 0.45
+THRESHOLD_NOTE = "Provisional screening threshold, not a diagnostic cutoff."
+
+
+def derive_assessment_label(
+    predicted_class: Optional[str],
+    model_score: Optional[float],
+    inference_status: str,
+    confidence_threshold: float = DEFAULT_CONFIDENCE_THRESHOLD,
+) -> str:
+    """Return the user-facing assessment label without promoting Healthy or low scores."""
+    if (
+        inference_status
+        in (
+            "model_unavailable",
+            "inference_failed",
+            "inference_timeout",
+            "invalid_image",
+            "rejected_quality",
+        )
+        or not predicted_class
+    ):
+        return "Prediction unavailable."
+
+    norm = predicted_class.strip().lower()
+    if norm == "healthy":
+        return "No clear blight prediction."
+
+    if inference_status == "uncertain" or (
+        model_score is not None and float(model_score) < float(confidence_threshold)
+    ):
+        return "Inconclusive — human review required."
+
+    if norm == "early blight":
+        return "Possible Early Blight"
+    if norm == "late blight":
+        return "Possible Late Blight"
+    return f"Possible {predicted_class}"
 
 
 @dataclass
@@ -50,13 +87,30 @@ class ClassificationResult:
     model_revision: Optional[str]
     device: str
     confidence_threshold: float
+    assessment_label: str = ""
+    meets_threshold: Optional[bool] = None
+    threshold_note: str = THRESHOLD_NOTE
     warnings: List[str] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        if self.meets_threshold is None:
+            self.meets_threshold = not self.is_uncertain
+        if not self.assessment_label:
+            self.assessment_label = derive_assessment_label(
+                self.predicted_class,
+                self.model_score,
+                self.status,
+                self.confidence_threshold,
+            )
 
     def to_dict(self) -> Dict[str, Any]:
         return {
             "predicted_class": self.predicted_class,
             "model_score": round(self.model_score, 6),
             "status": self.status,
+            "assessment_label": self.assessment_label,
+            "meets_threshold": self.meets_threshold,
+            "threshold_note": self.threshold_note,
             "requires_verification": self.requires_verification,
             "is_uncertain": self.is_uncertain,
             "class_scores": [cs.to_dict() for cs in self.class_scores],
@@ -321,10 +375,17 @@ class PotatoDiseaseClassifier:
                 "Model score is not a measure of disease severity or field accuracy."
             )
 
+        assessment_label = derive_assessment_label(
+            top.label, top.score, status, self.confidence_threshold
+        )
+
         return ClassificationResult(
             predicted_class=top.label,
             model_score=top.score,
             status=status,
+            assessment_label=assessment_label,
+            meets_threshold=not is_uncertain,
+            threshold_note=THRESHOLD_NOTE,
             requires_verification=True,
             is_uncertain=is_uncertain,
             class_scores=scored,

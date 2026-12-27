@@ -35,8 +35,8 @@ def _neighbour_info(cfg, neighbours_path: Optional[Path], centroid: Optional[Lis
             "available": False,
             "simulated": False,
             "neighbour_alert": 0.0,
-            "label": "no local neighbour data; neighbour signal is 0",
-            "note": "Neighbour alerts need a local neighbours.json file. None was supplied, so the neighbour weight contributes 0.",
+            "label": "Unavailable · Excluded from this run",
+            "note": "Neighbour alerts need a local neighbours.json file. None was supplied, so neighbour alerts are unavailable and excluded from this run (0 contribution; remaining weights not renormalised).",
         }
     findings = data.get("findings") or []
     center = _h3_cell(lat, lon)

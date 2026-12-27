@@ -17,7 +17,9 @@ from app.deps import AuthUser, get_current_user, require_operator_or_admin
 from app.services.fusion.disease_fusion import fuse_closeup_evidence
 from app.services.ml.image_quality import assess_closeup_image_quality
 from app.services.ml.potato_classifier import (
+    THRESHOLD_NOTE,
     ClassifierUnavailableError,
+    derive_assessment_label,
     get_potato_classifier,
 )
 
@@ -27,6 +29,7 @@ router = APIRouter(prefix="/disease", tags=["disease"])
 
 SUPPORTED_CROPS = {"potato"}
 _INFERENCE_SEMAPHORE: Optional[asyncio.Semaphore] = None
+_LOCAL_PREDICTION_STORE: Dict[str, Dict[str, Any]] = {}
 
 
 def _get_semaphore(max_concurrency: int) -> asyncio.Semaphore:
@@ -213,9 +216,16 @@ async def predict_leaf_disease(
                 "model_architecture": "convnext_small",
                 "model_revision": classifier.revision,
                 "inference_status": "model_unavailable",
+                "assessment_label": "Prediction unavailable.",
+                "meets_threshold": False,
+                "threshold_note": THRESHOLD_NOTE,
                 "predicted_class": None,
                 "model_score": None,
                 "class_scores": [],
+                "review_status": "pending",
+                "reviewer_decision": None,
+                "reviewer_role": None,
+                "reviewed_at": None,
                 "image_quality": quality.to_dict(),
                 "requires_verification": True,
                 "inference_time_ms": 0.0,
@@ -271,9 +281,16 @@ async def predict_leaf_disease(
                 "model_architecture": "convnext_small",
                 "model_revision": classifier.revision,
                 "inference_status": "model_unavailable",
+                "assessment_label": "Prediction unavailable.",
+                "meets_threshold": False,
+                "threshold_note": THRESHOLD_NOTE,
                 "predicted_class": None,
                 "model_score": None,
                 "class_scores": [],
+                "review_status": "pending",
+                "reviewer_decision": None,
+                "reviewer_role": None,
+                "reviewed_at": None,
                 "image_quality": quality.to_dict(),
                 "requires_verification": True,
                 "inference_time_ms": 0.0,
@@ -294,9 +311,16 @@ async def predict_leaf_disease(
                 "model_architecture": "convnext_small",
                 "model_revision": classifier.revision,
                 "inference_status": "inference_failed",
+                "assessment_label": "Prediction unavailable.",
+                "meets_threshold": False,
+                "threshold_note": THRESHOLD_NOTE,
                 "predicted_class": None,
                 "model_score": None,
                 "class_scores": [],
+                "review_status": "pending",
+                "reviewer_decision": None,
+                "reviewer_role": None,
+                "reviewed_at": None,
                 "image_quality": quality.to_dict(),
                 "requires_verification": True,
                 "inference_time_ms": 0.0,
@@ -329,6 +353,52 @@ async def predict_leaf_disease(
 
     prediction_id = str(uuid.uuid4())
     now_iso = datetime.now(timezone.utc).isoformat()
+    assessment_label = res_dict.get("assessment_label") or derive_assessment_label(
+        res_dict.get("predicted_class"),
+        res_dict.get("model_score"),
+        res_dict.get("status", "uncertain"),
+        res_dict.get("confidence_threshold", 0.45),
+    )
+    response_record = {
+        "prediction_id": prediction_id,
+        "request_id": request_id,
+        "image_id": image.filename or prediction_id,
+        "crop_type": normalized_crop,
+        "model_id": res_dict["model_id"],
+        "model_architecture": res_dict["model_architecture"],
+        "model_revision": res_dict["model_revision"],
+        "inference_status": res_dict["status"],
+        "assessment_label": assessment_label,
+        "meets_threshold": res_dict.get("meets_threshold", not res_dict["is_uncertain"]),
+        "threshold_note": res_dict.get("threshold_note", THRESHOLD_NOTE),
+        "predicted_class": res_dict["predicted_class"],
+        "model_score": res_dict["model_score"],
+        "class_scores": res_dict["class_scores"],
+        "image_quality": quality.to_dict(),
+        "requires_verification": res_dict["requires_verification"],
+        "is_uncertain": res_dict["is_uncertain"],
+        "confidence_threshold": res_dict["confidence_threshold"],
+        "inference_time_ms": res_dict["inference_time_ms"],
+        "field_id": field_id,
+        "aoi_id": aoi_id,
+        "capture_timestamp": capture_timestamp,
+        "latitude": latitude,
+        "longitude": longitude,
+        "verification_status": "pending",
+        "review_status": "pending",
+        "reviewer_decision": None,
+        "reviewer_role": None,
+        "reviewed_at": None,
+        "verification_notes": None,
+        "evidence_fusion": fusion,
+        "warnings": warnings,
+        "error": None,
+        "attribution": "Model: ixrbhii/potato-disease-convnext (CC BY 4.0, IXR / agritechixr). Author test accuracy (96.0% on 247 held-out images) is not AgriVyaan field accuracy.",
+    }
+    if len(_LOCAL_PREDICTION_STORE) >= 200:
+        _LOCAL_PREDICTION_STORE.pop(next(iter(_LOCAL_PREDICTION_STORE)))
+    _LOCAL_PREDICTION_STORE[prediction_id] = dict(response_record)
+
     if field_id is not None:
         _persist_prediction_best_effort(
             {
@@ -351,39 +421,14 @@ async def predict_leaf_disease(
             }
         )
 
-    return {
-        "prediction_id": prediction_id,
-        "request_id": request_id,
-        "crop_type": normalized_crop,
-        "model_id": res_dict["model_id"],
-        "model_architecture": res_dict["model_architecture"],
-        "model_revision": res_dict["model_revision"],
-        "inference_status": res_dict["status"],
-        "predicted_class": res_dict["predicted_class"],
-        "model_score": res_dict["model_score"],
-        "class_scores": res_dict["class_scores"],
-        "image_quality": quality.to_dict(),
-        "requires_verification": res_dict["requires_verification"],
-        "is_uncertain": res_dict["is_uncertain"],
-        "confidence_threshold": res_dict["confidence_threshold"],
-        "inference_time_ms": res_dict["inference_time_ms"],
-        "field_id": field_id,
-        "aoi_id": aoi_id,
-        "capture_timestamp": capture_timestamp,
-        "latitude": latitude,
-        "longitude": longitude,
-        "verification_status": "pending",
-        "evidence_fusion": fusion,
-        "warnings": warnings,
-        "error": None,
-        "attribution": "Model: ixrbhii/potato-disease-convnext (CC BY 4.0, IXR / agritechixr). Author test accuracy (96.0% on 247 held-out images) is not AgriVyaan field accuracy.",
-    }
+    return response_record
 
 
 class VerifyPredictionIn(BaseModel):
     verification_status: str = Field(
-        pattern="^(verified|rejected|needs_further_inspection)$"
+        pattern="^(confirmed|verified|rejected|inconclusive|needs_closer_image|needs_agronomist_review|needs_further_inspection)$"
     )
+    reviewer_role: str = Field(default="operator", pattern="^(operator|agronomist)$")
     notes: Optional[str] = Field(default=None, max_length=500)
 
 
@@ -393,13 +438,50 @@ def verify_disease_prediction(
     payload: VerifyPredictionIn,
     user: AuthUser = Depends(require_operator_or_admin),
 ):
-    """Record operator verification for a close-up leaf disease classification."""
+    """Record human reviewer decision separately without overwriting original model output."""
     settings = get_settings()
-    if not settings.supabase_configured:
-        raise HTTPException(
-            status_code=503,
-            detail={"error": {"code": "db_not_configured", "message": "Supabase is not configured."}},
+    now_iso = datetime.now(timezone.utc).isoformat()
+    normalized_status = (
+        "confirmed"
+        if payload.verification_status in ("confirmed", "verified")
+        else payload.verification_status
+    )
+    if normalized_status == "confirmed":
+        review_display_label = (
+            "Confirmed by agronomist reviewer"
+            if payload.reviewer_role == "agronomist"
+            else "Confirmed by reviewer (operator review — not an expert agronomist diagnosis)"
         )
+    elif normalized_status == "rejected":
+        review_display_label = "Rejected by reviewer"
+    elif normalized_status == "inconclusive":
+        review_display_label = "Marked inconclusive by reviewer"
+    else:
+        review_display_label = "Closer image or agronomist review requested"
+
+    update = {
+        "verification_status": normalized_status,
+        "review_status": normalized_status,
+        "reviewer_decision": normalized_status,
+        "reviewer_role": payload.reviewer_role,
+        "review_display_label": review_display_label,
+        "verified_by": user.fid,
+        "verified_at": now_iso,
+        "reviewed_at": now_iso,
+        "verification_notes": payload.notes,
+    }
+
+    if not settings.supabase_configured:
+        existing = _LOCAL_PREDICTION_STORE.get(prediction_id)
+        if not existing:
+            raise HTTPException(
+                status_code=404,
+                detail={"error": {"code": "not_found", "message": "Prediction record not found."}},
+            )
+        merged = {**existing, **update}
+        _LOCAL_PREDICTION_STORE[prediction_id] = merged
+        return merged
+
     db = DB()
     res = (
         db.table("leaf_disease_classifications")
@@ -414,8 +496,7 @@ def verify_disease_prediction(
             status_code=404,
             detail={"error": {"code": "not_found", "message": "Prediction record not found."}},
         )
-    now_iso = datetime.now(timezone.utc).isoformat()
-    update = {
+    db_update = {
         "verification_status": payload.verification_status,
         "verified_by": user.fid,
         "verified_at": now_iso,
@@ -423,11 +504,11 @@ def verify_disease_prediction(
     }
     out = (
         db.table("leaf_disease_classifications")
-        .update(update)
+        .update(db_update)
         .eq("id", prediction_id)
         .execute()
     )
-    return (out.data or [{**rows[0], **update}])[0]
+    return {**(out.data or [rows[0]])[0], **update}
 
 
 @router.get("/predictions")
@@ -439,7 +520,12 @@ def list_disease_predictions(
     """List close-up leaf disease classifications for an authorised field."""
     settings = get_settings()
     if not settings.supabase_configured:
-        return {"items": [], "total": 0}
+        items = list(_LOCAL_PREDICTION_STORE.values())
+        if field_id is not None:
+            items = [i for i in items if i.get("field_id") == field_id]
+        if aoi_id is not None:
+            items = [i for i in items if i.get("aoi_id") == aoi_id]
+        return {"items": items, "total": len(items)}
     db = DB()
     q = db.table("leaf_disease_classifications").select("*")
     if field_id is not None:

@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "origin": "entered",
-  "generated_for_anchor": "2026-12-26",
+  "generated_for_anchor": "2026-12-27",
   "seed": 42,
   "rule_note": "Entered records prepared from the operator's notes and the measured current scan. Earlier scans follow the config growth curve (lower canopy) and shrink weak areas. Fixed seed, STARTING VALUES. Not measured by this engine.",
   "config_rules": {
@@ -36,14 +36,14 @@
       "scan_id": "hist_crop_a_7d",
       "crop_id": null,
       "offset_days": 7,
-      "flown_at": "2026-12-19T09:00:00+00:00",
+      "flown_at": "2026-12-20T09:00:00+00:00",
       "origin": "entered",
       "status": "processed",
       "model_version": "entered-record",
       "summary": {
         "origin": "entered",
         "offset_days": 7,
-        "date": "2026-12-19",
+        "date": "2026-12-20",
         "green_pct": 38.21,
         "poor_area_count": 7,
         "poor_area_total_m2": 24.64,
@@ -527,14 +527,14 @@
       "scan_id": "hist_crop_a_14d",
       "crop_id": null,
       "offset_days": 14,
-      "flown_at": "2026-12-12T09:00:00+00:00",
+      "flown_at": "2026-12-13T09:00:00+00:00",
       "origin": "entered",
       "status": "processed",
       "model_version": "entered-record",
       "summary": {
         "origin": "entered",
         "offset_days": 14,
-        "date": "2026-12-12",
+        "date": "2026-12-13",
         "green_pct": 35.38,
         "poor_area_count": 7,
         "poor_area_total_m2": 20.16,
@@ -1018,14 +1018,14 @@
       "scan_id": "hist_crop_a_21d",
       "crop_id": null,
       "offset_days": 21,
-      "flown_at": "2026-12-05T09:00:00+00:00",
+      "flown_at": "2026-12-06T09:00:00+00:00",
       "origin": "entered",
       "status": "processed",
       "model_version": "entered-record",
       "summary": {
         "origin": "entered",
         "offset_days": 21,
-        "date": "2026-12-05",
+        "date": "2026-12-06",
         "green_pct": 30.07,
         "poor_area_count": 7,
         "poor_area_total_m2": 14.0,
@@ -1510,7 +1510,7 @@
     {
       "memory_id": "mem_spot_crop_a_P1",
       "event_type": "spot",
-      "event_at": "2026-12-19T09:00:00+00:00",
+      "event_at": "2026-12-20T09:00:00+00:00",
       "retention_days": 180,
       "origin": "entered",
       "payload": {
@@ -1521,8 +1521,8 @@
         "current_area_m2": 4.0,
         "green_pct": 16.361,
         "times_seen": 3,
-        "first_seen": "2026-12-05T09:00:00+00:00",
-        "last_seen": "2026-12-19T09:00:00+00:00",
+        "first_seen": "2026-12-06T09:00:00+00:00",
+        "last_seen": "2026-12-20T09:00:00+00:00",
         "earlier_area_m2": 3.52,
         "sightings": [
           {
@@ -1554,7 +1554,7 @@
     {
       "memory_id": "mem_spot_crop_a_P2",
       "event_type": "spot",
-      "event_at": "2026-12-19T09:00:00+00:00",
+      "event_at": "2026-12-20T09:00:00+00:00",
       "retention_days": 180,
       "origin": "entered",
       "payload": {
@@ -1565,8 +1565,8 @@
         "current_area_m2": 4.0,
         "green_pct": 25.351,
         "times_seen": 3,
-        "first_seen": "2026-12-05T09:00:00+00:00",
-        "last_seen": "2026-12-19T09:00:00+00:00",
+        "first_seen": "2026-12-06T09:00:00+00:00",
+        "last_seen": "2026-12-20T09:00:00+00:00",
         "earlier_area_m2": 3.52,
         "sightings": [
           {
@@ -1598,7 +1598,7 @@
     {
       "memory_id": "mem_spot_crop_a_P3",
       "event_type": "spot",
-      "event_at": "2026-12-19T09:00:00+00:00",
+      "event_at": "2026-12-20T09:00:00+00:00",
       "retention_days": 180,
       "origin": "entered",
       "payload": {
@@ -1609,8 +1609,8 @@
         "current_area_m2": 4.0,
         "green_pct": 30.32,
         "times_seen": 3,
-        "first_seen": "2026-12-05T09:00:00+00:00",
-        "last_seen": "2026-12-19T09:00:00+00:00",
+        "first_seen": "2026-12-06T09:00:00+00:00",
+        "last_seen": "2026-12-20T09:00:00+00:00",
         "earlier_area_m2": 3.52,
         "sightings": [
           {
@@ -1642,7 +1642,7 @@
     {
       "memory_id": "mem_spot_crop_a_P4",
       "event_type": "spot",
-      "event_at": "2026-12-19T09:00:00+00:00",
+      "event_at": "2026-12-20T09:00:00+00:00",
       "retention_days": 180,
       "origin": "entered",
       "payload": {
@@ -1653,8 +1653,8 @@
         "current_area_m2": 4.0,
         "green_pct": 31.712,
         "times_seen": 3,
-        "first_seen": "2026-12-05T09:00:00+00:00",
-        "last_seen": "2026-12-19T09:00:00+00:00",
+        "first_seen": "2026-12-06T09:00:00+00:00",
+        "last_seen": "2026-12-20T09:00:00+00:00",
         "earlier_area_m2": 3.52,
         "sightings": [
           {
@@ -1686,7 +1686,7 @@
     {
       "memory_id": "mem_spot_crop_a_P5",
       "event_type": "spot",
-      "event_at": "2026-12-19T09:00:00+00:00",
+      "event_at": "2026-12-20T09:00:00+00:00",
       "retention_days": 180,
       "origin": "entered",
       "payload": {
@@ -1697,8 +1697,8 @@
         "current_area_m2": 4.0,
         "green_pct": 30.15,
         "times_seen": 3,
-        "first_seen": "2026-12-05T09:00:00+00:00",
-        "last_seen": "2026-12-19T09:00:00+00:00",
+        "first_seen": "2026-12-06T09:00:00+00:00",
+        "last_seen": "2026-12-20T09:00:00+00:00",
         "earlier_area_m2": 3.52,
         "sightings": [
           {
@@ -1730,7 +1730,7 @@
     {
       "memory_id": "mem_spot_crop_a_P6",
       "event_type": "spot",
-      "event_at": "2026-12-19T09:00:00+00:00",
+      "event_at": "2026-12-20T09:00:00+00:00",
       "retention_days": 180,
       "origin": "entered",
       "payload": {
@@ -1741,8 +1741,8 @@
         "current_area_m2": 4.0,
         "green_pct": 40.583,
         "times_seen": 3,
-        "first_seen": "2026-12-05T09:00:00+00:00",
-        "last_seen": "2026-12-19T09:00:00+00:00",
+        "first_seen": "2026-12-06T09:00:00+00:00",
+        "last_seen": "2026-12-20T09:00:00+00:00",
         "earlier_area_m2": 3.52,
         "sightings": [
           {
@@ -1774,7 +1774,7 @@
     {
       "memory_id": "mem_spot_crop_a_P7",
       "event_type": "spot",
-      "event_at": "2026-12-19T09:00:00+00:00",
+      "event_at": "2026-12-20T09:00:00+00:00",
       "retention_days": 180,
       "origin": "entered",
       "payload": {
@@ -1785,8 +1785,8 @@
         "current_area_m2": 4.0,
         "green_pct": 44.995,
         "times_seen": 3,
-        "first_seen": "2026-12-05T09:00:00+00:00",
-        "last_seen": "2026-12-19T09:00:00+00:00",
+        "first_seen": "2026-12-06T09:00:00+00:00",
+        "last_seen": "2026-12-20T09:00:00+00:00",
         "earlier_area_m2": 3.52,
         "sightings": [
           {
@@ -1818,11 +1818,11 @@
     {
       "memory_id": "mem_watering_crop_a",
       "event_type": "watering",
-      "event_at": "2026-12-21T08:00:00+00:00",
+      "event_at": "2026-12-22T08:00:00+00:00",
       "retention_days": 180,
       "origin": "entered",
       "payload": {
-        "date": "2026-12-21",
+        "date": "2026-12-22",
         "days_before_anchor": 5,
         "method": "unknown",
         "note": "Watering recorded by the operator about 5 days before the survey (entered).",
@@ -1832,7 +1832,7 @@
     {
       "memory_id": "mem_checked_crop_a",
       "event_type": "crop_checked",
-      "event_at": "2026-12-23T09:30:00+00:00",
+      "event_at": "2026-12-24T09:30:00+00:00",
       "retention_days": 180,
       "origin": "entered",
       "payload": {
@@ -1843,7 +1843,7 @@
     {
       "memory_id": "mem_note_crop_a_1",
       "event_type": "note",
-      "event_at": "2026-12-14T18:00:00+00:00",
+      "event_at": "2026-12-15T18:00:00+00:00",
       "retention_days": 180,
       "origin": "entered",
       "payload": {
@@ -1854,7 +1854,7 @@
     {
       "memory_id": "mem_note_crop_a_2",
       "event_type": "note",
-      "event_at": "2026-12-21T08:00:00+00:00",
+      "event_at": "2026-12-22T08:00:00+00:00",
       "retention_days": 180,
       "origin": "entered",
       "payload": {

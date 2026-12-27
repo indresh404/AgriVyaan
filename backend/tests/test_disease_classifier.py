@@ -276,3 +276,101 @@ def test_evidence_fusion_and_report_html_compatibility():
     html = render_report_html({"report_id": "rep-1", "status": "under_review", "report_json": rj})
     assert "AI Leaf Disease Classification" in html
     assert "Model inference not performed." in html
+
+
+def test_classification_display_rules_and_human_review_workflow(client):
+    from app.deps import AuthUser, require_operator_or_admin
+
+    # 1. Early Blight top class
+    reset_potato_classifier_for_tests(_FakeClassifier(loaded=True, top_score=0.81, top_label="Early Blight"))
+    r_eb = client.post(
+        "/api/disease/predict",
+        data={"crop_type": "potato"},
+        files={"image": ("eb.jpg", _make_sharp_leaf_bytes(), "image/jpeg")},
+    )
+    assert r_eb.status_code == 200
+    b_eb = r_eb.json()
+    assert b_eb["assessment_label"] == "Possible Early Blight"
+    assert b_eb["meets_threshold"] is True
+    assert b_eb["review_status"] == "pending"
+    assert len(b_eb["class_scores"]) == 3
+
+    # 2. Late Blight top class
+    reset_potato_classifier_for_tests(_FakeClassifier(loaded=True, top_score=0.77, top_label="Late Blight"))
+    r_lb = client.post(
+        "/api/disease/predict",
+        data={"crop_type": "potato"},
+        files={"image": ("lb.jpg", _make_sharp_leaf_bytes(), "image/jpeg")},
+    )
+    assert r_lb.status_code == 200
+    b_lb = r_lb.json()
+    assert b_lb["assessment_label"] == "Possible Late Blight"
+    assert b_lb["meets_threshold"] is True
+    pred_id = b_lb["prediction_id"]
+
+    # 3. Healthy top class (retains all 3 scores, never promotes disease)
+    reset_potato_classifier_for_tests(_FakeClassifier(loaded=True, top_score=0.68, top_label="Healthy"))
+    r_ok = client.post(
+        "/api/disease/predict",
+        data={"crop_type": "potato"},
+        files={"image": ("ok.jpg", _make_sharp_leaf_bytes(), "image/jpeg")},
+    )
+    assert r_ok.status_code == 200
+    b_ok = r_ok.json()
+    assert b_ok["predicted_class"] == "Healthy"
+    assert b_ok["assessment_label"] == "No clear blight prediction."
+    assert any(cs["label"] == "Healthy" and cs["score"] == 0.68 for cs in b_ok["class_scores"])
+
+    # 4. Inconclusive (below provisional threshold)
+    reset_potato_classifier_for_tests(_FakeClassifier(loaded=True, top_score=0.41, top_label="Early Blight"))
+    r_inc = client.post(
+        "/api/disease/predict",
+        data={"crop_type": "potato"},
+        files={"image": ("inc.jpg", _make_sharp_leaf_bytes(), "image/jpeg")},
+    )
+    assert r_inc.status_code == 200
+    b_inc = r_inc.json()
+    assert b_inc["assessment_label"] == "Inconclusive — human review required."
+    assert b_inc["meets_threshold"] is False
+
+    # 5. Inference fails -> Prediction unavailable, no placeholder scores
+    class _BrokenClassifier(_FakeClassifier):
+        def predict(self, image):
+            raise RuntimeError("weights corrupted")
+
+    reset_potato_classifier_for_tests(_BrokenClassifier(loaded=True))
+    r_err = client.post(
+        "/api/disease/predict",
+        data={"crop_type": "potato"},
+        files={"image": ("err.jpg", _make_sharp_leaf_bytes(), "image/jpeg")},
+    )
+    assert r_err.status_code == 500
+    b_err = r_err.json()
+    assert b_err["assessment_label"] == "Prediction unavailable."
+    assert b_err["class_scores"] == []
+
+    # 6. Reviewer confirm / reject / inconclusive preserves original model output
+    client.app.dependency_overrides[require_operator_or_admin] = lambda: AuthUser(
+        fid="op-1", role="operator", email="op@agrivyaan.local"
+    )
+    try:
+        for decision, expected_frag in (
+            ("confirmed", "not an expert agronomist diagnosis"),
+            ("rejected", "Rejected by reviewer"),
+            ("inconclusive", "Marked inconclusive"),
+        ):
+            vr = client.post(
+                f"/api/disease/predictions/{pred_id}/verify",
+                json={"verification_status": decision, "reviewer_role": "operator", "notes": "Checked leaf"},
+            )
+            assert vr.status_code == 200
+            vb = vr.json()
+            assert vb["reviewer_decision"] == decision
+            assert vb["reviewed_at"] is not None
+            assert expected_frag in vb["review_display_label"]
+            # Original model output untouched
+            assert vb["predicted_class"] == "Late Blight"
+            assert vb["model_score"] == 0.77
+            assert len(vb["class_scores"]) == 3
+    finally:
+        client.app.dependency_overrides.clear()

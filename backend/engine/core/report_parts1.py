@@ -536,6 +536,7 @@ def ai_leaf_disease_html(
     eval_data: Optional[Dict[str, Any]] = None,
     uav_eval: Optional[Dict[str, Any]] = None,
     uav_charts: Optional[Dict[str, str]] = None,
+    survey_closeup: Optional[Dict[str, Any]] = None,
 ) -> str:
     """Render the AI Leaf Disease Classification section in the HTML report."""
     closeups = stage2.get("closeups") or []
@@ -615,6 +616,41 @@ def ai_leaf_disease_html(
                         ["AOI association", esc(aoi_txt)],
                         ["Verification status", badge(esc(ver_status), "ok" if ver_status == "verified" else "warn")],
                     ],
+                )
+            )
+
+    if isinstance(survey_closeup, dict) and survey_closeup:
+        items = survey_closeup.get("items") or ([survey_closeup] if survey_closeup.get("image_id") else [])
+        if items:
+            parts.append("<h3>Survey Close-Up Verification (Survey Images 1, 2 &amp; 3)</h3>")
+            parts.append(
+                '<div class="flag info"><b>Real ConvNeXt-Small inference on survey field photos:</b> '
+                'Scores reflect model predictions, not a confirmed diagnosis or severity. '
+                'All three Survey Images (<code>1.png</code>, <code>2.png</code>, <code>3.png</code>) are multi-plant low-altitude row-crop views rather than single-leaf close-ups; '
+                'capture a closer single-leaf photograph for verification. Provisional screening threshold: '
+                f'{fmt(survey_closeup.get("confidence_threshold", 0.45), 2)} (not a diagnostic cutoff).</div>'
+            )
+            rows_sc = []
+            for item in items:
+                sc_scores = item.get("class_scores") or []
+                sc_scores_txt = ", ".join(
+                    f"{esc(s.get('label'))}: {float(s.get('score', 0)) * 100:.1f}%"
+                    for s in sc_scores
+                ) or "N/A"
+                rev_lbl = str(item.get("review_display_label") or "Operator review pending")
+                rev_cls = "ok" if item.get("review_status") in ("confirmed", "rejected") else "warn"
+                rows_sc.append([
+                    f'<code>{esc(item.get("image_id"))}</code>',
+                    f'<b>{esc(item.get("assessment_label") or item.get("predicted_class") or "N/A")}</b>',
+                    fmt(item.get("model_score"), 4) if item.get("model_score") is not None else "N/A",
+                    sc_scores_txt,
+                    esc(item.get("soil_condition") or "Recorded in field context"),
+                    badge(esc(rev_lbl), rev_cls),
+                ])
+            parts.append(
+                table(
+                    ["Image", "Assessment", "Top Score", "Original Class Scores", "Soil Context", "Operator Review"],
+                    rows_sc,
                 )
             )
 

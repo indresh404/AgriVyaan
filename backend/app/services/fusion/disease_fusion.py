@@ -76,7 +76,7 @@ def fuse_closeup_evidence(
             "Operator verification required."
         )
         recommended_action = (
-            "Inspect the flagged area in person and verify leaf symptoms before taking action."
+            "Inspect the flagged area in person, verify leaf symptoms, and request agronomist or extension review before any treatment."
         )
         decision_band = "possible_disease"
 

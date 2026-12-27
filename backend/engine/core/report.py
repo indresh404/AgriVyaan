@@ -170,6 +170,7 @@ def render_report(cfg, run_dir: Path) -> str:
     guide_obj["ground"] = ground
     guide_sec = p2.guide_html(guide_obj, ground)
     eval_data = read_json(cfg.ml_metrics_dir / "potato_convnext_eval.json", None)
+    survey_closeup_3 = read_json(cfg.ml_metrics_dir.parent / "evaluations" / "survey_closeups_inference.json", None) or read_json(cfg.ml_metrics_dir.parent / "evaluations" / "survey_closeup_3_inference.json", None)
     uav_eval_dir = cfg.ml_metrics_dir.parent / "evaluations" / "uav_alternaria_2022"
     uav_eval = read_json(uav_eval_dir / "evaluation_metrics.json", None)
     uav_charts: Dict[str, str] = {}
@@ -180,7 +181,14 @@ def render_report(cfg, run_dir: Path) -> str:
             if cpath.is_file():
                 uav_charts[cname] = "data:image/png;base64," + _b64.b64encode(cpath.read_bytes()).decode("ascii")
     stage2_sec = p1.stage2_html(stage2, stage1)
-    ai_leaf_sec = p1.ai_leaf_disease_html(stage2, run, eval_data=eval_data, uav_eval=uav_eval, uav_charts=uav_charts)
+    ai_leaf_sec = p1.ai_leaf_disease_html(
+        stage2,
+        run,
+        eval_data=eval_data,
+        uav_eval=uav_eval,
+        uav_charts=uav_charts,
+        survey_closeup=survey_closeup_3,
+    )
     change_sec = p2.change_html(change, stage1, records)
     weather_sec = p2.weather_html(weather)
     soil_sec = p2.soil_html(soil_card, soil.get("summary") if isinstance(soil, dict) else None)

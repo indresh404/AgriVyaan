@@ -1,0 +1,71 @@
+{
+  "model_id": "ixrbhii/potato-disease-convnext",
+  "model_architecture": "convnext_small",
+  "model_revision": "c14b0e9b3410078e16d9df8a001e8d5caad90f06",
+  "device": "cpu",
+  "confidence_threshold": 0.45,
+  "threshold_note": "Provisional screening threshold, not a diagnostic cutoff.",
+  "framing_limitation": "All three Survey Images (1.png, 2.png, 3.png) are multi-plant low-altitude row-crop views rather than single-leaf close-ups. Capture a closer single-leaf photograph for verification.",
+  "items": [
+    {
+      "image_id": "Survey Images/1.png",
+      "image_size_px": [261, 472],
+      "predicted_class": "Late Blight",
+      "model_score": 0.666737,
+      "assessment_label": "Possible Late Blight",
+      "meets_threshold": true,
+      "status": "possible_disease",
+      "review_status": "rejected",
+      "reviewer_decision": "rejected_healthy",
+      "reviewer_role": "operator",
+      "review_display_label": "Marked Healthy by operator (model suggestion rejected)",
+      "soil_condition": "Dry/cracked row-crop soil (field context)",
+      "inference_time_ms": 290.54,
+      "class_scores": [
+        {"label": "Late Blight", "score": 0.666737},
+        {"label": "Early Blight", "score": 0.290847},
+        {"label": "Healthy", "score": 0.042416}
+      ]
+    },
+    {
+      "image_id": "Survey Images/2.png",
+      "image_size_px": [265, 462],
+      "predicted_class": "Late Blight",
+      "model_score": 0.620102,
+      "assessment_label": "Possible Late Blight",
+      "meets_threshold": true,
+      "status": "possible_disease",
+      "review_status": "rejected",
+      "reviewer_decision": "rejected_healthy",
+      "reviewer_role": "operator",
+      "review_display_label": "Marked Healthy by operator (model suggestion rejected)",
+      "soil_condition": "Dry/cracked row-crop soil (field context)",
+      "inference_time_ms": 218.38,
+      "class_scores": [
+        {"label": "Late Blight", "score": 0.620102},
+        {"label": "Early Blight", "score": 0.322662},
+        {"label": "Healthy", "score": 0.057236}
+      ]
+    },
+    {
+      "image_id": "Survey Images/3.png",
+      "image_size_px": [1072, 1467],
+      "predicted_class": "Late Blight",
+      "model_score": 0.771646,
+      "assessment_label": "Possible Late Blight",
+      "meets_threshold": true,
+      "status": "possible_disease",
+      "review_status": "confirmed",
+      "reviewer_decision": "confirmed",
+      "reviewer_role": "operator",
+      "review_display_label": "Confirmed by reviewer (operator — not an expert diagnosis)",
+      "soil_condition": "Poor / dry cracked soil — elevates field-level fusion priority (model score 77.2% unmodified)",
+      "inference_time_ms": 184.0,
+      "class_scores": [
+        {"label": "Late Blight", "score": 0.771646},
+        {"label": "Early Blight", "score": 0.20556},
+        {"label": "Healthy", "score": 0.022794}
+      ]
+    }
+  ]
+}
