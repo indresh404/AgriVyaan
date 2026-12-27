@@ -89,11 +89,11 @@ const SIGNALS: FusionSignal[] = [
   {
     id: 'soil',
     title: '7. Soil Health',
-    badge: 'Baseline Prior',
-    sub: 'Soil Health Card (confirmed)',
+    badge: 'Poor Baseline',
+    sub: 'Poor: N 118 · P 9 · pH 5.2',
     source: 'Entered Soil Health Card (12 values)',
-    purpose: 'Provides baseline nutrient/pH context, not a numerical fusion weight.',
-    status: 'active',
+    purpose: 'Low-fertility / acidic Soil Health Card baseline elevates AI Fusion inspection urgency without altering leaf model score.',
+    status: 'warning',
     y: 404,
   },
 ];

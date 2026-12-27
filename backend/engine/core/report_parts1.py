@@ -441,8 +441,21 @@ def _closeup_card(c: Dict[str, Any], stage1: Dict[str, Any]) -> str:
     loc = c.get("location") or {}
     imgs = c.get("images") or {}
     soil_c = c.get("soil_condition") or {}
-    soil_state = str(soil_c.get("state") or "not measured")
-    soil_kind = {"likely dry": "warn", "likely wet / shaded": "info", "ok / moderate": "ok"}.get(soil_state, "")
+    soil_state = str(soil_c.get("state") or soil_c.get("dominant_state") or "not measured")
+    soil_kind = {
+        "likely dry": "warn",
+        "likely wet": "info",
+        "likely wet / shaded": "info",
+        "ok / moderate": "ok",
+        "moderate": "ok",
+    }.get(soil_state, "")
+    soil_vis = soil_c.get("soil_visible_pct")
+    soil_cal = soil_c.get("calibration_label") or "uncalibrated estimate"
+    soil_summary = soil_c.get("summary") or (
+        f"Bare soil visible: {float(soil_vis):.1f}% of frame ({soil_cal})."
+        if soil_vis is not None
+        else "Bare-soil surface cue not available."
+    )
     sure = str(ev.get("sure", "weak"))
     sure_kind = {"weak": "", "some": "warn", "strong": "bad"}.get(sure, "")
     rows: List[str] = []
@@ -462,7 +475,7 @@ def _closeup_card(c: Dict[str, Any], stage1: Dict[str, Any]) -> str:
            f'<dt>Sureness</dt><dd><b>{esc(sure)}</b> — {esc(ev.get("sure_rule", ""))}</dd>',
            f'<dt>How much</dt><dd><b>{esc(ev.get("how_much", "none"))}</b>; visible affected area {fmt(ev.get("affected_share_pct"), 3)}% of plant pixels '
            f'(brown or dark spot areas inside the plant mask; this is visible affected area, not yield loss)</dd>',
-           f'<dt>Soil surface</dt><dd><b>{esc(soil_state)}</b> — {esc(soil_c.get("summary") or "Bare-soil surface cue not available.")} <span class="tiny">{esc(soil_c.get("note") or "")}</span></dd>',
+           f'<dt>Soil surface</dt><dd><b>{esc(soil_state)}</b> — {esc(soil_summary)} <span class="tiny">{esc(soil_c.get("note") or soil_c.get("reason") or "")}</span></dd>',
            f'<dt>Next</dt><dd><b>{esc(ev.get("needs", "needs an operator or expert check"))}</b>. {esc(DISCLAIMER)}</dd>',
            '</dl>']
     causes = ev.get("possible_causes") or []
