@@ -1,0 +1,16 @@
+{
+  "name": "Crop A",
+  "crop": "potato",
+  "variety": "unknown",
+  "acres": 0.16,
+  "acres_source": "derived from the crop.kml polygon area (646.87 m2 = 0.1598 acres), rounded",
+  "sowing_date": "2026-11-05",
+  "survey_date": "unknown",
+  "irrigation_type": "unknown",
+  "village": "unknown",
+  "district": "unknown",
+  "state": "unknown",
+  "location_note": "Polygon centroid is near 25.9517 N, 82.1837 E (inferred from crop.kml). Village and district were not supplied and are not guessed. Use fetch-online --geocode to look up a place name when online.",
+  "date_note": "No EXIF dates and survey_date is unknown, so the run date is used as the as-of anchor and labelled in the report.",
+  "origin": "entered"
+}

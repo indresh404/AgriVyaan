@@ -77,13 +77,13 @@ class _SoilHealthCardScreenState extends State<SoilHealthCardScreen> {
               width: 100,
               height: 100,
               decoration: BoxDecoration(
-                color: AppTheme.primaryGreenSurface,
+                color: AppTheme.primaryBlueSurface,
                 shape: BoxShape.circle,
               ),
               child: const Icon(
                 Icons.eco_outlined,
                 size: 48,
-                color: AppTheme.primaryGreen,
+                color: AppTheme.primaryBlue,
               ),
             ),
             const SizedBox(height: 24),
@@ -111,10 +111,12 @@ class _SoilHealthCardScreenState extends State<SoilHealthCardScreen> {
               icon: const Icon(Icons.add),
               label: const Text('Add Soil Health Card'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.primaryGreen,
+                backgroundColor: AppTheme.primaryBlue,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 24, vertical: 14),
+                  horizontal: 24,
+                  vertical: 14,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -127,7 +129,9 @@ class _SoilHealthCardScreenState extends State<SoilHealthCardScreen> {
   }
 
   Widget _buildCardDashboard(
-      SoilHealthCard currentCard, List<SoilHealthCard> allCards) {
+    SoilHealthCard currentCard,
+    List<SoilHealthCard> allCards,
+  ) {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -141,14 +145,15 @@ class _SoilHealthCardScreenState extends State<SoilHealthCardScreen> {
 
         // Farmer & sample details
         _buildSectionTitle(
-            'Farmer & Sample Details', Icons.person_outline_rounded),
+          'Farmer & Sample Details',
+          Icons.person_outline_rounded,
+        ),
         const SizedBox(height: 12),
         _buildFarmerDetails(currentCard),
         const SizedBox(height: 20),
 
         // Soil test results
-        _buildSectionTitle(
-            'Soil Test Results', Icons.science_outlined),
+        _buildSectionTitle('Soil Test Results', Icons.science_outlined),
         const SizedBox(height: 12),
         _buildTestResultsTable(currentCard),
         const SizedBox(height: 20),
@@ -157,7 +162,9 @@ class _SoilHealthCardScreenState extends State<SoilHealthCardScreen> {
         if (currentCard.fertilizerRecommendations.isNotEmpty ||
             currentCard.nutrientRecommendations.isNotEmpty) ...[
           _buildSectionTitle(
-              'Recommendations', Icons.lightbulb_outline_rounded),
+            'Recommendations',
+            Icons.lightbulb_outline_rounded,
+          ),
           const SizedBox(height: 12),
           _buildRecommendations(currentCard),
           const SizedBox(height: 20),
@@ -165,8 +172,7 @@ class _SoilHealthCardScreenState extends State<SoilHealthCardScreen> {
 
         // Crop suggestions
         if (currentCard.cropRecommendations.isNotEmpty) ...[
-          _buildSectionTitle(
-              'Crop Suggestions', Icons.agriculture_outlined),
+          _buildSectionTitle('Crop Suggestions', Icons.agriculture_outlined),
           const SizedBox(height: 12),
           _buildCropSuggestions(currentCard),
           const SizedBox(height: 20),
@@ -174,8 +180,7 @@ class _SoilHealthCardScreenState extends State<SoilHealthCardScreen> {
 
         // Source document
         if (currentCard.sourceFileName != null) ...[
-          _buildSectionTitle(
-              'Source Document', Icons.description_outlined),
+          _buildSectionTitle('Source Document', Icons.description_outlined),
           const SizedBox(height: 12),
           _buildSourceDocument(currentCard),
           const SizedBox(height: 20),
@@ -185,7 +190,8 @@ class _SoilHealthCardScreenState extends State<SoilHealthCardScreen> {
         if (allCards.length > 1) ...[
           _buildSectionTitle(
               'History (${allCards.length} records)',
-              Icons.history_rounded),
+            Icons.history_rounded,
+          ),
           const SizedBox(height: 12),
           ...allCards.map((card) => _buildHistoryItem(card)),
           const SizedBox(height: 12),
@@ -197,8 +203,8 @@ class _SoilHealthCardScreenState extends State<SoilHealthCardScreen> {
           icon: const Icon(Icons.add),
           label: const Text('Add New Soil Health Card'),
           style: OutlinedButton.styleFrom(
-            foregroundColor: AppTheme.primaryGreen,
-            side: const BorderSide(color: AppTheme.primaryGreen),
+            foregroundColor: AppTheme.primaryBlue,
+            side: const BorderSide(color: AppTheme.primaryBlue),
             padding: const EdgeInsets.symmetric(vertical: 14),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
@@ -215,10 +221,7 @@ class _SoilHealthCardScreenState extends State<SoilHealthCardScreen> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [
-            AppTheme.primaryGreen,
-            AppTheme.primaryGreenLight,
-          ],
+          colors: [AppTheme.primaryBlue, AppTheme.primaryBlueLight],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -258,18 +261,14 @@ class _SoilHealthCardScreenState extends State<SoilHealthCardScreen> {
                 const SizedBox(height: 4),
                 Text(
                   widget.fieldName,
-                  style: const TextStyle(
-                    color: Colors.white70,
-                    fontSize: 13,
-                  ),
+                  style: const TextStyle(color: Colors.white70, fontSize: 13),
                 ),
               ],
             ),
           ),
           if (card.isVerified)
             Container(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 10, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
                 color: Colors.white.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(20),
@@ -277,8 +276,7 @@ class _SoilHealthCardScreenState extends State<SoilHealthCardScreen> {
               child: const Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.verified_rounded,
-                      color: Colors.white, size: 16),
+                  Icon(Icons.verified_rounded, color: Colors.white, size: 16),
                   SizedBox(width: 4),
                   Text(
                     'Verified',
@@ -311,8 +309,7 @@ class _SoilHealthCardScreenState extends State<SoilHealthCardScreen> {
             _summaryRow('Card Number', card.cardNumber!),
           if (card.sampleDate != null) ...[
             const Divider(height: 16, color: AppTheme.border),
-            _summaryRow(
-                'Sample Date', dateFormat.format(card.sampleDate!)),
+            _summaryRow('Sample Date', dateFormat.format(card.sampleDate!)),
           ],
           const Divider(height: 16, color: AppTheme.border),
           _summaryRow('Upload Date', dateFormat.format(card.uploadDate)),
@@ -444,9 +441,11 @@ class _SoilHealthCardScreenState extends State<SoilHealthCardScreen> {
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 16, vertical: 10),
+                  horizontal: 16,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
-                  color: AppTheme.primaryGreenSurface,
+                  color: AppTheme.primaryBlueSurface,
                   borderRadius: const BorderRadius.only(
                     topLeft: Radius.circular(16),
                     topRight: Radius.circular(16),
@@ -457,54 +456,64 @@ class _SoilHealthCardScreenState extends State<SoilHealthCardScreen> {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: AppTheme.primaryGreenDark,
+                    color: AppTheme.primaryBlueDark,
                   ),
                 ),
               ),
               // Table header
               Padding(
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 16, vertical: 8),
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 child: Row(
                   children: const [
                     Expanded(
                       flex: 4,
-                      child: Text('Parameter',
+                      child: Text(
+                        'Parameter',
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
                             color: AppTheme.textSecondary,
-                          )),
+                        ),
+                      ),
                     ),
                     Expanded(
                       flex: 2,
-                      child: Text('Value',
+                      child: Text(
+                        'Value',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
                             color: AppTheme.textSecondary,
-                          )),
+                        ),
+                      ),
                     ),
                     Expanded(
                       flex: 2,
-                      child: Text('Unit',
+                      child: Text(
+                        'Unit',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
                             color: AppTheme.textSecondary,
-                          )),
+                        ),
+                      ),
                     ),
                     Expanded(
                       flex: 2,
-                      child: Text('Status',
+                      child: Text(
+                        'Status',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
                             color: AppTheme.textSecondary,
-                          )),
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -523,9 +532,7 @@ class _SoilHealthCardScreenState extends State<SoilHealthCardScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: const BoxDecoration(
-        border: Border(
-          bottom: BorderSide(color: AppTheme.border, width: 0.3),
-        ),
+        border: Border(bottom: BorderSide(color: AppTheme.border, width: 0.3)),
       ),
       child: Row(
         children: [
@@ -544,7 +551,8 @@ class _SoilHealthCardScreenState extends State<SoilHealthCardScreen> {
             flex: 2,
             child: Text(
               reading.value.toStringAsFixed(
-                  reading.value == reading.value.roundToDouble() ? 0 : 2),
+                reading.value == reading.value.roundToDouble() ? 0 : 2,
+              ),
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 12,
@@ -567,8 +575,7 @@ class _SoilHealthCardScreenState extends State<SoilHealthCardScreen> {
           Expanded(
             flex: 2,
             child: Container(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 6, vertical: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
               decoration: BoxDecoration(
                 color: _statusColor(reading.status).withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(8),
@@ -621,12 +628,13 @@ class _SoilHealthCardScreenState extends State<SoilHealthCardScreen> {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
-                color: AppTheme.primaryGreen,
+                color: AppTheme.primaryBlue,
               ),
             ),
             const SizedBox(height: 8),
-            ...card.fertilizerRecommendations
-                .map((r) => _buildRecommendationItem(r)),
+            ...card.fertilizerRecommendations.map(
+              (r) => _buildRecommendationItem(r),
+            ),
           ],
           if (card.nutrientRecommendations.isNotEmpty) ...[
             const SizedBox(height: 12),
@@ -635,12 +643,13 @@ class _SoilHealthCardScreenState extends State<SoilHealthCardScreen> {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
-                color: AppTheme.primaryGreen,
+                color: AppTheme.primaryBlue,
               ),
             ),
             const SizedBox(height: 8),
-            ...card.nutrientRecommendations
-                .map((r) => _buildRecommendationItem(r)),
+            ...card.nutrientRecommendations.map(
+              (r) => _buildRecommendationItem(r),
+            ),
           ],
         ],
       ),
@@ -655,8 +664,11 @@ class _SoilHealthCardScreenState extends State<SoilHealthCardScreen> {
         children: [
           const Padding(
             padding: EdgeInsets.only(top: 5),
-            child: Icon(Icons.arrow_right_rounded,
-                size: 16, color: AppTheme.primaryGreen),
+            child: Icon(
+              Icons.arrow_right_rounded,
+              size: 16,
+              color: AppTheme.primaryBlue,
+            ),
           ),
           const SizedBox(width: 4),
           Expanded(
@@ -685,12 +697,16 @@ class _SoilHealthCardScreenState extends State<SoilHealthCardScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: card.cropRecommendations
-            .map((crop) => Padding(
+            .map(
+              (crop) => Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Row(
                     children: [
-                      const Icon(Icons.agriculture_outlined,
-                          size: 16, color: AppTheme.primaryGreen),
+                    const Icon(
+                      Icons.agriculture_outlined,
+                      size: 16,
+                      color: AppTheme.primaryBlue,
+                    ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -703,7 +719,8 @@ class _SoilHealthCardScreenState extends State<SoilHealthCardScreen> {
                       ),
                     ],
                   ),
-                ))
+              ),
+            )
             .toList(),
       ),
     );
@@ -722,11 +739,14 @@ class _SoilHealthCardScreenState extends State<SoilHealthCardScreen> {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: AppTheme.primaryGreenSurface,
+              color: AppTheme.primaryBlueSurface,
               borderRadius: BorderRadius.circular(10),
             ),
-            child: const Icon(Icons.picture_as_pdf_outlined,
-                color: AppTheme.primaryGreen, size: 24),
+            child: const Icon(
+              Icons.picture_as_pdf_outlined,
+              color: AppTheme.primaryBlue,
+              size: 24,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -760,8 +780,8 @@ class _SoilHealthCardScreenState extends State<SoilHealthCardScreen> {
 
   Widget _buildHistoryItem(SoilHealthCard card) {
     final dateFormat = DateFormat('dd MMM yyyy');
-    final year = card.sampleDate?.year.toString() ?? 
-                 card.uploadDate.year.toString();
+    final year =
+        card.sampleDate?.year.toString() ?? card.uploadDate.year.toString();
 
     return GestureDetector(
       onTap: () => _openCardDetail(card),
@@ -769,13 +789,11 @@ class _SoilHealthCardScreenState extends State<SoilHealthCardScreen> {
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: card.isCurrent
-              ? AppTheme.primaryGreenSurface
-              : Colors.white,
+          color: card.isCurrent ? AppTheme.primaryBlueSurface : Colors.white,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: card.isCurrent
-                ? AppTheme.primaryGreen.withValues(alpha: 0.3)
+                ? AppTheme.primaryBlue.withValues(alpha: 0.3)
                 : AppTheme.border,
             width: card.isCurrent ? 1.0 : 0.5,
           ),
@@ -788,7 +806,7 @@ class _SoilHealthCardScreenState extends State<SoilHealthCardScreen> {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: card.isCurrent
-                    ? AppTheme.primaryGreen.withValues(alpha: 0.1)
+                    ? AppTheme.primaryBlue.withValues(alpha: 0.1)
                     : Colors.grey.shade100,
                 borderRadius: BorderRadius.circular(10),
               ),
@@ -798,7 +816,7 @@ class _SoilHealthCardScreenState extends State<SoilHealthCardScreen> {
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
                   color: card.isCurrent
-                      ? AppTheme.primaryGreen
+                      ? AppTheme.primaryBlue
                       : AppTheme.textSecondary,
                 ),
               ),
@@ -816,17 +834,19 @@ class _SoilHealthCardScreenState extends State<SoilHealthCardScreen> {
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                           color: card.isCurrent
-                              ? AppTheme.primaryGreen
+                              ? AppTheme.primaryBlue
                               : AppTheme.textPrimary,
                         ),
                       ),
                       if (card.isVerified) ...[
                         const SizedBox(width: 6),
-                        Icon(Icons.verified_rounded,
+                        Icon(
+                          Icons.verified_rounded,
                             size: 14,
                             color: card.isCurrent
-                                ? AppTheme.primaryGreen
-                                : AppTheme.textSecondary),
+                              ? AppTheme.primaryBlue
+                              : AppTheme.textSecondary,
+                        ),
                       ],
                     ],
                   ),
@@ -843,8 +863,11 @@ class _SoilHealthCardScreenState extends State<SoilHealthCardScreen> {
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded,
-                color: AppTheme.textLight, size: 20),
+            const Icon(
+              Icons.chevron_right_rounded,
+              color: AppTheme.textLight,
+              size: 20,
+            ),
           ],
         ),
       ),
@@ -854,7 +877,7 @@ class _SoilHealthCardScreenState extends State<SoilHealthCardScreen> {
   Widget _buildSectionTitle(String title, IconData icon) {
     return Row(
       children: [
-        Icon(icon, size: 20, color: AppTheme.primaryGreen),
+        Icon(icon, size: 20, color: AppTheme.primaryBlue),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
@@ -888,10 +911,8 @@ class _SoilHealthCardScreenState extends State<SoilHealthCardScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => SoilHealthCardDetailScreen(
-          card: card,
-          fieldName: widget.fieldName,
-        ),
+        builder: (_) =>
+            SoilHealthCardDetailScreen(card: card, fieldName: widget.fieldName),
       ),
     );
   }

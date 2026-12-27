@@ -10,6 +10,8 @@ import 'chat_screen.dart';
 import 'library_screen.dart';
 import 'scans_screen.dart';
 import '../widgets/home_ai_chatbot.dart';
+import 'soil_health_card_screen.dart';
+import 'soil_health_card_upload_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final Function(int) onTabSelected;
@@ -156,21 +158,21 @@ class _HomeScreenState extends State<HomeScreen> {
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.green.shade100,
+                      color: Colors.blue.shade100,
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Row(
                       children: [
                         Icon(
                           Icons.cloud_done,
-                          color: Colors.green.shade800,
+                          color: Colors.blue.shade800,
                           size: 16,
                         ),
                         const SizedBox(width: 4),
                         const Text(
                           'CONNECTED',
                           style: TextStyle(
-                            color: Colors.green,
+                            color: Colors.blue,
                             fontWeight: FontWeight.bold,
                             fontSize: 11,
                           ),
@@ -192,9 +194,9 @@ class _HomeScreenState extends State<HomeScreen> {
               elevation: 0,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
-                side: BorderSide(color: Colors.green.shade100),
+                side: BorderSide(color: Colors.blue.shade100),
               ),
-              color: Colors.green.shade50.withOpacity(0.4),
+              color: Colors.blue.shade50.withOpacity(0.4),
               child: InkWell(
                 onTap: () => widget.onPushScreen(const WeatherScreen()),
                 borderRadius: BorderRadius.circular(16),
@@ -262,7 +264,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     todayWeather.sprayingCondition ==
                                             'OPTIMAL' ||
                                         todayWeather.sprayingCondition == 'GOOD'
-                                    ? Colors.green.shade700
+                                    ? Colors.blue.shade700
                                     : Colors.amber.shade800,
                                 borderRadius: BorderRadius.circular(12),
                               ),
@@ -379,7 +381,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: _buildToolQuickCard(
                     appState.translate('fertilizer_calc'),
                     Icons.opacity,
-                    Colors.green.shade700,
+                    Colors.blue.shade700,
                     () => widget.onPushScreen(
                       const ToolsScreen(initialCalculator: 'fertilizer'),
                     ),
@@ -451,7 +453,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                               decoration: BoxDecoration(
                                 color: avgHealth >= 80
-                                    ? Colors.green.shade50
+                                    ? Colors.blue.shade50
                                     : Colors.orange.shade50,
                                 borderRadius: BorderRadius.circular(8),
                               ),
@@ -461,7 +463,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   fontSize: 16,
                                   fontWeight: FontWeight.bold,
                                   color: avgHealth >= 80
-                                      ? Colors.green.shade800
+                                      ? Colors.blue.shade800
                                       : Colors.orange.shade800,
                                 ),
                               ),
@@ -484,6 +486,9 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: 20),
 
+            _buildSoilHealthCardsSection(appState),
+            const SizedBox(height: 20),
+
             // --- CROP LIBRARY CARD BUTTON ---
             Text(
               appState.translate('crop_library'),
@@ -498,9 +503,9 @@ class _HomeScreenState extends State<HomeScreen> {
               elevation: 0,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
-                side: BorderSide(color: Colors.green.shade100),
+                side: BorderSide(color: Colors.blue.shade100),
               ),
-              color: Colors.green.shade50.withOpacity(0.4),
+              color: Colors.blue.shade50.withOpacity(0.4),
               child: InkWell(
                 onTap: () {
                   widget.onPushScreen(
@@ -518,10 +523,14 @@ class _HomeScreenState extends State<HomeScreen> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: AppTheme.primaryGreen,
+                          color: AppTheme.primaryBlue,
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.agriculture, color: Colors.white, size: 24),
+                        child: const Icon(
+                          Icons.agriculture,
+                          color: Colors.white,
+                          size: 24,
+                        ),
                       ),
                       const SizedBox(width: 16),
                       Expanded(
@@ -530,17 +539,28 @@ class _HomeScreenState extends State<HomeScreen> {
                           children: [
                             Text(
                               'Crops Library & History',
-                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: AppTheme.primaryGreen),
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15,
+                                color: AppTheme.primaryBlue,
+                              ),
                             ),
                             const SizedBox(height: 4),
                             Text(
                               'Growing conditions, sowing periods & growth stages for major crops.',
-                              style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppTheme.textSecondary,
+                              ),
                             ),
                           ],
                         ),
                       ),
-                      Icon(Icons.arrow_forward_ios, size: 14, color: AppTheme.primaryGreen),
+                      Icon(
+                        Icons.arrow_forward_ios,
+                        size: 14,
+                        color: AppTheme.primaryBlue,
+                      ),
                     ],
                   ),
                 ),
@@ -585,7 +605,11 @@ class _HomeScreenState extends State<HomeScreen> {
                           color: Colors.orange.shade800,
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.pest_control, color: Colors.white, size: 24),
+                        child: const Icon(
+                          Icons.pest_control,
+                          color: Colors.white,
+                          size: 24,
+                        ),
                       ),
                       const SizedBox(width: 16),
                       Expanded(
@@ -594,17 +618,28 @@ class _HomeScreenState extends State<HomeScreen> {
                           children: [
                             const Text(
                               'Pests & Diseases Hub',
-                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.orange),
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15,
+                                color: Colors.orange,
+                              ),
                             ),
                             const SizedBox(height: 4),
                             Text(
                               'Identify crop threats, diagnostic symptoms, prevention & treatments.',
-                              style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppTheme.textSecondary,
+                              ),
                             ),
                           ],
                         ),
                       ),
-                      const Icon(Icons.arrow_forward_ios, size: 14, color: Colors.orange),
+                      const Icon(
+                        Icons.arrow_forward_ios,
+                        size: 14,
+                        color: Colors.orange,
+                      ),
                     ],
                   ),
                 ),
@@ -632,7 +667,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // --- WIDGET BUILDERS ---
 
-  Widget _buildDroneScanTrackingSection(BuildContext context, AppState appState) {
+  Widget _buildDroneScanTrackingSection(
+    BuildContext context,
+    AppState appState,
+  ) {
     final scans = appState.scans;
     if (scans.isEmpty) {
       // Prompt to Book Drone Scan
@@ -653,7 +691,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   color: Colors.purple.shade700,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.flight_takeoff, color: Colors.white, size: 24),
+                child: const Icon(
+                  Icons.flight_takeoff,
+                  color: Colors.white,
+                  size: 24,
+                ),
               ),
               const SizedBox(width: 16),
               Expanded(
@@ -671,22 +713,34 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(height: 4),
                     Text(
                       'Schedule crop health, NDVI or soil moisture aerial scans for your fields.',
-                      style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey.shade700,
+                      ),
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 8),
               ElevatedButton(
-                onPressed: () => ScansScreen.showRequestScanModal(context, appState),
+                onPressed: () =>
+                    ScansScreen.showRequestScanModal(context, appState),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.purple.shade700,
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                   elevation: 0,
                 ),
-                child: const Text('Book Now', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                child: const Text(
+                  'Book Now',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                ),
               ),
             ],
           ),
@@ -701,35 +755,63 @@ class _HomeScreenState extends State<HomeScreen> {
     String statusText;
     int currentProgressIndex = 1; // 1 to 4
 
-    switch (activeScan.status) {
-      case DroneScanStatus.requested:
-        statusColor = Colors.orange.shade800;
-        statusText = 'Request Confirmed';
-        currentProgressIndex = 1;
-        break;
-      case DroneScanStatus.scheduled:
-      case DroneScanStatus.droneAssigned:
-        statusColor = Colors.purple.shade700;
-        statusText = 'Pilot Dispatched';
-        currentProgressIndex = 2;
-        break;
-      case DroneScanStatus.inProgress:
-        statusColor = Colors.blue.shade700;
-        statusText = 'Flight In Progress';
-        currentProgressIndex = 3;
-        break;
-      case DroneScanStatus.processing:
-      case DroneScanStatus.aiAnalysis:
-      case DroneScanStatus.verification:
-        statusColor = Colors.teal.shade700;
-        statusText = 'AI Analyzing Imagery';
-        currentProgressIndex = 3;
-        break;
-      case DroneScanStatus.reportReady:
-        statusColor = Colors.green.shade800;
-        statusText = 'AI Report Ready';
-        currentProgressIndex = 4;
-        break;
+    final bookingDt =
+        activeScan.bookingDatetime ?? DateTime.tryParse(activeScan.date);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final bookingDay = bookingDt == null
+        ? null
+        : DateTime(bookingDt.year, bookingDt.month, bookingDt.day);
+    final dayDiff = bookingDay == null ? null : today.difference(bookingDay).inDays;
+
+    if (activeScan.status == DroneScanStatus.cancelled) {
+      statusColor = Colors.red.shade700;
+      statusText = 'Booking Cancelled';
+      currentProgressIndex = 1;
+    } else if (dayDiff != null && dayDiff == 0) {
+      statusColor = Colors.blue.shade700;
+      statusText = 'Scanning In Progress';
+      currentProgressIndex = 3;
+    } else if (dayDiff != null && dayDiff >= 1) {
+      statusColor = Colors.green.shade700;
+      statusText = 'Completed';
+      currentProgressIndex = 4;
+    } else {
+      switch (activeScan.status) {
+        case DroneScanStatus.requested:
+          statusColor = Colors.orange.shade800;
+          statusText = 'Request Confirmed';
+          currentProgressIndex = 1;
+          break;
+        case DroneScanStatus.scheduled:
+        case DroneScanStatus.droneAssigned:
+          statusColor = Colors.purple.shade700;
+          statusText = 'Scheduled · Scanning Soon';
+          currentProgressIndex = 2;
+          break;
+        case DroneScanStatus.inProgress:
+          statusColor = Colors.blue.shade700;
+          statusText = 'Flight In Progress';
+          currentProgressIndex = 3;
+          break;
+        case DroneScanStatus.processing:
+        case DroneScanStatus.aiAnalysis:
+        case DroneScanStatus.verification:
+          statusColor = Colors.teal.shade700;
+          statusText = 'AI Analyzing Imagery';
+          currentProgressIndex = 3;
+          break;
+        case DroneScanStatus.reportReady:
+          statusColor = Colors.green.shade700;
+          statusText = 'Completed';
+          currentProgressIndex = 4;
+          break;
+        case DroneScanStatus.cancelled:
+          statusColor = Colors.red.shade700;
+          statusText = 'Booking Cancelled';
+          currentProgressIndex = 1;
+          break;
+      }
     }
 
     return Column(
@@ -740,7 +822,11 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Row(
               children: [
-                Icon(Icons.flight_takeoff, color: Colors.purple.shade700, size: 20),
+                Icon(
+                  Icons.flight_takeoff,
+                  color: Colors.purple.shade700,
+                  size: 20,
+                ),
                 const SizedBox(width: 6),
                 const Text(
                   'Drone Scan Tracking',
@@ -767,7 +853,11 @@ class _HomeScreenState extends State<HomeScreen> {
                         color: Colors.purple.shade700,
                       ),
                     ),
-                    Icon(Icons.arrow_forward_ios, size: 11, color: Colors.purple.shade700),
+                    Icon(
+                      Icons.arrow_forward_ios,
+                      size: 11,
+                      color: Colors.purple.shade700,
+                    ),
                   ],
                 ),
               ),
@@ -800,7 +890,11 @@ class _HomeScreenState extends State<HomeScreen> {
                               color: Colors.purple.shade100,
                               borderRadius: BorderRadius.circular(8),
                             ),
-                            child: Icon(Icons.radar, color: Colors.purple.shade800, size: 20),
+                            child: Icon(
+                              Icons.radar,
+                              color: Colors.purple.shade800,
+                              size: 20,
+                            ),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
@@ -817,7 +911,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                                 Text(
                                   activeScan.fieldName ?? 'Farm Field',
-                                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.grey.shade600,
+                                  ),
                                 ),
                               ],
                             ),
@@ -826,11 +923,16 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
                       decoration: BoxDecoration(
                         color: statusColor.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: statusColor.withValues(alpha: 0.4)),
+                        border: Border.all(
+                          color: statusColor.withValues(alpha: 0.4),
+                        ),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -855,13 +957,39 @@ class _HomeScreenState extends State<HomeScreen> {
                         ],
                       ),
                     ),
+                    const SizedBox(width: 4),
+                    IconButton(
+                      tooltip: 'Delete booking',
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints:
+                          const BoxConstraints(minWidth: 32, minHeight: 32),
+                      onPressed: () async {
+                        await appState.deleteDroneScan(activeScan.id);
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Booking deleted.'),
+                            ),
+                          );
+                        }
+                      },
+                      icon: Icon(
+                        Icons.delete_outline_rounded,
+                        color: Colors.red.shade600,
+                        size: 20,
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 14),
 
                 // Scheduled Date & Time
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(10),
@@ -869,12 +997,20 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.calendar_month, size: 16, color: Colors.purple.shade700),
+                      Icon(
+                        Icons.calendar_month,
+                        size: 16,
+                        color: Colors.purple.shade700,
+                      ),
                       const SizedBox(width: 6),
                       Flexible(
                         child: Text(
                           'Scheduled: ${activeScan.date} at ${activeScan.time}',
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.black87),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.black87,
+                          ),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -882,7 +1018,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       Flexible(
                         child: Text(
                           'Pilot: ${activeScan.operatorName}',
-                          style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Colors.grey.shade600,
+                          ),
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.end,
                         ),
@@ -895,13 +1034,29 @@ class _HomeScreenState extends State<HomeScreen> {
                 // 4-Step Progress Indicator
                 Row(
                   children: [
-                    _buildDroneProgressStep('1. Booked', 1 <= currentProgressIndex, 1 == currentProgressIndex),
+                    _buildDroneProgressStep(
+                      '1. Booked',
+                      1 <= currentProgressIndex,
+                      1 == currentProgressIndex,
+                    ),
                     _buildDroneProgressLine(2 <= currentProgressIndex),
-                    _buildDroneProgressStep('2. Pilot Dispatched', 2 <= currentProgressIndex, 2 == currentProgressIndex),
+                    _buildDroneProgressStep(
+                      '2. Pilot Dispatched',
+                      2 <= currentProgressIndex,
+                      2 == currentProgressIndex,
+                    ),
                     _buildDroneProgressLine(3 <= currentProgressIndex),
-                    _buildDroneProgressStep('3. Flight Scan', 3 <= currentProgressIndex, 3 == currentProgressIndex),
+                    _buildDroneProgressStep(
+                      '3. Flight Scan',
+                      3 <= currentProgressIndex,
+                      3 == currentProgressIndex,
+                    ),
                     _buildDroneProgressLine(4 <= currentProgressIndex),
-                    _buildDroneProgressStep('4. Report Ready', 4 <= currentProgressIndex, 4 == currentProgressIndex),
+                    _buildDroneProgressStep(
+                      '4. Report Ready',
+                      4 <= currentProgressIndex,
+                      4 == currentProgressIndex,
+                    ),
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -911,27 +1066,50 @@ class _HomeScreenState extends State<HomeScreen> {
                   children: [
                     Expanded(
                       child: OutlinedButton.icon(
-                        onPressed: () => ScansScreen.showDroneTimelineDialog(context, activeScan),
+                        onPressed: () => ScansScreen.showDroneTimelineDialog(
+                          context,
+                          activeScan,
+                        ),
                         icon: const Icon(Icons.timeline, size: 16),
-                        label: const Text('Track Live Status', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                        label: const Text(
+                          'Track Live Status',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                          ),
+                        ),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: Colors.purple.shade800,
                           side: BorderSide(color: Colors.purple.shade300),
                           padding: const EdgeInsets.symmetric(vertical: 10),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
                         ),
                       ),
                     ),
                     const SizedBox(width: 10),
                     ElevatedButton.icon(
-                      onPressed: () => ScansScreen.showRequestScanModal(context, appState),
+                      onPressed: () =>
+                          ScansScreen.showRequestScanModal(context, appState),
                       icon: const Icon(Icons.add, size: 16),
-                      label: const Text('New Scan', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                      label: const Text(
+                        'New Scan',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.purple.shade700,
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
                         elevation: 0,
                       ),
                     ),
@@ -945,9 +1123,17 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildDroneProgressStep(String label, bool isCompleted, bool isCurrent) {
-    Color circleColor = isCompleted ? Colors.purple.shade700 : Colors.grey.shade300;
-    Color textColor = isCompleted ? Colors.purple.shade900 : Colors.grey.shade500;
+  Widget _buildDroneProgressStep(
+    String label,
+    bool isCompleted,
+    bool isCurrent,
+  ) {
+    Color circleColor = isCompleted
+        ? Colors.purple.shade700
+        : Colors.grey.shade300;
+    Color textColor = isCompleted
+        ? Colors.purple.shade900
+        : Colors.grey.shade500;
 
     return Expanded(
       child: Column(
@@ -967,7 +1153,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       width: 6,
                       height: 6,
                       decoration: BoxDecoration(
-                        color: isCurrent ? Colors.purple.shade700 : Colors.transparent,
+                        color: isCurrent
+                            ? Colors.purple.shade700
+                            : Colors.transparent,
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -1046,12 +1234,82 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _buildSoilHealthCardsSection(AppState appState) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Soil Health Cards',
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 16,
+            color: Colors.black87,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Card(
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: Colors.blue.shade100),
+          ),
+          child: appState.fields.isEmpty
+              ? const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text('Add a field to manage its Soil Health Card.'),
+                )
+              : Column(
+                  children: appState.fields.map((field) {
+                    final hasCard = appState
+                        .getCardsForField(field.id)
+                        .isNotEmpty;
+                    return ListTile(
+                      leading: CircleAvatar(
+                        backgroundColor: Colors.blue.shade50,
+                        child: Icon(
+                          Icons.eco_outlined,
+                          color: Colors.blue.shade700,
+                        ),
+                      ),
+                      title: Text(
+                        field.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        hasCard ? 'View soil report' : 'Add soil report',
+                      ),
+                      trailing: Icon(
+                        hasCard
+                            ? Icons.chevron_right
+                            : Icons.add_circle_outline,
+                        color: Colors.blue.shade700,
+                      ),
+                      onTap: () => widget.onPushScreen(
+                        hasCard
+                            ? SoilHealthCardScreen(
+                                fieldId: field.id,
+                                fieldName: field.name,
+                              )
+                            : SoilHealthCardUploadScreen(
+                                fieldId: field.id,
+                                fieldName: field.name,
+                              ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildCropBoxCard(BuildContext context, _CropLibraryItem crop) {
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.green.shade200, width: 1),
+        side: BorderSide(color: Colors.blue.shade200, width: 1),
       ),
       color: Colors.white,
       child: InkWell(
@@ -1063,14 +1321,14 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.grass, color: Colors.green.shade800, size: 20),
+              Icon(Icons.grass, color: Colors.blue.shade800, size: 20),
               const SizedBox(height: 6),
               Text(
                 crop.name,
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 12,
-                  color: Colors.green.shade900,
+                  color: Colors.blue.shade900,
                 ),
                 textAlign: TextAlign.center,
                 maxLines: 2,
@@ -1239,7 +1497,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       Icon(
                         Icons.psychology,
-                        color: Colors.green.shade800,
+                        color: Colors.blue.shade800,
                         size: 28,
                       ),
                       const SizedBox(width: 8),
@@ -1248,7 +1506,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 18,
-                          color: Colors.green,
+                          color: Colors.blue,
                         ),
                       ),
                     ],
@@ -1259,17 +1517,13 @@ class _HomeScreenState extends State<HomeScreen> {
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.green.shade50,
+                      color: Colors.blue.shade50,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
-                          Icons.home,
-                          color: Colors.green.shade800,
-                          size: 16,
-                        ),
+                        Icon(Icons.home, color: Colors.blue.shade800, size: 16),
                         const SizedBox(width: 6),
                         Builder(
                           builder: (ctx) {
@@ -1279,7 +1533,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               style: TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 12,
-                                color: Colors.green.shade800,
+                                color: Colors.blue.shade800,
                               ),
                             );
                           },
@@ -1336,7 +1590,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       style: const TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 24,
-                        color: Colors.green,
+                        color: Colors.blue,
                       ),
                     ),
                     Container(
@@ -1345,7 +1599,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.green.shade50,
+                        color: Colors.blue.shade50,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
@@ -1353,7 +1607,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 12,
-                          color: Colors.green.shade800,
+                          color: Colors.blue.shade800,
                         ),
                       ),
                     ),
@@ -1421,7 +1675,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       children: [
                         const Icon(
                           Icons.arrow_right_alt,
-                          color: Colors.green,
+                          color: Colors.blue,
                           size: 20,
                         ),
                         const SizedBox(width: 8),
@@ -1487,7 +1741,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: ElevatedButton(
                     onPressed: () => Navigator.pop(context),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.green,
+                      backgroundColor: Colors.blue,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -1646,7 +1900,7 @@ class _HomeScreenState extends State<HomeScreen> {
               Text(
                 pest.solution,
                 style: TextStyle(
-                  color: Colors.green.shade900,
+                  color: Colors.blue.shade900,
                   fontWeight: FontWeight.bold,
                   fontSize: 13,
                 ),
@@ -1727,8 +1981,7 @@ class _PestLibraryItem {
 const List<_CropLibraryItem> _mockCrops = [
   _CropLibraryItem(
     name: 'Rice (Paddy)',
-    description:
-        'The primary staple food of India. Cultivated mostly under flooded, puddled wetland conditions during the Kharif season.',
+    description: 'The primary staple food of India. Cultivated mostly under flooded, puddled wetland conditions during the Kharif season.',
     temp: '22°C - 32°C',
     rain: '150 - 300 cm',
     sowing: 'June - July (Kharif)',
@@ -1743,20 +1996,17 @@ const List<_CropLibraryItem> _mockCrops = [
     pests: [
       {
         'name': 'Leaf Blast (Disease)',
-        'solution':
-            'Spindle-shaped spots on leaves. Spray Tricyclazole at first sight.',
+        'solution': 'Spindle-shaped spots on leaves. Spray Tricyclazole at first sight.',
       },
       {
         'name': 'Yellow Stem Borer',
-        'solution':
-            ' Larvae chew stems leading to dead hearts. Apply Chlorantraniliprole granules.',
+        'solution': ' Larvae chew stems leading to dead hearts. Apply Chlorantraniliprole granules.',
       },
     ],
   ),
   _CropLibraryItem(
     name: 'Wheat',
-    description:
-        'A major Rabi crop in Northern and Central India. Prefers a cool, moist growing phase and dry, sunny harvesting phase.',
+    description: 'A major Rabi crop in Northern and Central India. Prefers a cool, moist growing phase and dry, sunny harvesting phase.',
     temp: '15°C - 25°C',
     rain: '75 - 100 cm',
     sowing: 'Nov - Dec (Rabi)',
@@ -1776,15 +2026,13 @@ const List<_CropLibraryItem> _mockCrops = [
       },
       {
         'name': 'Wheat Aphids',
-        'solution':
-            'Suck juice from ears and leaves. Spray neem seed kernel extract (NSKE).',
+        'solution': 'Suck juice from ears and leaves. Spray neem seed kernel extract (NSKE).',
       },
     ],
   ),
   _CropLibraryItem(
     name: 'Cotton',
-    description:
-        'An important cash crop of India. Widely grown in black cotton soils. Extremely sensitive to waterlogging.',
+    description: 'An important cash crop of India. Widely grown in black cotton soils. Extremely sensitive to waterlogging.',
     temp: '21°C - 30°C',
     rain: '50 - 100 cm',
     sowing: 'May - June',
@@ -1799,8 +2047,7 @@ const List<_CropLibraryItem> _mockCrops = [
     pests: [
       {
         'name': 'Pink Bollworm',
-        'solution':
-            'Larvae bore into cotton bolls. Hang pheromone traps and use Bt varieties.',
+        'solution': 'Larvae bore into cotton bolls. Hang pheromone traps and use Bt varieties.',
       },
       {
         'name': 'Whitefly',
@@ -1811,8 +2058,7 @@ const List<_CropLibraryItem> _mockCrops = [
   ),
   _CropLibraryItem(
     name: 'Tomato',
-    description:
-        'A highly productive commercial vegetable grown round the year. Thrives in warm, sunny weather with stable irrigation.',
+    description: 'A highly productive commercial vegetable grown round the year. Thrives in warm, sunny weather with stable irrigation.',
     temp: '20°C - 28°C',
     rain: '60 - 80 cm',
     sowing: 'Oct - Nov / Feb - Mar',
@@ -1827,20 +2073,17 @@ const List<_CropLibraryItem> _mockCrops = [
     pests: [
       {
         'name': 'Early Blight (Disease)',
-        'solution':
-            'Concentric ring spots on leaves. Spray Mancozeb or Copper Oxychloride.',
+        'solution': 'Concentric ring spots on leaves. Spray Mancozeb or Copper Oxychloride.',
       },
       {
         'name': 'Tomato Fruit Borer',
-        'solution':
-            'Holes in fruits. Use Helicoverpa pheromone traps and spray Spinosad.',
+        'solution': 'Holes in fruits. Use Helicoverpa pheromone traps and spray Spinosad.',
       },
     ],
   ),
   _CropLibraryItem(
     name: 'Maize (Corn)',
-    description:
-        'Versatile crop used for grain, fodder, and raw material. Grows on a variety of soils with excellent drainage.',
+    description: 'Versatile crop used for grain, fodder, and raw material. Grows on a variety of soils with excellent drainage.',
     temp: '21°C - 27°C',
     rain: '50 - 100 cm',
     sowing: 'June - July',
@@ -1855,8 +2098,7 @@ const List<_CropLibraryItem> _mockCrops = [
     pests: [
       {
         'name': 'Fall Armyworm',
-        'solution':
-            'Voracious leaf feeding. Apply Spinetoram 11.7 SC or Chlorantraniliprole.',
+        'solution': 'Voracious leaf feeding. Apply Spinetoram 11.7 SC or Chlorantraniliprole.',
       },
       {
         'name': 'Turcicum Leaf Blight',
@@ -1866,8 +2108,7 @@ const List<_CropLibraryItem> _mockCrops = [
   ),
   _CropLibraryItem(
     name: 'Sugarcane',
-    description:
-        'A long-duration high water-demand cash crop. Requires hot and humid climate for growth, cold dry weather for maturity.',
+    description: 'A long-duration high water-demand cash crop. Requires hot and humid climate for growth, cold dry weather for maturity.',
     temp: '20°C - 35°C',
     rain: '150 - 250 cm',
     sowing: 'Jan - Mar (Spring)',
@@ -1882,8 +2123,7 @@ const List<_CropLibraryItem> _mockCrops = [
     pests: [
       {
         'name': 'Red Rot (Disease)',
-        'solution':
-            'Red internal tissues with white bands. Plant disease-resistant varieties.',
+        'solution': 'Red internal tissues with white bands. Plant disease-resistant varieties.',
       },
       {
         'name': 'Sugarcane Top Borer',
@@ -1898,40 +2138,29 @@ const List<_PestLibraryItem> _mockPests = [
   _PestLibraryItem(
     name: 'Fall Armyworm',
     crop: 'Maize / Sorghum',
-    symptoms:
-        'Ragged, torn holes in leaves, whorl damage, sawdust-like golden frass inside the plant shoot.',
-    prevention:
-        'Deep summer ploughing, intercropping with leguminous crops, and planting trap crops like Napier grass.',
-    solution:
-        'For chemical control, spray Spinetoram 11.7% SC or Emamectin Benzoate 5% SG directly into the plant whorls.',
+    symptoms: 'Ragged, torn holes in leaves, whorl damage, sawdust-like golden frass inside the plant shoot.',
+    prevention: 'Deep summer ploughing, intercropping with leguminous crops, and planting trap crops like Napier grass.',
+    solution: 'For chemical control, spray Spinetoram 11.7% SC or Emamectin Benzoate 5% SG directly into the plant whorls.',
   ),
   _PestLibraryItem(
     name: 'Leaf Blast',
     crop: 'Rice (Paddy)',
-    symptoms:
-        'Spindle-shaped lesions on leaves with gray centers and reddish-brown borders. Can choke node and neck joints.',
-    prevention:
-        'Avoid excess nitrogen fertilizer, use wider crop spacing, and burn crop debris of the previous harvest.',
-    solution:
-        'Foliar spray of Tricyclazole 75% WP or Isoprothiolane 40% EC at early detection.',
+    symptoms: 'Spindle-shaped lesions on leaves with gray centers and reddish-brown borders. Can choke node and neck joints.',
+    prevention: 'Avoid excess nitrogen fertilizer, use wider crop spacing, and burn crop debris of the previous harvest.',
+    solution: 'Foliar spray of Tricyclazole 75% WP or Isoprothiolane 40% EC at early detection.',
   ),
   _PestLibraryItem(
     name: 'Pink Bollworm',
     crop: 'Cotton',
-    symptoms:
-        'Rosette flowers, bored holes on cotton bolls, stained lint, damaged seeds, and premature boll opening.',
-    prevention:
-        'Strict crop termination, crop rotation, pheromone trap deployment, and growing BT seed varieties.',
-    solution:
-        'Spray Chlorantraniliprole 18.5% SC or Cypermethrin 10% EC when trap catches cross ETL threshold.',
+    symptoms: 'Rosette flowers, bored holes on cotton bolls, stained lint, damaged seeds, and premature boll opening.',
+    prevention: 'Strict crop termination, crop rotation, pheromone trap deployment, and growing BT seed varieties.',
+    solution: 'Spray Chlorantraniliprole 18.5% SC or Cypermethrin 10% EC when trap catches cross ETL threshold.',
   ),
   _PestLibraryItem(
     name: 'Early Blight',
     crop: 'Tomato / Potato',
-    symptoms:
-        'Circular black/brown leaf spots with concentric target-board pattern. Defoliation of lower leaves.',
-    prevention:
-        'Drip irrigation, staking to lift leaves from ground, mulching, and crop rotation with non-solanaceous crops.',
+    symptoms: 'Circular black/brown leaf spots with concentric target-board pattern. Defoliation of lower leaves.',
+    prevention: 'Drip irrigation, staking to lift leaves from ground, mulching, and crop rotation with non-solanaceous crops.',
     solution:
         'Spray Mancozeb 75% WP or Copper Oxychloride 50% WP at first spotting.',
   ),

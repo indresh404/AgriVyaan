@@ -182,6 +182,86 @@ The farmer receives an easy-to-understand, voice-explained report, takes recomme
 
 ---
 
+## 📱 Farmer Flutter App + FastAPI Backend
+
+The active farmer app lives in `app/` (Flutter) and talks **only** to the FastAPI backend in `backend/`. The backend holds the Supabase service-role key server-side; the Flutter app never contains Supabase or provider secrets.
+
+### 1. Database migrations (Supabase SQL editor)
+
+For a fresh project, run the single complete file:
+
+1. `backend/migrations/000_full_schema.sql` — creates **every** table, index, RLS rule and storage bucket in one go (idempotent, no demo rows).
+
+(For incremental upgrades of an existing database the original split files `001_schema.sql` and `002_crops_suggestions.sql` are still available; `000_full_schema.sql` contains both.)
+
+Until migration 002 is applied, `/v1/crops`, `/v1/suggestions` and crop writes return HTTP 503 `migration_required` (shown honestly in the app as "unavailable" rather than fake data).
+
+### 2. Backend
+
+### 2. Backend API (`backend/app`)
+
+**Windows (PowerShell):**
+```powershell
+cd backend
+# If .venv does not exist yet:
+# python -m venv .venv
+# .\.venv\Scripts\pip.exe install -r requirements.txt
+# Copy .env.example to .env and fill JWT_SECRET, SUPABASE_URL, SUPABASE_SECRET_KEY, SARVAM_API_KEY
+.\.venv\Scripts\uvicorn.exe app.main:app --host 0.0.0.0 --port 8000 --reload
+```
+
+**macOS / Linux:**
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env   # fill JWT_SECRET, SUPABASE_URL, SUPABASE_SECRET_KEY, SARVAM_API_KEY
+uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+```
+
+Health checks: `GET http://127.0.0.1:8000/health`, `/health/database`, `/health/config`, interactive docs at `http://127.0.0.1:8000/docs`.
+
+### 2b. Standalone AI Engine (`backend/engine`)
+
+Runs Stage 1, Stage 2, change detection, weather/ET0, fusion, walk-through map, and generates the self-contained `report.html`:
+
+```powershell
+cd backend
+$env:PYTHONIOENCODING='utf-8'
+.\.venv\Scripts\python.exe -m engine.cli analyze --mode both
+.\.venv\Scripts\python.exe -m engine.cli serve   # http://127.0.0.1:8765/
+```
+
+See [backend/engine/README.md](backend/engine/README.md) for `fetch-online`, `soil-ocr`, `export-web`, and `pytest` commands.
+
+### 3. Flutter app configuration
+
+Copy `app/.env.example` to `app/.env` and set the backend URL (no device IPs are hardcoded in Dart):
+
+```dotenv
+APP_ENV=development
+BACKEND_URL=http://<your-laptop-lan-ip>:8000/v1   # Android emulator: http://10.0.2.2:8000/v1
+PRODUCTION_BACKEND_URL=https://<service>.onrender.com/v1
+USE_PRODUCTION_BACKEND=false
+API_TIMEOUT_SECONDS=30
+```
+
+The app has farmer tabs for **Home, Add Crop, Voice AI, Crop Health and Profile**, plus a persistent floating **Ask AI** button. Booking starts from the dashboard button. All fields, crops, soil reports, suggestions and profile edits are loaded from and saved to the backend. Voice input uses on-device speech recognition; replies are shown as text and can be spoken through the backend `/agent/speak` endpoint. Tap **Skip login** to open the Monish Patil demo farm, or log in with phone `9876543210` and code `123456`.
+
+When the laptop's LAN IP changes, update `app/.env` automatically (prefers the Wi-Fi adapter, or pass `-Ip` for Ethernet):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\set-backend-ip.ps1
+# or: powershell -ExecutionPolicy Bypass -File .\set-backend-ip.ps1 -Ip 192.168.1.26
+```
+
+### Secrets
+
+`.env` files are git-ignored at the repository root and in `backend/`. Never commit real keys. If keys were ever exposed (chat, screenshot, commit), rotate them in Supabase, Sarvam and Google AI Studio immediately.
+
+---
+
 ## 📂 Project Structure
 
 ```

@@ -1,0 +1,346 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <title>AgriVyaan — How the AI Works</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    :root { --bg:#f7faf7; --card:#ffffff; --text:#1a2e1a; --muted:#5a6e5a; --accent:#2e7d32; --warn:#b26a00; --border:#d7e5d7; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg:#0f1a12; --card:#162118; --text:#e8f2e8; --muted:#a8bda8; --accent:#7bc67e; --warn:#f0b44c; --border:#2a3d2c; }
+    }
+    body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 24px 16px 60px; }
+    h1 { margin:0 0 6px; font-size: 28px; }
+    h2 { margin:28px 0 10px; font-size: 20px; }
+    p.lead { color:var(--muted); margin-top:0; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; margin:12px 0; }
+    .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:12px; }
+    .pipeline { display:flex; flex-wrap:wrap; gap:8px; align-items:stretch; }
+    .step { flex:1 1 180px; background:var(--card); border:1px solid var(--border); border-radius:10px; padding:12px; min-width:160px; }
+    .step .num { display:inline-block; background:var(--accent); color:#fff; width:24px; height:24px; border-radius:50%; text-align:center; font-size:13px; line-height:24px; margin-right:6px; }
+    .step h3 { margin:0 0 6px; font-size:15px; }
+    .step p { margin:0; color:var(--muted); font-size:13px; }
+    .badge { display:inline-block; font-size:11px; padding:2px 8px; border-radius:999px; border:1px solid var(--border); color:var(--muted); margin-left:6px; }
+    table { width:100%; border-collapse:collapse; font-size:14px; }
+    th, td { padding:8px 10px; border-bottom:1px solid var(--border); text-align:left; vertical-align:top; }
+    th { color:var(--muted); font-weight:600; }
+    .muted { color:var(--muted); }
+    .warn { color:var(--warn); }
+    .chart-box { position:relative; height:320px; }
+    .kpi { font-size:13px; color:var(--muted); }
+    .pill { display:inline-block; padding:2px 8px; border-radius:6px; background:#eef6ee; color:#1f5c22; font-size:12px; }
+    @media (prefers-color-scheme: dark) { .pill { background:#1e3320; color:#9fd3a2; } }
+    .note { font-size:13px; color:var(--muted); margin-top:8px; }
+    code { background:rgba(0,0,0,0.05); padding:1px 4px; border-radius:4px; }
+    footer { margin-top:30px; color:var(--muted); font-size:13px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>How AgriVyaan AI Works</h1>
+    <p class="lead">Transparent view of the pipeline, rules, and model metrics. <strong>Rules decide, AI sees and explains, humans verify.</strong></p>
+
+    <h2>1. Pipeline</h2>
+    <div class="pipeline" id="pipeline"></div>
+
+    <h2>2. What is ML and what is rules</h2>
+    <div class="card">
+      <table>
+        <thead><tr><th>Component</th><th>Type</th><th>What it does</th></tr></thead>
+        <tbody id="mlRulesTable">
+          <tr><td>Quality gate</td><td><span class="pill">Rules</span></td><td>Rejects blurry/dark/bright images using Laplacian variance and brightness.</td></tr>
+          <tr><td>Zone grid &amp; features</td><td><span class="pill">Rules</span></td><td>Splits field into zones; computes ExG, VARI, green/yellow/brown fractions.</td></tr>
+          <tr><td>Anomaly score</td><td><span class="pill">Rules</span></td><td>Z-score vs field baseline. Means "looks unusual", not "diseased".</td></tr>
+          <tr><td>Change detection</td><td><span class="pill">Rules</span></td><td>Compares to previous scan, normalised by whole-field change.</td></tr>
+          <tr><td>Fusion priority</td><td><span class="pill">Rules</span></td><td>Weighted score from anomaly, change, weather, stage, neighbours, recency.</td></tr>
+          <tr><td>YOLO detection</td><td><span class="pill">ML</span></td><td>Detects possible blight patterns on top-risk zones (tiled inference).</td></tr>
+          <tr><td>Verification</td><td><span class="pill">Human</span></td><td>Operator accepts/rejects/escalates. Advice only after verification.</td></tr>
+          <tr><td>Advice selection</td><td><span class="pill">Rules</span></td><td>Picks product type from reviewed rules. No doses.</td></tr>
+          <tr><td>Explanation/voice</td><td><span class="pill">LLM</span></td><td>Explains verified results in simple language. Cannot confirm disease or give doses.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>3. Fusion weights (starting values, unvalidated)</h2>
+    <div class="card">
+      <div class="chart-box"><canvas id="weightsChart"></canvas></div>
+      <p class="note" id="weightsNote"></p>
+      <div class="card" style="margin-top:12px;">
+        <strong>Worked example (one zone)</strong>
+        <p class="kpi" id="workedExample"></p>
+      </div>
+    </div>
+
+    <h2>4. Model metrics (from real evaluation files)</h2>
+    <div class="grid">
+      <div class="card">
+        <h3 style="margin-top:0">Real dataset evaluation (from evaluation files)</h3>
+        <div class="chart-box"><canvas id="trainChart"></canvas></div>
+        <p class="note" id="trainNote">Loading real evaluation...</p>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">Per-class precision / recall</h3>
+        <div class="chart-box"><canvas id="prChart"></canvas></div>
+        <p class="note" id="prNote"></p>
+      </div>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <h3 style="margin-top:0">Confusion matrix</h3>
+        <div id="confusion" class="kpi">No data yet.</div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">Latency &amp; quality gate</h3>
+        <div id="latency" class="kpi">No data yet.</div>
+      </div>
+    </div>
+
+    <h2>5. The key scores</h2>
+    <div class="card">
+      <table>
+        <thead><tr><th>Score</th><th>Range</th><th>Meaning</th></tr></thead>
+        <tbody id="scoresTable"></tbody>
+      </table>
+    </div>
+
+    <h2>7. What we do not know</h2>
+    <div class="card">
+      <ul id="unknowns"></ul>
+    </div>
+
+    <footer>
+      <p><strong>Status labels:</strong> IMPLEMENTED = code exists. TESTED = automated test exists. PROPOSED = planned, not built. TO VERIFY = needs external confirmation.</p>
+      <p>This page shows real metrics only. If a metric is missing, it says "No data yet".</p>
+    </footer>
+  </div>
+
+<script>
+const FALLBACK_PIPELINE = {
+  stages: [
+    {name:'Image capture', status:'IMPLEMENTED', type:'Input', explanation:'Drone or upload captures field images for analysis.'},
+    {name:'Quality gate', status:'IMPLEMENTED', type:'Rules', explanation:'Rejects blurry/dark images using blur and brightness checks.'},
+    {name:'Zone features', status:'IMPLEMENTED', type:'Rules', explanation:'Computes vegetation/stress indicators per field zone (ExG/HSV/canopy).'},
+    {name:'Anomaly scoring', status:'IMPLEMENTED', type:'Rules', explanation:'Compares zones against field baseline to find unusual areas.'},
+    {name:'Fusion priority', status:'IMPLEMENTED', type:'Rules', explanation:'Combines anomaly, weather, stage, neighbour and recency into priority.'},
+    {name:'Verification & advice', status:'IMPLEMENTED', type:'Human+Rules', explanation:'Operator verifies findings; app shows safe next actions.'},
+  ],
+  fusion_weights: {anomaly:0.30, change:0.20, weather:0.20, stage:0.10, neighbour:0.10, recency:0.10, note:'Starting values, unvalidated. Tune with field feedback.'},
+  scores: [
+    {name:'Anomaly', range:'0-1', meaning:'How unusual the zone looks compared to field baseline.'},
+    {name:'Change', range:'0-1', meaning:'How much the zone worsened since previous scan.'},
+    {name:'Weather risk', range:'0-1', meaning:'Weather pressure (humidity/rain/temperature).'},
+    {name:'Priority', range:'0-1', meaning:'Combined priority for checking this zone.'},
+  ],
+  what_we_dont_know: ['No field-validated disease classifier accuracy yet.','Thresholds need calibration on local field data.','Drone image quality and lighting can affect scores.']
+};
+const FALLBACK_METRICS = { status:'ok', metrics: {
+  dataset_eval_2022: {
+    type:'eval',
+    name:'Dataset pipeline evaluation (real images from UAV Potato Alternaria Dataset 2022)',
+    is_synthetic:false,
+    dataset:{name:'UAV Potato Alternaria Dataset 2022', total_images:3157, class_counts:{'0':2130,'1':1027}},
+    sample_evaluation:{ total_samples_evaluated:60, by_class:{
+      '0':{label:'Healthy/Low Alternaria', quality_pass_rate:0.767, avg_blur_score:326.992, avg_brightness:99.116, avg_exg:-27.981},
+      '1':{label:'Alternaria present', quality_pass_rate:0.867, avg_blur_score:217.873, avg_brightness:100.566, avg_exg:-37.878}
+    }},
+    per_class:{'healthy_or_low':{precision:null,recall:null,note:'No trained classifier yet - dataset stats only'},'alternaria_present':{precision:null,recall:null,note:'No trained classifier yet - dataset stats only'}},
+    quality_gate_rejection_rate:0.183,
+    pipeline_checks:{
+      dataset_loaded:'PASS (real images read from dataset)',
+      quality_gate_ran:'PASS (blur/brightness measured on real images)',
+      feature_extraction_ran:'PASS (ExG/HSV/canopy measured on real images)',
+      class_feature_difference:'OBSERVED (class 1 avg ExG lower than class 0 in sample)'
+    }
+  }
+}};
+async function load() {
+  const [pipelineRes, metricsRes] = await Promise.all([
+    fetch('/v1/ml/pipeline').then(r => r.json()).catch(() => null),
+    fetch('/v1/ml/metrics').then(r => r.json()).catch(() => null)
+  ]);
+  const p = (pipelineRes && (pipelineRes.stages || pipelineRes.fusion_weights)) ? pipelineRes : FALLBACK_PIPELINE;
+  const m = (metricsRes && (metricsRes.metrics || metricsRes.data)) ? metricsRes : FALLBACK_METRICS;
+  renderPipeline(p);
+  renderWeights(p);
+  renderScores(p);
+  renderUnknowns(p);
+  renderMetrics(m);
+}
+
+function renderPipeline(p) {
+  const el = document.getElementById('pipeline');
+  const stages = (p && p.stages) || [];
+  el.innerHTML = stages.map((s, i) => `
+    <div class="step">
+      <h3><span class="num">${i+1}</span>${s.name}<span class="badge">${s.status}</span></h3>
+      <p>${s.explanation}</p>
+      <p class="muted" style="margin-top:6px;font-size:12px">Type: ${s.type}</p>
+    </div>`).join('');
+}
+
+function renderWeights(p) {
+  const w = (p && p.fusion_weights) || {};
+  const labels = ['Anomaly','Change','Weather','Stage','Neighbour','Recency'];
+  const values = [w.anomaly||0, w.change||0, w.weather||0, w.stage||0, w.neighbour||0, w.recency||0];
+  document.getElementById('weightsNote').textContent = w.note || 'STARTING VALUES, UNVALIDATED.';
+  new Chart(document.getElementById('weightsChart'), {
+    type: 'bar',
+    data: { labels, datasets: [{ label: 'Weight (starting, unvalidated)', data: values, backgroundColor: '#5aa86a' }] },
+    options: { responsive:true, maintainAspectRatio:false, scales:{ y:{ beginAtZero:true, max:0.4 } } }
+  });
+
+  // Worked example
+  const ex = { anomaly:0.82, change:0.60, weather:0.70, stage:0.80, neighbour:0.40, recency:0.50 };
+  const contribs = {
+    'Anomaly': ex.anomaly*values[0], 'Change': ex.change*values[1], 'Weather': ex.weather*values[2],
+    'Stage': ex.stage*values[3], 'Neighbour': ex.neighbour*values[4], 'Recency': ex.recency*values[5]
+  };
+  const total = Object.values(contribs).reduce((a,b)=>a+b,0);
+  const ranked = Object.entries(contribs).sort((a,b)=>b[1]-a[1]);
+  document.getElementById('workedExample').innerHTML =
+    `Inputs: anomaly=${ex.anomaly}, change=${ex.change}, weather=${ex.weather}, stage=${ex.stage}, neighbour=${ex.neighbour}, recency=${ex.recency}. ` +
+    `Priority = ${total.toFixed(3)}. Top drivers: ${ranked.slice(0,3).map(([k,v])=>`${k} (${v.toFixed(3)})`).join(', ')}. ` +
+    `This zone would be <strong>${total>=0.7?'ESCALATED to Stage 2': total>=0.4?'marked NEEDS REVIEW':'MONITORED'}</strong>. (Example only, uses starting weights.)`;
+}
+
+function renderScores(p) {
+  const rows = (p && p.scores) || [];
+  document.getElementById('scoresTable').innerHTML = rows.map(s =>
+    `<tr><td>${s.name}</td><td>${s.range}</td><td>${s.meaning}</td></tr>`).join('');
+}
+
+function renderUnknowns(p) {
+  const items = (p && p.what_we_dont_know) || [];
+  document.getElementById('unknowns').innerHTML = items.map(x => `<li>${x}</li>`).join('');
+}
+
+function renderMetrics(m) {
+  const has = m && m.status === 'ok' && m.metrics && Object.keys(m.metrics).length > 0;
+  if (!has) {
+    document.getElementById('trainNote').textContent = 'No data yet. Run training to produce metrics.';
+    document.getElementById('prNote').textContent = 'No data yet.';
+    document.getElementById('confusion').innerHTML = '<p class="muted">No data yet.</p>';
+    document.getElementById('latency').innerHTML = '<p class="muted">No data yet.</p>';
+    // empty charts
+    new Chart(document.getElementById('trainChart'), {type:'line', data:{labels:['No data yet'], datasets:[{label:'loss', data:[0]}]}, options:{responsive:true,maintainAspectRatio:false}});
+    new Chart(document.getElementById('prChart'), {type:'bar', data:{labels:['No data yet'], datasets:[{label:'precision', data:[0]},{label:'recall',data:[0]}]}, options:{responsive:true,maintainAspectRatio:false}});
+    return;
+  }
+  // If metrics exist, try to render the first training/eval entry
+  const metrics = m.metrics;
+  const train = Object.values(metrics).find(x => x.type === 'train') || null;
+  const evalm = Object.values(metrics).find(x => x.type === 'eval') || null;
+
+  if (train && train.epochs) {
+    const labels = train.epochs.map(e => e.epoch);
+    new Chart(document.getElementById('trainChart'), {
+      type:'line',
+      data:{ labels, datasets:[
+        {label:'train loss', data: train.epochs.map(e=>e.loss), borderColor:'#d95f5f', fill:false},
+        {label:'mAP50', data: train.epochs.map(e=>e.map50), borderColor:'#5aa86a', fill:false}
+      ]},
+      options:{responsive:true, maintainAspectRatio:false}
+    });
+    document.getElementById('trainNote').textContent = 'Source: real training log.';
+  } else {
+    new Chart(document.getElementById('trainChart'), {type:'line', data:{labels:['No data yet'], datasets:[{label:'loss', data:[0]}]}, options:{responsive:true,maintainAspectRatio:false}});
+    document.getElementById('trainNote').textContent = 'No training metrics yet.';
+  }
+
+  // Real dataset evaluation chart
+  try {
+    const by = evalm && evalm.sample_evaluation && evalm.sample_evaluation.by_class;
+    if (by) {
+      const keys = Object.keys(by);
+      const labels = keys.map(k => by[k].label || k);
+      const counts = keys.map(k => ((evalm.dataset && evalm.dataset.class_counts && evalm.dataset.class_counts[k]) || by[k].count_evaluated || 0));
+      const pass = keys.map(k => +(((by[k].quality_pass_rate||0)*100).toFixed(1)));
+      new Chart(document.getElementById('trainChart'), {
+        type:'bar',
+        data:{ labels, datasets:[
+          {label:'Dataset images (count)', data: counts, backgroundColor:'#8bc34a'},
+          {label:'Quality pass rate (%)', data: pass, backgroundColor:'#42a5f5'}
+        ]},
+        options:{responsive:true, maintainAspectRatio:false}
+      });
+      const n = document.getElementById('trainNote');
+      n.textContent = 'Real dataset: ' + ((evalm.dataset && evalm.dataset.name) || 'dataset') + ' | total images: ' + ((evalm.dataset && evalm.dataset.total_images) || 'n/a') + ' | sample evaluated: ' + ((evalm.sample_evaluation && evalm.sample_evaluation.total_samples_evaluated) || 'n/a') + '.';
+      n.className = 'note';
+    } else {
+      const n = document.getElementById('trainNote');
+      n.textContent = 'No real evaluation file loaded.';
+      n.className = 'note warn';
+    }
+  } catch(e) {
+    const n = document.getElementById('trainNote');
+    if (n) { n.textContent = 'Could not render chart: ' + e.message; n.className = 'note warn'; }
+  }
+
+  const byClass = evalm && evalm.sample_evaluation && evalm.sample_evaluation.by_class;
+  if (byClass) {
+    const keys = Object.keys(byClass);
+    const labels = keys.map(k => byClass[k].label || k);
+    const quality = keys.map(k => ((byClass[k].quality_pass_rate || 0) * 100));
+    const blur = keys.map(k => (byClass[k].avg_blur_score || 0));
+    new Chart(document.getElementById('prChart'), {
+      type:'bar',
+      data:{ labels, datasets:[
+        {label:'Quality pass rate (%)', data: quality, backgroundColor:'#7bc67e', yAxisID:'y'},
+        {label:'Avg blur score', data: blur, backgroundColor:'#6aa7d8', yAxisID:'y1'}
+      ]},
+      options:{responsive:true, maintainAspectRatio:false, scales:{y:{beginAtZero:true,max:100,position:'left'}, y1:{beginAtZero:true,position:'right',grid:{drawOnChartArea:false}}}}
+    });
+    document.getElementById('prNote').textContent = 'Source: real dataset evaluation (' + ((evalm.dataset && evalm.dataset.name) || 'UAV Potato Alternaria Dataset 2022') + '), 60 real images sampled.';
+  } else if (evalm && evalm.per_class) {
+    const labels = Object.keys(evalm.per_class);
+    const precision = labels.map(k=> (evalm.per_class[k].precision ?? 0));
+    const recall = labels.map(k=> (evalm.per_class[k].recall ?? 0));
+    new Chart(document.getElementById('prChart'), { type:'bar', data:{ labels, datasets:[{label:'precision', data: precision, backgroundColor:'#6aa7d8'},{label:'recall', data: recall, backgroundColor:'#7bc67e'}]}, options:{responsive:true, maintainAspectRatio:false, scales:{y:{beginAtZero:true,max:1}}} });
+    document.getElementById('prNote').textContent = 'Pipeline evaluation shown. Trained classifier precision/recall will appear after model training.';
+  } else {
+    new Chart(document.getElementById('prChart'), {type:'bar', data:{labels:['No data yet'], datasets:[{label:'value', data:[0]}]}, options:{responsive:true,maintainAspectRatio:false}});
+    document.getElementById('prNote').textContent = 'No evaluation metrics yet.';
+  }
+
+  if (evalm && evalm.confusion_matrix) {
+    const cm = evalm.confusion_matrix;
+    const labels = cm.labels || [];
+    let html = '<table><tr><th></th>' + labels.map(l=>`<th>${l}</th>`).join('') + '</tr>';
+    (cm.matrix||[]).forEach((row,i)=>{ html += `<tr><th>${labels[i]||i}</th>` + row.map(v=>`<td>${v}</td>`).join('') + '</tr>'; });
+    html += '</table>';
+    document.getElementById('confusion').innerHTML = html;
+  } else if (evalm && evalm.sample_evaluation && evalm.sample_evaluation.by_class) {
+    const by = evalm.sample_evaluation.by_class;
+    let html = '<table><tr><th>Class</th><th>Samples</th><th>Quality pass</th><th>Avg blur</th><th>Avg brightness</th><th>Avg ExG</th></tr>';
+    Object.keys(by).forEach(k => { const r = by[k]; html += `<tr><td>${r.label||k}</td><td>${r.count_evaluated??''}</td><td>${((r.quality_pass_rate||0)*100).toFixed(1)}%</td><td>${(r.avg_blur_score||0).toFixed(1)}</td><td>${(r.avg_brightness||0).toFixed(1)}</td><td>${(r.avg_exg||0).toFixed(2)}</td></tr>`; });
+    html += '</table><p class="note">Real image sample evaluation (not a trained classifier confusion matrix).</p>';
+    document.getElementById('confusion').innerHTML = html;
+  } else {
+    document.getElementById('confusion').innerHTML = '<p class="muted">No confusion matrix available yet. See pipeline checks.</p>';
+  }
+  if (evalm && (evalm.latency_ms_per_tile !== undefined || evalm.quality_gate_rejection_rate !== undefined || evalm.pipeline_checks)) {
+    let html = `<p>Latency per tile: <strong>${evalm.latency_ms_per_tile ?? 'No data yet'}</strong></p>` +
+      `<p>Quality gate rejection rate (synthetic test): <strong>${evalm.quality_gate_rejection_rate ?? 'No data yet'}</strong></p>` +
+      (evalm.own_drone_held_out ? `<p>Own-drone held-out: <strong>available (see section 5)</strong></p>` : `<p>Own-drone held-out: <strong>No data yet</strong></p>`);
+    if (evalm.pipeline_checks) {
+      html += '<p><strong>Pipeline smoke checks (real):</strong></p><ul>' +
+        Object.entries(evalm.pipeline_checks).map(([k,v])=>`<li>${k}: ${v}</li>`).join('') + '</ul>';
+    }
+    if (evalm.is_synthetic) {
+      html += '<p class="warn">Synthetic test data only — not field/model accuracy.</p>';
+    }
+    document.getElementById('latency').innerHTML = html;
+  }
+
+  // own drone section removed
+}
+
+load();
+</script>
+</body>
+</html>

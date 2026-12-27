@@ -24,23 +24,38 @@ class FarmerProfile {
   factory FarmerProfile.fromMap(Map<String, dynamic> json) {
     return FarmerProfile(
       name: (json['name'] ?? json['Name'] ?? 'Farmer').toString(),
-      phone: (json['phone_no'] ?? json['phone'] ?? json['Phone no'] ?? json['Phone'] ?? '').toString(),
+      phone:
+          (json['phone_no'] ??
+                  json['phone'] ??
+                  json['Phone no'] ??
+                  json['Phone'] ??
+                  '')
+              .toString(),
       email: (json['email'] ?? 'farmer@agrivyaan.com').toString(),
-      preferredLanguage: (json['preferred_language'] ?? json['preferredLanguage'] ?? 'en').toString(),
-      location: (json['location'] ?? json['Location'] ?? 'Wardha, Maharashtra').toString(),
-      farmArea: (json['farm_area'] ?? json['farmArea'] as num?)?.toDouble() ?? 5.0,
+      preferredLanguage:
+          (json['preferred_language'] ?? json['preferredLanguage'] ?? 'en')
+              .toString(),
+      location: (json['location'] ?? json['Location'] ?? 'Wardha, Maharashtra')
+          .toString(),
+      farmArea:
+          (json['farm_area'] ?? json['farmArea'] as num?)?.toDouble() ?? 5.0,
       areaUnit: (json['area_unit'] ?? json['areaUnit'] ?? 'acres').toString(),
       mainCrop: (json['main_crop'] ?? json['mainCrop'] ?? 'Cotton').toString(),
-      fid: (json['fid'] ?? json['FID'] ?? json['auth_id'] ?? json['id'])?.toString(),
+      fid: (json['fid'] ?? json['FID'] ?? json['auth_id'] ?? json['id'])
+          ?.toString(),
     );
   }
 
   Map<String, dynamic> toMap(String? authId) {
-    // Only columns that exist in the public.users table: phone_no, name, location, auth_id
     final map = <String, dynamic>{
       'phone_no': phone,
       'name': name,
       'location': location.isNotEmpty ? location : null,
+      'email': email.isNotEmpty ? email : null,
+      'preferred_language': preferredLanguage,
+      'farm_area': farmArea,
+      'area_unit': areaUnit,
+      'main_crop': mainCrop,
     };
     if (authId != null && authId.isNotEmpty) {
       map['auth_id'] = authId;
@@ -77,7 +92,8 @@ class FarmerProfile {
 class Zone {
   final String id;
   final String name;
-  final String status; // Healthy, Low Moisture, Nutrient Stress, Risk, Disease Risk
+  final String
+  status; // Healthy, Low Moisture, Nutrient Stress, Risk, Disease Risk
   final double moisture; // percentage
   final double temperature; // celsius
   final String risk; // None, Low, Moderate, High
@@ -161,6 +177,7 @@ enum DroneScanStatus {
   aiAnalysis,
   verification,
   reportReady,
+  cancelled,
 }
 
 extension DroneScanStatusExtension on DroneScanStatus {
@@ -182,6 +199,8 @@ extension DroneScanStatusExtension on DroneScanStatus {
         return 'VERIFICATION';
       case DroneScanStatus.reportReady:
         return 'REPORT READY';
+      case DroneScanStatus.cancelled:
+        return 'CANCELLED';
     }
   }
 }
@@ -192,12 +211,15 @@ class DroneScan {
   final String fieldId;
   final String? fieldName;
   final DateTime? bookingDatetime;
-  final String scanType; // Crop Health Scan, Moisture/Soil Scan, Full Field Analysis
+  final DateTime? createdAt;
+  final String
+  scanType; // Crop Health Scan, Moisture/Soil Scan, Full Field Analysis
   final String date;
   final String time;
   final String operatorName;
   final DroneScanStatus status;
-  final String verificationStatus; // PENDING, UNDER REVIEW, VERIFIED, REQUIRES REVIEW
+  final String
+  verificationStatus; // PENDING, UNDER REVIEW, VERIFIED, REQUIRES REVIEW
   final int healthScore;
   final Map<String, dynamic>? aiReportData;
 
@@ -207,6 +229,7 @@ class DroneScan {
     required this.fieldId,
     this.fieldName,
     this.bookingDatetime,
+    this.createdAt,
     required this.scanType,
     required this.date,
     required this.time,
@@ -223,6 +246,7 @@ class DroneScan {
     String? fieldId,
     String? fieldName,
     DateTime? bookingDatetime,
+    DateTime? createdAt,
     String? scanType,
     String? date,
     String? time,
@@ -238,6 +262,7 @@ class DroneScan {
       fieldId: fieldId ?? this.fieldId,
       fieldName: fieldName ?? this.fieldName,
       bookingDatetime: bookingDatetime ?? this.bookingDatetime,
+      createdAt: createdAt ?? this.createdAt,
       scanType: scanType ?? this.scanType,
       date: date ?? this.date,
       time: time ?? this.time,
@@ -247,6 +272,19 @@ class DroneScan {
       healthScore: healthScore ?? this.healthScore,
       aiReportData: aiReportData ?? this.aiReportData,
     );
+  }
+
+  bool canCancelAt(DateTime now) {
+    final bookedAt = createdAt;
+    if (bookedAt == null ||
+        (status != DroneScanStatus.requested &&
+            status != DroneScanStatus.scheduled &&
+            status != DroneScanStatus.droneAssigned)) {
+      return false;
+    }
+
+    final elapsed = now.toUtc().difference(bookedAt.toUtc());
+    return !elapsed.isNegative && elapsed < const Duration(hours: 8);
   }
 }
 
@@ -261,7 +299,8 @@ class CropField {
   final double latitude;
   final double longitude;
   final String sowingDate;
-  final String cropStage; // Germination, Vegetative, Flowering, Fruiting, Harvest
+  final String
+  cropStage; // Germination, Vegetative, Flowering, Fruiting, Harvest
   final int healthScore;
   final int prevHealthScore;
   final String lastScanDate;
@@ -295,7 +334,8 @@ class CropField {
 
   factory CropField.fromFarmField(dynamic f) {
     try {
-      final zonesList = (f.zones as List?)?.map((z) {
+      final zonesList =
+          (f.zones as List?)?.map((z) {
         final riskString = z.severity ?? 'None';
         return Zone(
           id: 'z_${z.name.replaceAll(' ', '_')}',
@@ -304,12 +344,16 @@ class CropField {
           moisture: (z.soilMoisture as num).toDouble(),
           temperature: (z.temperature as num).toDouble(),
           risk: riskString.isNotEmpty ? riskString : 'None',
-          aiExplanation: z.problem != null ? 'Issue detected: ${z.problem}' : 'Field conditions are within normal limits.',
+              aiExplanation: z.problem != null
+                  ? 'Issue detected: ${z.problem}'
+                  : 'Field conditions are within normal limits.',
           recommendation: z.recommendation ?? 'Monitor regularly.',
         );
-      }).toList() ?? [];
+          }).toList() ??
+          [];
 
-      final alertsList = (f.problems as List?)?.map((p) => p.title as String).toList() ?? [];
+      final alertsList =
+          (f.problems as List?)?.map((p) => p.title as String).toList() ?? [];
 
       final moistureSensor = SensorReading(
         sensorName: 'Soil Moisture',
@@ -443,8 +487,10 @@ class ActionEntry {
   final String date;
   final String notes;
   final bool isCompleted;
-  final Map<String, String>? beforeState; // e.g. {"Moisture": "27%", "Stress": "HIGH"}
-  final Map<String, String>? afterState;  // e.g. {"Moisture": "48%", "Stress": "LOW"}
+  final Map<String, String>?
+  beforeState; // e.g. {"Moisture": "27%", "Stress": "HIGH"}
+  final Map<String, String>?
+  afterState; // e.g. {"Moisture": "48%", "Stress": "LOW"}
   final String? photoUrl;
 
   ActionEntry({

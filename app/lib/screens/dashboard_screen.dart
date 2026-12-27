@@ -48,9 +48,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
       body: SafeArea(
         child: _isLoading
             ? const Center(
-                child: CircularProgressIndicator(color: AppTheme.primaryGreen))
+                child: CircularProgressIndicator(color: AppTheme.primaryBlue),
+              )
             : RefreshIndicator(
-                color: AppTheme.primaryGreen,
+                color: AppTheme.primaryBlue,
                 onRefresh: _loadFields,
                 child: ListView(
                   padding: const EdgeInsets.only(bottom: 24),
@@ -85,11 +86,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 height: 42,
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [AppTheme.primaryGreen, AppTheme.primaryGreenLight],
+                    colors: [AppTheme.primaryBlue, AppTheme.primaryBlueLight],
                   ),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(Icons.agriculture, color: Colors.white, size: 24),
+                child: const Icon(
+                  Icons.agriculture,
+                  color: Colors.white,
+                  size: 24,
+                ),
               ),
               const SizedBox(width: 12),
               const Expanded(
@@ -101,7 +106,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
-                        color: AppTheme.primaryGreen,
+                        color: AppTheme.primaryBlue,
                         letterSpacing: -0.3,
                       ),
                     ),
@@ -126,8 +131,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 child: Stack(
                   children: [
                     const Center(
-                      child: Icon(Icons.notifications_outlined,
-                          color: AppTheme.textPrimary, size: 24),
+                      child: Icon(
+                        Icons.notifications_outlined,
+                        color: AppTheme.textPrimary,
+                        size: 24,
+                      ),
                     ),
                     if (_totalProblems > 0)
                       Positioned(
@@ -180,7 +188,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               Expanded(
                 child: _SummaryCard(
                   icon: Icons.landscape_rounded,
-                  iconColor: AppTheme.primaryGreen,
+                  iconColor: AppTheme.primaryBlue,
                   title: 'My Fields',
                   value: '${_fields.length}',
                   onTap: _navigateToFields,
@@ -203,8 +211,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               Expanded(
                 child: _SummaryCard(
                   icon: Icons.favorite_rounded,
-                  iconColor: healthStatusColor(
-                      getHealthStatus(_averageHealth)),
+                  iconColor: healthStatusColor(getHealthStatus(_averageHealth)),
                   title: 'Avg Health',
                   value: '${_averageHealth.round()}%',
                 ),
@@ -250,7 +257,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: AppTheme.primaryGreen,
+                    color: AppTheme.primaryBlue,
                   ),
                 ),
               ),
@@ -262,27 +269,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
             padding: const EdgeInsets.all(32),
             child: Column(
               children: [
-                Icon(Icons.landscape_outlined,
-                    size: 64, color: AppTheme.textLight),
+                Icon(
+                  Icons.landscape_outlined,
+                  size: 64,
+                  color: AppTheme.textLight,
+                ),
                 const SizedBox(height: 12),
                 const Text(
                   'No fields yet',
                   style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
-                      color: AppTheme.textSecondary),
+                    color: AppTheme.textSecondary,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 const Text(
                   'Add your first field to get started',
-                  style:
-                      TextStyle(fontSize: 14, color: AppTheme.textLight),
+                  style: TextStyle(fontSize: 14, color: AppTheme.textLight),
                 ),
               ],
             ),
           )
         else
-          ...(_fields.take(3).map(
+          ...(_fields
+              .take(3)
+              .map(
                 (field) => FieldCard(
                   field: field,
                   onTap: () => _navigateToFieldOverview(field),
@@ -293,8 +305,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: OutlinedButton(
               onPressed: _navigateToFields,
-              child:
-                  Text('View All ${_fields.length} Fields'),
+              child: Text('View All ${_fields.length} Fields'),
             ),
           ),
       ],
@@ -302,8 +313,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   // Computed properties
-  double get _totalArea =>
-      _fields.fold(0, (sum, f) => sum + f.area);
+  double get _totalArea => _fields.fold(0, (sum, f) => sum + f.area);
 
   double get _averageHealth => _fields.isEmpty
       ? 0
@@ -317,10 +327,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => FieldsScreen(
-          fields: _fields,
-          storageService: _storageService,
-        ),
+        builder: (_) =>
+            FieldsScreen(fields: _fields, storageService: _storageService),
       ),
     );
     _loadFields();

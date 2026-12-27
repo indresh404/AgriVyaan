@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "note": "Model registry for the standalone engine. Weights in models/onnx/ are never committed. A model runs only when enabled is true AND its weights file exists AND its metrics file exists with trained=true. refresh_registry() keeps the flag in step with the files.",
+  "models": [
+    {
+      "name": "leaf_classifier",
+      "kind": "tile_classifier",
+      "version": "1.0.0-convnext-small",
+      "classes": [
+        "early_blight",
+        "late_blight",
+        "healthy"
+      ],
+      "input_size": 224,
+      "path": "models/onnx/leaf_classifier.onnx",
+      "metrics_path": "D:\\college\\PROJECTS\\AGRIVYAAN PROJECT\\AgriVyaan\\backend\\ml\\metrics\\leaf_classifier.json",
+      "enabled": true,
+      "trained": true,
+      "notes": "Close-up leaf-level tile classifier. Trained on leaf-level public datasets; not validated on this survey.",
+      "weights_sha256": "ac9cc44a31d3dd3a9398d33ed0fde063206a760040ff24e3a3c22b3703d5b4fa",
+      "metrics_sha256": "784a963c7cdc40a19550aebc31f9eb8a7fa68c9fa3494796c6c55c2fbdf62989"
+    },
+    {
+      "name": "aerial_patch_classifier",
+      "kind": "patch_classifier",
+      "version": "2.0.0-mobilenetv3-large-uav2022",
+      "classes": [
+        "alternaria_compatible",
+        "healthy"
+      ],
+      "input_size": 224,
+      "path": "models/onnx/aerial_patch_classifier.onnx",
+      "metrics_path": "D:\\college\\PROJECTS\\AGRIVYAAN PROJECT\\AgriVyaan\\backend\\ml\\metrics\\aerial_patch_classifier.json",
+      "enabled": true,
+      "trained": true,
+      "notes": "Whole-crop patch classifier trained on UAV 2022 (90.64% acc, 87.70% F1 on untouched 20220712 test split).",
+      "weights_sha256": "cda0f8e310985387627e1de8eb96a322f10723f71dd7d7bd95c05fd5d21ca1e1",
+      "metrics_sha256": "97ae6fe2076114f3cdc4b9bad46d56027453c2b119f8589318abdcb7c2b10383"
+    },
+    {
+      "name": "yolo_blight",
+      "kind": "detector",
+      "version": "0.0.0-untrained",
+      "classes": [
+        "blight_lesion"
+      ],
+      "input_size": 640,
+      "path": "models/onnx/yolo_blight.onnx",
+      "metrics_path": "../ml/metrics/yolo_blight.json",
+      "enabled": false,
+      "trained": false,
+      "requires_box_labels": true,
+      "notes": "Only when box labels exist (optional Wageningen data); same split and evaluation rules.",
+      "disabled_reason": "no trained weights recorded; weights file not found; metrics file not found"
+    }
+  ]
+}

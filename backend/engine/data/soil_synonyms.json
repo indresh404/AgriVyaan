@@ -1,0 +1,92 @@
+{
+  "note": "Parameter name synonyms for the deterministic soil card parser. Latin aliases match on word boundaries (case-insensitive); Devanagari and other Indic aliases match as substrings. Seeds for English, Hindi and Marathi; add local spellings as cards arrive. STARTING VALUES; extend from real cards.",
+  "parameters": {
+    "N": {
+      "en": ["nitrogen", "available nitrogen", "available n", "n"],
+      "hi": ["नाइट्रोजन", "नत्रजन", "नाइट्रोजन (n)", "उपलब्ध नाइट्रोजन"],
+      "mr": ["नायट्रोजन", "नत्रजन", "उपलब्ध नायट्रोजन"]
+    },
+    "P": {
+      "en": ["phosphorus", "available phosphorus", "phosphate", "p"],
+      "hi": ["फॉस्फोरस", "फास्फोरस", "फॉस्फरस", "उपलब्ध फॉस्फोरस", "स्फुरद"],
+      "mr": ["स्फुरद", "फॉस्फरस", "उपलब्ध स्फुरद"]
+    },
+    "K": {
+      "en": ["potassium", "available potassium", "potash", "k"],
+      "hi": ["पोटैशियम", "पोटाश", "पोटेशियम", "उपलब्ध पोटैशियम"],
+      "mr": ["पालाश", "पोटॅशियम", "पोटॅश", "उपलब्ध पालाश"]
+    },
+    "S": {
+      "en": ["sulphur", "sulfur", "available sulphur", "s"],
+      "hi": ["गंधक", "सल्फर", "सल्फ्यूर", "उपलब्ध गंधक"],
+      "mr": ["गंधक", "सल्फर", "उपलब्ध गंधक"]
+    },
+    "Zn": {
+      "en": ["zinc", "zn"],
+      "hi": ["जिंक", "जस्त", "उपलब्ध जिंक"],
+      "mr": ["जस्त", "झिंक", "उपलब्ध जस्त"]
+    },
+    "Fe": {
+      "en": ["iron", "fe"],
+      "hi": ["लोह", "लोहा", "आयरन", "उपलब्ध लोह"],
+      "mr": ["लोह", "लोखंड", "उपलब्ध लोह"]
+    },
+    "Cu": {
+      "en": ["copper", "cu"],
+      "hi": ["तांबा", "कॉपर", "ताम्र", "उपलब्ध तांबा"],
+      "mr": ["तांबे", "तांबं", "कॉपर", "उपलब्ध तांबे"]
+    },
+    "Mn": {
+      "en": ["manganese", "mn"],
+      "hi": ["मैंगनीज", "मैंगनीज़", "उपलब्ध मैंगनीज"],
+      "mr": ["मॅंगनीज", "मँगेनीज", "मैंगनीज"]
+    },
+    "B": {
+      "en": ["boron", "b"],
+      "hi": ["बोरॉन", "बोरोन", "बोरान", "उपलब्ध बोरॉन"],
+      "mr": ["बोरॉन", "बोरोन", "बोरान"]
+    },
+    "pH": {
+      "en": ["ph", "soil ph", "reaction"],
+      "hi": ["पीएच", "पी.एच.", "पी एच", "पीएच मान"],
+      "mr": ["पीएच", "पी.एच.", "पी एच", "सामू"]
+    },
+    "EC": {
+      "en": ["electrical conductivity", "ec", "e.c."],
+      "hi": ["विद्युत चालकता", "विद्युत चालकता (ec)", "ईसी"],
+      "mr": ["विद्युत वाहकता", "विद्युत चालकता", "ईसी"]
+    },
+    "OC": {
+      "en": ["organic carbon", "oc", "o.c."],
+      "hi": ["कार्बनिक कार्बन", "जैविक कार्बन", "ऑर्गेनिक कार्बन"],
+      "mr": ["सेंद्रिय कार्बन", "सेंद्रिय कर्ब", "कार्बनिक कार्बन"]
+    }
+  },
+  "rating_synonyms": {
+    "low": ["low", "deficient", "deficiency", "poor", "कम", "कमी", "अल्प", "कमी आहे", "कमी आहे.", "kam", " kami"],
+    "medium": ["medium", "moderate", "med", "मध्यम", "मध्य", "साधारण"],
+    "high": ["high", "sufficient", "adequate", "rich", "उच्च", "अधिक", "जास्त", "जास्त आहे", "पुरेसा", "भरपूर"],
+    "acidic": ["acidic", "strongly acidic", "अम्लीय", "आम्लीय"],
+    "slightly acidic": ["slightly acidic", "थोड़ा अम्लीय", "किंचित आम्लीय"],
+    "neutral": ["neutral", "उदासीन", "तटस्थ"],
+    "slightly alkaline": ["slightly alkaline", "थोड़ा क्षारीय", "किंचित अल्कधर्मी", "किंचित क्षारीय"],
+    "alkaline": ["alkaline", "क्षारीय", "अल्कधर्मी", "आम्लीय नाही"],
+    "normal": ["normal", "सामान्य", "ठीक"],
+    "critical": ["critical", "महत्वपूर्ण", "गंभीर"],
+    "injurious": ["injurious", "harmful", "हानिकारक", "हानीकारक"]
+  },
+  "unit_map": {
+    "kg/ha": ["kg/ha", "kg ha-1", "kg/ha-1", "kgha-1", "kg/hectare", "kg per hectare", "किग्रा/हेक्टेयर", "किग्रा/हे", "किलो/हेक्टर"],
+    "ppm": ["ppm", "mg/kg", "mg kg-1", "mgkg-1", "मिग्रा/किग्रा", "ppm."],
+    "dS/m": ["ds/m", "dsm-1", "ds m-1", "ds/meter", "deciseimens/m", "डीएस/मी"],
+    "%": ["%", "percent", "प्रतिशत", "टक्के"]
+  },
+  "metadata_synonyms": {
+    "card_number": ["card no", "card number", "shc card no", "soil health card no", "क्रमांक", "कार्ड नंबर", "कार्ड क्रमांक"],
+    "reference_id": ["reference no", "ref no", "ref. no", "नमूना", "नमुना", "नमुना क्रमांक"],
+    "test_date": ["date of testing", "test date", "date of report", "reported on", "दिनांक", "तारीख", "जाँच दिनांक"],
+    "lab_name": ["laboratory", "lab name", "tested at", "प्रयोगशाला", "प्रयोगशाळा"]
+  },
+  "rating_synonyms_note": "The reference-number key in metadata_synonyms is kept in the card's own printed wording; it is metadata only and never sent anywhere.",
+  "languages_note": "Devanagari digits 0-9 are normalised before number parsing; other Indic digit scripts can be added to DIGIT_MAP in soil/parser.py."
+}

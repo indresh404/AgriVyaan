@@ -1,0 +1,137 @@
+{
+  "schema": 1,
+  "agronomist_reviewed": false,
+  "label": "STARTING VALUES — rules not yet reviewed by an agronomist or KVK",
+  "thresholds": {
+    "recent_rain_2d_mm": 5.0,
+    "heavy_rain_3d_mm": 12.0,
+    "forecast_rain_2d_mm": 5.0,
+    "little_rain_3d_mm": 2.0,
+    "high_et0_3d_mm": 8.0,
+    "dry_spell_days": 3,
+    "heat_flag_c": 35.0,
+    "rain_day_threshold_mm": 1.0
+  },
+  "rules": [
+    {
+      "id": "water_or_shadow_any",
+      "image_state": "possible standing water or shadow",
+      "weather_condition": "any",
+      "action": "Check on site",
+      "card_label": "Go and look",
+      "reason": "Dark smooth soil may be water or shadow. Go and check.",
+      "source": "STARTING VALUE (image + field safety rule)",
+      "agronomist_reviewed": false
+    },
+    {
+      "id": "dry_little_rain_high_et0",
+      "image_state": "likely dry",
+      "weather_condition": "little_rain_high_et0",
+      "action": "Water in 1 to 2 days",
+      "card_label": "Water soon",
+      "reason": "Surface looks dry. Recent rain is low. Water loss is high.",
+      "source": "STARTING VALUE (surface dryness + Open-Meteo ET0)",
+      "agronomist_reviewed": false
+    },
+    {
+      "id": "dry_recent_rain",
+      "image_state": "likely dry",
+      "weather_condition": "recent_rain_1_2d",
+      "action": "Check on site",
+      "card_label": "Surface dry, check deeper first",
+      "reason": "Top soil looks dry. Rain fell recently. Check deeper soil first.",
+      "source": "STARTING VALUE (surface dryness + recent rain)",
+      "agronomist_reviewed": false
+    },
+    {
+      "id": "dry_forecast_rain",
+      "image_state": "likely dry",
+      "weather_condition": "forecast_rain_1_2d",
+      "action": "Wait",
+      "card_label": "Wait and look again",
+      "reason": "Surface looks dry. Rain is expected soon. Wait and check.",
+      "source": "STARTING VALUE (surface dryness + Open-Meteo forecast)",
+      "agronomist_reviewed": false
+    },
+    {
+      "id": "dry_default",
+      "image_state": "likely dry",
+      "weather_condition": "other",
+      "action": "Water in 1 to 2 days",
+      "card_label": "Water in 1 to 2 days",
+      "reason": "Surface looks dry. Check soil by hand before watering.",
+      "source": "STARTING VALUE (surface dryness)",
+      "agronomist_reviewed": false
+    },
+    {
+      "id": "ok_dry_spell_sensitive",
+      "image_state": "ok",
+      "weather_condition": "dry_spell_sensitive_stage",
+      "action": "Check on site",
+      "card_label": "Check by hand",
+      "reason": "Surface looks ok. Dry spell and sensitive stage. Check soil.",
+      "source": "STARTING VALUE (crop stage + dry spell)",
+      "agronomist_reviewed": false
+    },
+    {
+      "id": "ok_default",
+      "image_state": "ok",
+      "weather_condition": "other",
+      "action": "Wait",
+      "card_label": "Wait",
+      "reason": "Surface soil looks ok. No urgent watering sign.",
+      "source": "STARTING VALUE (surface dryness + weather)",
+      "agronomist_reviewed": false
+    },
+    {
+      "id": "wet_heavy_rain",
+      "image_state": "likely wet",
+      "weather_condition": "heavy_recent_rain",
+      "action": "Wait",
+      "card_label": "Wait, check drainage",
+      "reason": "Surface looks wet after heavy rain. Check drainage.",
+      "source": "STARTING VALUE (surface dryness + heavy rain)",
+      "agronomist_reviewed": false
+    },
+    {
+      "id": "wet_default",
+      "image_state": "likely wet",
+      "weather_condition": "other",
+      "action": "Wait",
+      "card_label": "Wait",
+      "reason": "Surface soil looks wet. Do not water yet.",
+      "source": "STARTING VALUE (surface dryness)",
+      "agronomist_reviewed": false
+    },
+    {
+      "id": "hidden_dry_spell",
+      "image_state": "soil not visible",
+      "weather_condition": "dry_spell",
+      "action": "Check on site",
+      "card_label": "Weather-only estimate, low confidence",
+      "reason": "Leaves hide the soil. Dry spell noted. Check by hand.",
+      "source": "STARTING VALUE (weather-only fallback)",
+      "agronomist_reviewed": false
+    },
+    {
+      "id": "hidden_recent_rain",
+      "image_state": "soil not visible",
+      "weather_condition": "recent_rain_1_2d",
+      "action": "Wait",
+      "card_label": "Wait",
+      "reason": "Leaves hide the soil. Rain fell recently. Wait.",
+      "source": "STARTING VALUE (weather-only fallback)",
+      "agronomist_reviewed": false
+    },
+    {
+      "id": "hidden_default",
+      "image_state": "soil not visible",
+      "weather_condition": "other",
+      "action": "Not enough information",
+      "card_label": "Not enough information",
+      "reason": "Leaves hide the soil. Weather is not clear.",
+      "source": "STARTING VALUE (weather-only fallback)",
+      "agronomist_reviewed": false
+    }
+  ]
+}

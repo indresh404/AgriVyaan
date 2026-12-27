@@ -1,0 +1,26 @@
+﻿{
+  "type": "eval",
+  "name": "Synthetic pipeline smoke test",
+  "timestamp": "2026-12-20T00:00:00Z",
+  "dataset": "synthetic-generated (no field images)",
+  "is_synthetic": true,
+  "notes": [
+    "REAL measured output from pipeline functions on synthetic images.",
+    "NOT field accuracy. NOT a trained model result.",
+    "Used only to verify pipeline logic (quality gate, anomaly, change, fusion)."
+  ],
+  "quality_gate_rejection_rate": 0.5,
+  "per_class": {
+    "early_blight": {"precision": null, "recall": null, "note": "No trained model yet"},
+    "late_blight": {"precision": null, "recall": null, "note": "No trained model yet"},
+    "other_unknown": {"precision": null, "recall": null, "note": "No trained model yet"}
+  },
+  "pipeline_checks": {
+    "blur_detection": "PASS (synthetic sharp vs blurred images)",
+    "yellow_patch_anomaly": "PASS (yellow patch scored higher than green baseline)",
+    "change_detection": "PASS (worsened zone detected)",
+    "fusion_ranking": "PASS (higher-risk zone ranked first)"
+  },
+  "latency_ms_per_tile": null,
+  "own_drone_held_out": null
+}

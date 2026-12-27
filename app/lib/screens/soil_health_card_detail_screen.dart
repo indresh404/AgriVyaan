@@ -17,8 +17,8 @@ class SoilHealthCardDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dateFormat = DateFormat('dd MMM yyyy');
-    final year = card.sampleDate?.year.toString() ??
-        card.uploadDate.year.toString();
+    final year =
+        card.sampleDate?.year.toString() ?? card.uploadDate.year.toString();
 
     return Scaffold(
       backgroundColor: AppTheme.scaffoldBackground,
@@ -31,8 +31,7 @@ class SoilHealthCardDetailScreen extends StatelessWidget {
           children: [
             Text(
               'Soil Health Card — $year',
-              style: const TextStyle(
-                  fontWeight: FontWeight.bold, fontSize: 18),
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
             ),
             Text(
               fieldName,
@@ -53,10 +52,12 @@ class SoilHealthCardDetailScreen extends StatelessWidget {
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 10, vertical: 6),
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: card.isCurrent
-                      ? AppTheme.primaryGreen.withValues(alpha: 0.1)
+                      ? AppTheme.primaryBlue.withValues(alpha: 0.1)
                       : Colors.grey.shade100,
                   borderRadius: BorderRadius.circular(20),
                 ),
@@ -69,7 +70,7 @@ class SoilHealthCardDetailScreen extends StatelessWidget {
                           : Icons.history_rounded,
                       size: 14,
                       color: card.isCurrent
-                          ? AppTheme.primaryGreen
+                          ? AppTheme.primaryBlue
                           : AppTheme.textSecondary,
                     ),
                     const SizedBox(width: 4),
@@ -79,7 +80,7 @@ class SoilHealthCardDetailScreen extends StatelessWidget {
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: card.isCurrent
-                            ? AppTheme.primaryGreen
+                            ? AppTheme.primaryBlue
                             : AppTheme.textSecondary,
                       ),
                     ),
@@ -90,7 +91,9 @@ class SoilHealthCardDetailScreen extends StatelessWidget {
               if (card.isVerified)
                 Container(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 10, vertical: 6),
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: AppTheme.success.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(20),
@@ -98,8 +101,11 @@ class SoilHealthCardDetailScreen extends StatelessWidget {
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.check_circle_outlined,
-                          size: 14, color: AppTheme.success),
+                      Icon(
+                        Icons.check_circle_outlined,
+                        size: 14,
+                        color: AppTheme.success,
+                      ),
                       SizedBox(width: 4),
                       Text(
                         'Verified',
@@ -120,8 +126,7 @@ class SoilHealthCardDetailScreen extends StatelessWidget {
           _buildInfoCard([
             if (card.cardNumber != null)
               _InfoRow('Card Number', card.cardNumber!),
-            if (card.sampleId != null)
-              _InfoRow('Sample ID', card.sampleId!),
+            if (card.sampleId != null) _InfoRow('Sample ID', card.sampleId!),
             if (card.sampleDate != null)
               _InfoRow('Sample Date', dateFormat.format(card.sampleDate!)),
             _InfoRow('Upload Date', dateFormat.format(card.uploadDate)),
@@ -136,17 +141,13 @@ class SoilHealthCardDetailScreen extends StatelessWidget {
               _InfoRow('Farmer Name', card.farmerName!),
             if (card.fatherHusbandName != null)
               _InfoRow('Father/Husband', card.fatherHusbandName!),
-            if (card.village != null)
-              _InfoRow('Village', card.village!),
-            if (card.tehsil != null)
-              _InfoRow('Tehsil', card.tehsil!),
-            if (card.district != null)
-              _InfoRow('District', card.district!),
+            if (card.village != null) _InfoRow('Village', card.village!),
+            if (card.tehsil != null) _InfoRow('Tehsil', card.tehsil!),
+            if (card.district != null) _InfoRow('District', card.district!),
             if (card.state != null) _InfoRow('State', card.state!),
             if (card.totalLandHolding != null)
               _InfoRow('Land Holding', card.totalLandHolding!),
-            if (card.soilType != null)
-              _InfoRow('Soil Type', card.soilType!),
+            if (card.soilType != null) _InfoRow('Soil Type', card.soilType!),
             if (card.soilColour != null)
               _InfoRow('Soil Colour', card.soilColour!),
             if (card.soilTexture != null)
@@ -165,13 +166,10 @@ class SoilHealthCardDetailScreen extends StatelessWidget {
               card.nutrientRecommendations.isNotEmpty) ...[
             _buildSectionTitle('Recommendations'),
             const SizedBox(height: 10),
-            _buildListCard(
-              [
+            _buildListCard([
                 ...card.fertilizerRecommendations,
                 ...card.nutrientRecommendations,
-              ],
-              Icons.lightbulb_outline_rounded,
-            ),
+            ], Icons.lightbulb_outline_rounded),
             const SizedBox(height: 16),
           ],
 
@@ -199,8 +197,11 @@ class SoilHealthCardDetailScreen extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.picture_as_pdf_outlined,
-                      color: AppTheme.primaryGreen, size: 22),
+                  const Icon(
+                    Icons.picture_as_pdf_outlined,
+                    color: AppTheme.primaryBlue,
+                    size: 22,
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -226,7 +227,7 @@ class SoilHealthCardDetailScreen extends StatelessWidget {
   Widget _buildSectionTitle(String title) {
     return Row(
       children: [
-        Icon(Icons.eco_rounded, size: 18, color: AppTheme.primaryGreen),
+        Icon(Icons.eco_rounded, size: 18, color: AppTheme.primaryBlue),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
@@ -289,8 +290,7 @@ class SoilHealthCardDetailScreen extends StatelessWidget {
                   ],
                 ),
               ),
-              if (!isLast)
-                const Divider(height: 12, color: AppTheme.border),
+              if (!isLast) const Divider(height: 12, color: AppTheme.border),
             ],
           );
         }).toList(),
@@ -334,9 +334,11 @@ class SoilHealthCardDetailScreen extends StatelessWidget {
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 14, vertical: 8),
+                  horizontal: 14,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
-                  color: AppTheme.primaryGreenSurface,
+                  color: AppTheme.primaryBlueSurface,
                   borderRadius: const BorderRadius.only(
                     topLeft: Radius.circular(14),
                     topRight: Radius.circular(14),
@@ -347,18 +349,20 @@ class SoilHealthCardDetailScreen extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: AppTheme.primaryGreenDark,
+                    color: AppTheme.primaryBlueDark,
                   ),
                 ),
               ),
               // Data rows
-              ...readings.map((r) => Container(
+              ...readings.map(
+                (r) => Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 8),
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
                     decoration: const BoxDecoration(
                       border: Border(
-                        bottom: BorderSide(
-                            color: AppTheme.border, width: 0.3),
+                      bottom: BorderSide(color: AppTheme.border, width: 0.3),
                       ),
                     ),
                     child: Row(
@@ -378,9 +382,8 @@ class SoilHealthCardDetailScreen extends StatelessWidget {
                           flex: 2,
                           child: Text(
                             r.value.toStringAsFixed(
-                                r.value == r.value.roundToDouble()
-                                    ? 0
-                                    : 2),
+                            r.value == r.value.roundToDouble() ? 0 : 2,
+                          ),
                             textAlign: TextAlign.center,
                             style: const TextStyle(
                               fontSize: 12,
@@ -403,7 +406,9 @@ class SoilHealthCardDetailScreen extends StatelessWidget {
                           flex: 2,
                           child: Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 3),
+                            horizontal: 6,
+                            vertical: 3,
+                          ),
                             decoration: BoxDecoration(
                               color: _statusColor(r.status)
                                   .withValues(alpha: 0.12),
@@ -422,7 +427,8 @@ class SoilHealthCardDetailScreen extends StatelessWidget {
                         ),
                       ],
                     ),
-                  )),
+                ),
+              ),
             ],
           ),
         );
@@ -440,13 +446,13 @@ class SoilHealthCardDetailScreen extends StatelessWidget {
       ),
       child: Column(
         children: items
-            .map((item) => Padding(
+            .map(
+              (item) => Padding(
                   padding: const EdgeInsets.only(bottom: 6),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(icon,
-                          size: 16, color: AppTheme.primaryGreen),
+                    Icon(icon, size: 16, color: AppTheme.primaryBlue),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -460,7 +466,8 @@ class SoilHealthCardDetailScreen extends StatelessWidget {
                       ),
                     ],
                   ),
-                ))
+              ),
+            )
             .toList(),
       ),
     );

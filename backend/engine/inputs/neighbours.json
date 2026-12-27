@@ -1,0 +1,17 @@
+{
+  "origin": "entered",
+  "simulated": true,
+  "note": "Local entered neighbour observations (anonymised H3 cells; not verified cloud reports).",
+  "findings": [
+    {
+      "h3_index": "873d894e8ffffff",
+      "verified_at": "2026-12-24T09:00:00+00:00",
+      "severity": 0.6
+    },
+    {
+      "h3_index": "873d894ebffffff",
+      "verified_at": "2026-12-25T10:00:00+00:00",
+      "severity": 0.5
+    }
+  ]
+}

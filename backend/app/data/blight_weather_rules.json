@@ -1,0 +1,24 @@
+﻿{
+  "note": "STARTING VALUES. Agronomist review required before production use. Do not hard-code a single 'perfect temperature' claim.",
+  "agronomist_reviewed": false,
+  "reviewed_by": null,
+  "late_blight": {
+    "description": "Late blight usually favours cool, very humid conditions with leaf wetness.",
+    "humidity_high_pct": 90,
+    "temp_cool_min_c": 10,
+    "temp_cool_max_c": 22,
+    "leaf_wetness_hours_min": 6,
+    "risk_high": 0.8,
+    "risk_moderate": 0.5,
+    "risk_low": 0.2
+  },
+  "early_blight": {
+    "description": "Early blight can favour warm conditions with alternating wet/dry periods.",
+    "temp_warm_min_c": 20,
+    "temp_warm_max_c": 30,
+    "humidity_moderate_pct": 70,
+    "risk_high": 0.7,
+    "risk_moderate": 0.45,
+    "risk_low": 0.2
+  }
+}

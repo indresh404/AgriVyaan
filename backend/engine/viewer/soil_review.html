@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Soil card review - AgriVyaan engine</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f5f7f5; --card:#ffffff; --ink:#18211c; --muted:#5a665e; --line:#d5ddd7; --accent:#2f6b46; --warn:#a35b00; --warnbg:#fff4e0; --bad:#a12a2a; --ok:#1f6b3d; --field:#ffffff; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#111613; --card:#1a211c; --ink:#e8eee9; --muted:#a2afa5; --line:#324038; --accent:#7fc79b; --warn:#ffc46b; --warnbg:#3a2c14; --bad:#ff9a9a; --ok:#8fd9a8; --field:#121814; } }
+  html[data-theme="dark"] { --bg:#111613; --card:#1a211c; --ink:#e8eee9; --muted:#a2afa5; --line:#324038; --accent:#7fc79b; --warn:#ffc46b; --warnbg:#3a2c14; --bad:#ff9a9a; --ok:#8fd9a8; --field:#121814; }
+  html[data-theme="light"] { --bg:#f5f7f5; --card:#ffffff; --ink:#18211c; --muted:#5a665e; --line:#d5ddd7; --accent:#2f6b46; --warn:#a35b00; --warnbg:#fff4e0; --bad:#a12a2a; --ok:#1f6b3d; --field:#ffffff; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:14px; font:15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Devanagari", sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin-bottom:12px; }
+  h1 { font-size:1.25rem; margin:0; }
+  .pill { display:inline-block; border:1px solid var(--line); border-radius:999px; padding:2px 10px; font-size:.8rem; color:var(--muted); }
+  .pill.warn { color:var(--warn); border-color:var(--warn); background:var(--warnbg); }
+  .pill.ok { color:var(--ok); border-color:var(--ok); }
+  button { font:inherit; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--ink); padding:7px 12px; cursor:pointer; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); font-weight:600; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .layout { display:grid; grid-template-columns: minmax(220px, 380px) 1fr; gap:16px; align-items:start; }
+  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; }
+  .card-photo img { width:100%; height:auto; border-radius:8px; border:1px solid var(--line); display:block; }
+  .small { font-size:.82rem; color:var(--muted); }
+  .advice { margin:10px 0 0; padding-left:18px; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { padding:6px 6px; border-bottom:1px solid var(--line); text-align:left; vertical-align:middle; }
+  th { font-size:.78rem; text-transform:uppercase; letter-spacing:.03em; color:var(--muted); }
+  td input, td select, .meta input { width:100%; font:inherit; padding:5px 6px; border:1px solid var(--line); border-radius:6px; background:var(--field); color:var(--ink); }
+  td.num input { max-width: 110px; }
+  tr.flagged { background:var(--warnbg); }
+  tr.flagged td:first-child { box-shadow: inset 4px 0 0 var(--warn); }
+  .flag-icon { color:var(--warn); font-weight:700; margin-right:4px; }
+  .flag-list { list-style:none; padding:0; margin:10px 0 0; }
+  .flag-list li { margin:6px 0; padding:8px; border:1px solid var(--line); border-radius:8px; }
+  .flag-list li.flagged { border-color:var(--warn); background:var(--warnbg); }
+  .flag-list label { display:flex; gap:8px; align-items:flex-start; cursor:pointer; }
+  .meta { display:grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap:8px; margin-top:10px; }
+  .meta label { display:block; font-size:.8rem; color:var(--muted); }
+  .actions { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-top:12px; }
+  .actions label { display:flex; gap:8px; align-items:center; }
+  .msg { margin-top:10px; font-weight:600; }
+  .msg.err { color:var(--bad); } .msg.ok { color:var(--ok); }
+  .summary { margin: 0 0 8px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Soil Health Card review</h1>
+    <div class="small">Check every value against the card photo. Drafts are never used for advice until confirmed.</div>
+  </div>
+  <div>
+    <span id="status-pill" class="pill">loading draft</span>
+    <button id="theme-toggle" type="button" aria-label="Toggle light or dark">Light / dark</button>
+  </div>
+</header>
+<div id="load-error" class="panel" hidden></div>
+<div id="app" class="layout" hidden>
+  <section class="panel card-photo">
+    <div class="summary"><strong>Card photo</strong> <span class="small" id="prep-line"></span></div>
+    <img id="card-image" alt="Prepared photo of the Soil Health Card">
+    <div id="prep-checks" class="small"></div>
+    <ul id="prep-advice" class="advice small"></ul>
+    <div class="small" id="ocr-line"></div>
+    <details class="small" style="margin-top:8px">
+      <summary>OCR text kept (personal fields removed)</summary>
+      <pre id="ocr-text" style="white-space:pre-wrap"></pre>
+    </details>
+  </section>
+  <section class="panel">
+    <div id="validation-summary" class="summary"></div>
+    <div style="overflow-x:auto">
+      <table>
+        <thead>
+          <tr><th>Flag</th><th>Parameter</th><th>Value</th><th>Unit</th><th>Rating on card</th><th>Confidence</th><th>Range</th></tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div class="meta" id="meta"></div>
+    <ul class="flag-list" id="flags"></ul>
+    <div class="actions">
+      <label><input type="checkbox" id="checked-box" disabled> <strong>I checked this</strong> (all flags acknowledged)</label>
+      <button id="confirm-btn" class="primary" type="button" disabled>Confirm and save</button>
+    </div>
+    <div id="message" class="msg" role="status"></div>
+    <p class="small">Values confirmed here are saved to <code>records/soil_card.json</code> with status <code>confirmed</code> and origin <code>entered</code>. Ratings are checked against the STARTING VALUE scales in <code>data/soil_ranges.json</code>; verify them against the printed card. No doses or brands are generated.</p>
+  </section>
+</div>
+<script>
+(function () {
+  "use strict";
+  var RATINGS = ["", "Low", "Medium", "High", "Acidic", "Slightly acidic", "Neutral", "Slightly alkaline", "Alkaline", "Normal", "Critical", "Injurious"];
+  var params = new URLSearchParams(location.search);
+  var draftId = params.get("draft") || "";
+  var state = { draft: null, rows: [], metadata: {}, flags: [], acknowledged: {}, edited: false };
+
+  var root = document.documentElement;
+  function applyTheme(t) { root.setAttribute("data-theme", t === "dark" ? "dark" : "light"); try { localStorage.setItem("av-theme", t); } catch (e) {} }
+  var saved = null; try { saved = localStorage.getItem("av-theme"); } catch (e) {}
+  applyTheme(saved || (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+  document.getElementById("theme-toggle").addEventListener("click", function () {
+    applyTheme(root.getAttribute("data-theme") === "dark" ? "light" : "dark");
+  });
+
+  function el(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]; }); }
+
+  function flagIcon(has) { return has ? '<span class="flag-icon" title="Needs a check">&#9888;</span>' : ''; }
+
+  function renderRows() {
+    var tbody = el("rows");
+    tbody.innerHTML = "";
+    state.rows.forEach(function (r, idx) {
+      var rowFlags = r.flags || [];
+      var tr = document.createElement("tr");
+      if (rowFlags.length) tr.className = "flagged";
+      var opts = RATINGS.map(function (o) { return '<option value="' + esc(o) + '"' + ((r.rating || "") === o ? " selected" : "") + '>' + esc(o || "-") + "</option>"; }).join("");
+      tr.innerHTML =
+        '<td class="flag-icon-cell">' + flagIcon(rowFlags.length > 0) + '</td>' +
+        '<td><strong>' + esc(r.param) + '</strong><div class="small">' + esc(r.name || "") + '</div></td>' +
+        '<td class="num"><input type="text" inputmode="decimal" aria-label="' + esc(r.param) + ' value" data-kind="value" data-idx="' + idx + '" value="' + esc(r.value == null ? "" : r.value) + '"></td>' +
+        '<td><input type="text" aria-label="' + esc(r.param) + ' unit" data-kind="unit" data-idx="' + idx + '" value="' + esc(r.unit || "") + '"></td>' +
+        '<td><select aria-label="' + esc(r.param) + ' rating" data-kind="rating" data-idx="' + idx + '">' + opts + '</select></td>' +
+        '<td>' + esc(r.confidence || "") + '</td>' +
+        '<td class="small">' + esc((r.range && r.range.min != null) ? (r.range.min + " to " + r.range.max) : "-") + '</td>';
+      tbody.appendChild(tr);
+    });
+    tbody.querySelectorAll("input, select").forEach(function (inp) {
+      inp.addEventListener("input", function () {
+        var idx = parseInt(inp.getAttribute("data-idx"), 10);
+        var kind = inp.getAttribute("data-kind");
+        var row = state.rows[idx];
+        if (kind === "value") { var v = inp.value.trim(); row.value = v === "" ? null : Number(v); if (v !== "" && isNaN(row.value)) row.value = v; }
+        else if (kind === "unit") { row.unit = inp.value.trim() === "" ? null : inp.value.trim(); }
+        else if (kind === "rating") { row.rating = inp.value === "" ? null : inp.value; }
+        state.edited = true;
+      });
+    });
+  }
+
+  function renderMeta() {
+    var box = el("meta");
+    var keys = [["card_number", "Card number"], ["reference_id", "Reference id"], ["test_date", "Test date"], ["lab_name", "Laboratory name"]];
+    box.innerHTML = keys.map(function (k) {
+      return '<label>' + esc(k[1]) + '<input type="text" data-meta="' + k[0] + '" value="' + esc(state.metadata[k[0]] || "unknown") + '"></label>';
+    }).join("");
+    box.querySelectorAll("input").forEach(function (inp) {
+      inp.addEventListener("input", function () { state.metadata[inp.getAttribute("data-meta")] = inp.value.trim() || "unknown"; state.edited = true; });
+    });
+  }
+
+  function renderFlags() {
+    var list = el("flags");
+    list.innerHTML = "";
+    if (!state.flags.length) {
+      list.innerHTML = '<li class="small">No flags. Still check every value against the photo before confirming.</li>';
+    }
+    state.flags.forEach(function (f) {
+      var li = document.createElement("li");
+      li.className = "flagged";
+      var id = "ack-" + f.id.replace(/[^a-zA-Z0-9_-]/g, "_");
+      li.innerHTML = '<label for="' + id + '"><input type="checkbox" id="' + id + '" data-flag="' + esc(f.id) + '"' + (state.acknowledged[f.id] ? " checked" : "") + '><span><strong>&#9888; ' + esc(f.param) + ':</strong> ' + esc(f.message) + '</span></label>';
+      li.querySelector("input").addEventListener("change", function (ev) {
+        state.acknowledged[f.id] = ev.target.checked;
+        updateGate();
+      });
+      list.appendChild(li);
+    });
+    updateGate();
+  }
+
+  function updateGate() {
+    var allAck = state.flags.every(function (f) { return !!state.acknowledged[f.id]; });
+    var cb = el("checked-box");
+    cb.disabled = !allAck;
+    if (!allAck) cb.checked = false;
+    el("confirm-btn").disabled = !(allAck && cb.checked);
+    var pill = el("status-pill");
+    if (state.draft && state.draft.confirmed) { pill.className = "pill ok"; pill.textContent = "confirmed"; return; }
+    if (state.flags.length) { pill.className = "pill warn"; pill.textContent = state.flags.length + " flag(s) need a check"; }
+    else { pill.className = "pill ok"; pill.textContent = "ready for review"; }
+  }
+
+  function fill(draft) {
+    state.draft = draft;
+    state.rows = (draft.validation.rows || []).map(function (r) { return JSON.parse(JSON.stringify(r)); });
+    state.metadata = Object.assign({}, (draft.parsed && draft.parsed.metadata) || (draft.validation.metadata || {}));
+    state.flags = (draft.validation.flags || []).map(function (f) { return Object.assign({}, f); });
+    state.acknowledged = {};
+    (draft.review && draft.review.acknowledged_flags || []).forEach(function (id) { state.acknowledged[id] = true; });
+    state.edited = false;
+    el("app").hidden = false;
+    el("card-image").src = "/api/card/" + encodeURIComponent(draft.draft_id) + ".png?t=" + Date.now();
+    var prep = draft.prep || {};
+    el("prep-line").textContent = (prep.processed_px || []).join(" x ") + " px, " + (prep.passed ? "capture checks passed" : "capture checks flagged");
+    var checks = prep.checks || {};
+    el("prep-checks").textContent = "Deskew " + (prep.deskew_angle_deg || 0) + " deg; blur score " + (prep.blur_score != null ? prep.blur_score : "-") + "; glare " + (prep.glare_pct != null ? prep.glare_pct : "-") + "%";
+    el("prep-advice").innerHTML = (prep.advice || []).map(function (a) { return "<li>" + esc(a) + "</li>"; }).join("");
+    var ocr = draft.ocr || {};
+    el("ocr-line").textContent = "Text source: " + (ocr.provider || "none") + " (" + (ocr.status || "") + "). " + (ocr.note || "") + (ocr.cloud_skipped_reason ? " Cloud skipped: " + ocr.cloud_skipped_reason + "." : "");
+    el("ocr-text").textContent = (draft.parsed && draft.parsed.text_redacted) || "(no OCR text kept)";
+    el("validation-summary").innerHTML = "<strong>" + (draft.validation.present_count || 0) + " of 12 values read.</strong> " +
+      (draft.validation.flags_count ? ("<span class=\"pill warn\">" + draft.validation.flags_count + " flag(s) need a check</span>") : "<span class=\"pill ok\">no flags</span>") +
+      '<div class="small">' + esc(draft.validation.rule || "") + '</div>';
+    renderRows(); renderMeta(); renderFlags();
+    if (draft.confirmed) {
+      el("confirm-btn").disabled = true;
+      el("checked-box").disabled = true;
+      el("message").className = "msg ok";
+      el("message").textContent = "This draft was confirmed and saved to records/soil_card.json.";
+    }
+  }
+
+  el("checked-box").addEventListener("change", updateGate);
+  el("confirm-btn").addEventListener("click", function () {
+    if (!state.draft) return;
+    var payload = {
+      draft_id: state.draft.draft_id,
+      rows: state.rows.map(function (r) { return { param: r.param, value: r.value, unit: r.unit, rating: r.rating, confidence: r.confidence }; }),
+      metadata: state.metadata,
+      acknowledged: state.flags.map(function (f) { return f.id; }),
+      checked: el("checked-box").checked,
+      edited: state.edited
+    };
+    el("message").className = "msg"; el("message").textContent = "Saving...";
+    el("confirm-btn").disabled = true;
+    fetch("/api/soil-confirm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) })
+      .then(function (resp) { return resp.json().then(function (data) { return { ok: resp.ok, data: data }; }); })
+      .then(function (res) {
+        if (res.ok) {
+          state.draft.confirmed = true;
+          el("message").className = "msg ok";
+          el("message").textContent = "Saved to records/soil_card.json (status confirmed, origin entered). You can close this page.";
+          el("status-pill").className = "pill ok"; el("status-pill").textContent = "confirmed";
+        } else {
+          el("message").className = "msg err";
+          el("message").textContent = (res.data && res.data.error) || "Could not confirm. Check the flags.";
+          state.flags.forEach(function (f) { if (!state.acknowledged[f.id]) el("checked-box").checked = false; });
+          updateGate();
+        }
+      })
+      .catch(function (err) { el("message").className = "msg err"; el("message").textContent = "Network error: " + err; updateGate(); });
+  });
+
+  if (!draftId) {
+    el("load-error").hidden = false;
+    el("load-error").textContent = "No draft id in the address. Run: python -m engine.cli soil-ocr --image <card photo> --offline";
+  } else {
+    fetch("/api/draft/" + encodeURIComponent(draftId)).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+      .then(function (res) {
+        if (!res.ok) throw new Error((res.data && res.data.error) || "draft could not be loaded");
+        fill(res.data.draft);
+      })
+      .catch(function (err) { el("load-error").hidden = false; el("load-error").textContent = "Could not load draft: " + err.message; el("status-pill").textContent = "draft not loaded"; });
+  }
+})();
+</script>
+</body>
+</html>

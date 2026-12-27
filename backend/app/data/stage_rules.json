@@ -1,0 +1,11 @@
+﻿{
+  "note": "Growth stage lookup by days since planting. STARTING VALUES, review with agronomist.",
+  "agronomist_reviewed": false,
+  "stages": [
+    {"name": "sprouting", "min_day": 0, "max_day": 20, "risk_factor": 0.3},
+    {"name": "vegetative", "min_day": 21, "max_day": 45, "risk_factor": 0.6},
+    {"name": "tuber_initiation", "min_day": 46, "max_day": 70, "risk_factor": 0.8},
+    {"name": "bulking", "min_day": 71, "max_day": 110, "risk_factor": 0.9},
+    {"name": "maturity", "min_day": 111, "max_day": 999, "risk_factor": 0.5}
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "note": "Golden soil card cases used by engine/tests/test_soil.py. Values and text were prepared for these tests; ratings follow data/soil_ranges.json (STARTING VALUES, TO VERIFY against printed cards).",
+  "cases": [
+    {
+      "id": "clean_card",
+      "text": "Soil Health Card\nFarmer Name: Ramesh Kumar\nVillage: Examplepur\nCard No: SHC-2026-001\nDate of Testing: 30-10-2026\nLaboratory: District Soil Lab\nAvailable Nitrogen 245 kg/ha Low\nAvailable Phosphorus 18 kg/ha Medium\nAvailable Potassium 310 kg/ha High\nSulphur 9.2 mg/kg Low\nZinc 0.48 ppm Low\nIron 6.1 ppm Medium\nCopper 1.2 ppm Medium\nManganese 7.4 ppm Medium\nBoron 0.41 ppm Low\npH 7.8 Neutral\nEC 0.42 dS/m Normal\nOrganic Carbon 0.58 % Medium",
+      "expected": {
+        "N": 245, "P": 18, "K": 310, "S": 9.2, "Zn": 0.48, "Fe": 6.1,
+        "Cu": 1.2, "Mn": 7.4, "B": 0.41, "pH": 7.8, "EC": 0.42, "OC": 0.58
+      },
+      "metadata": {
+        "card_number": "SHC-2026-001",
+        "test_date": "30-10-2026",
+        "lab_name": "District Soil Lab"
+      },
+      "missing": [],
+      "flags": [],
+      "personal_lines_removed": 2,
+      "redacted_must_not_contain": ["Ramesh", "Examplepur"]
+    },
+    {
+      "id": "noisy_ocr_card",
+      "text": "Farmer Name: Suresh Patil\nनाम: सुरेश पाटील\nCard No: SHC-2026-002\nN २४५ kg/ha Low\nP l8 kg/ha Medium\nK ३१० kg/ha High\nS ९.२ mg/kg Low\nZn O.48 ppm Low\nFe 6.l ppm Medium\nCu l.2 ppm Medium\nMn 7.4 ppm Medium\nB 0.41 ppm Low\npH 7,8 Neutral\nEC 0,42 dS/m Normal\nOC 0,58 % Medium",
+      "expected": {
+        "N": 245, "P": 18, "K": 310, "S": 9.2, "Zn": 0.48, "Fe": 6.1,
+        "Cu": 1.2, "Mn": 7.4, "B": 0.41, "pH": 7.8, "EC": 0.42, "OC": 0.58
+      },
+      "metadata": {
+        "card_number": "SHC-2026-002"
+      },
+      "missing": [],
+      "flags": [],
+      "personal_lines_removed": 2,
+      "redacted_must_not_contain": ["Suresh", "सुरेश", "पाटील"]
+    },
+    {
+      "id": "flagged_card",
+      "text": "Card No: SHC-2026-003\nN 9999 kg/ha Low\nP 5 kg/ha High\nK 310 ppm High\nZn 0.48 ppm Low\nFe 6.1 ppm Medium\nCu 1.2 ppm Medium\nMn 7.4 ppm Medium\nB 0.41 ppm Low\npH 7.8 Neutral\nEC 0.42 dS/m\nOC 0.58 % Medium",
+      "expected": {
+        "N": 9999, "P": 5, "K": 310, "S": null, "Zn": 0.48, "Fe": 6.1,
+        "Cu": 1.2, "Mn": 7.4, "B": 0.41, "pH": 7.8, "EC": 0.42, "OC": 0.58
+      },
+      "metadata": {
+        "card_number": "SHC-2026-003"
+      },
+      "missing": ["S"],
+      "rating_missing": ["EC"],
+      "flags": ["S:missing", "N:out_of_range", "N:rating_inconsistent", "P:rating_inconsistent", "K:unit_mismatch", "EC:rating_missing"],
+      "personal_lines_removed": 0,
+      "redacted_must_not_contain": []
+    }
+  ]
+}

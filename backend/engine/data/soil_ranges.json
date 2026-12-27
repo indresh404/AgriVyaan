@@ -1,0 +1,156 @@
+{
+  "note": "Plausible ranges for validation and rating scales for consistency checks. STARTING VALUES. Rating bands follow the common All-India Soil Health Card format (low / medium / high by parameter) and must be checked against the printed card and local norms (TO VERIFY). They are used only to flag review, never to overrule the card.",
+  "agronomist_reviewed": false,
+  "source": "General Soil Health Card rating format (TO VERIFY with local agriculture office)",
+  "order": ["N", "P", "K", "S", "Zn", "Fe", "Cu", "Mn", "B", "pH", "EC", "OC"],
+  "parameters": {
+    "N": {
+      "name": "Nitrogen",
+      "unit": "kg/ha",
+      "allowed_units": ["kg/ha"],
+      "min": 30.0,
+      "max": 700.0,
+      "rating_bands": [
+        {"max": 280.0, "rating": "Low"},
+        {"max": 560.0, "rating": "Medium"},
+        {"max": null, "rating": "High"}
+      ]
+    },
+    "P": {
+      "name": "Phosphorus",
+      "unit": "kg/ha",
+      "allowed_units": ["kg/ha"],
+      "min": 1.0,
+      "max": 120.0,
+      "rating_bands": [
+        {"max": 10.0, "rating": "Low"},
+        {"max": 25.0, "rating": "Medium"},
+        {"max": null, "rating": "High"}
+      ]
+    },
+    "K": {
+      "name": "Potassium",
+      "unit": "kg/ha",
+      "allowed_units": ["kg/ha"],
+      "min": 20.0,
+      "max": 900.0,
+      "rating_bands": [
+        {"max": 110.0, "rating": "Low"},
+        {"max": 280.0, "rating": "Medium"},
+        {"max": null, "rating": "High"}
+      ]
+    },
+    "S": {
+      "name": "Sulphur",
+      "unit": "ppm",
+      "allowed_units": ["ppm"],
+      "min": 0.5,
+      "max": 90.0,
+      "rating_bands": [
+        {"max": 10.0, "rating": "Low"},
+        {"max": 20.0, "rating": "Medium"},
+        {"max": null, "rating": "High"}
+      ]
+    },
+    "Zn": {
+      "name": "Zinc",
+      "unit": "ppm",
+      "allowed_units": ["ppm"],
+      "min": 0.02,
+      "max": 20.0,
+      "rating_bands": [
+        {"max": 0.6, "rating": "Low"},
+        {"max": 1.2, "rating": "Medium"},
+        {"max": null, "rating": "High"}
+      ]
+    },
+    "Fe": {
+      "name": "Iron",
+      "unit": "ppm",
+      "allowed_units": ["ppm"],
+      "min": 0.2,
+      "max": 60.0,
+      "rating_bands": [
+        {"max": 4.5, "rating": "Low"},
+        {"max": 9.0, "rating": "Medium"},
+        {"max": null, "rating": "High"}
+      ]
+    },
+    "Cu": {
+      "name": "Copper",
+      "unit": "ppm",
+      "allowed_units": ["ppm"],
+      "min": 0.02,
+      "max": 20.0,
+      "rating_bands": [
+        {"max": 0.2, "rating": "Low"},
+        {"max": 1.0, "rating": "Medium"},
+        {"max": null, "rating": "High"}
+      ]
+    },
+    "Mn": {
+      "name": "Manganese",
+      "unit": "ppm",
+      "allowed_units": ["ppm"],
+      "min": 0.1,
+      "max": 100.0,
+      "rating_bands": [
+        {"max": 2.0, "rating": "Low"},
+        {"max": 5.0, "rating": "Medium"},
+        {"max": null, "rating": "High"}
+      ]
+    },
+    "B": {
+      "name": "Boron",
+      "unit": "ppm",
+      "allowed_units": ["ppm"],
+      "min": 0.02,
+      "max": 10.0,
+      "rating_bands": [
+        {"max": 0.5, "rating": "Low"},
+        {"max": 1.0, "rating": "Medium"},
+        {"max": null, "rating": "High"}
+      ]
+    },
+    "pH": {
+      "name": "pH",
+      "unit": "unitless",
+      "allowed_units": ["unitless", "ph"],
+      "unit_optional": true,
+      "min": 3.5,
+      "max": 10.5,
+      "rating_lookup": [
+        {"max": 5.5, "rating": "Acidic"},
+        {"max": 6.5, "rating": "Slightly acidic"},
+        {"max": 7.5, "rating": "Neutral"},
+        {"max": 8.5, "rating": "Slightly alkaline"},
+        {"max": null, "rating": "Alkaline"}
+      ]
+    },
+    "EC": {
+      "name": "Electrical conductivity",
+      "unit": "dS/m",
+      "allowed_units": ["dS/m"],
+      "unit_optional": true,
+      "min": 0.01,
+      "max": 20.0,
+      "rating_bands": [
+        {"max": 1.0, "rating": "Normal"},
+        {"max": 2.0, "rating": "Critical"},
+        {"max": null, "rating": "Injurious"}
+      ]
+    },
+    "OC": {
+      "name": "Organic carbon",
+      "unit": "%",
+      "allowed_units": ["%"],
+      "min": 0.05,
+      "max": 5.0,
+      "rating_bands": [
+        {"max": 0.5, "rating": "Low"},
+        {"max": 0.75, "rating": "Medium"},
+        {"max": null, "rating": "High"}
+      ]
+    }
+  }
+}

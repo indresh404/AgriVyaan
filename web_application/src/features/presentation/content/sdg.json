@@ -1,0 +1,54 @@
+{
+  "heading": "Goals we aim to support",
+  "tag": "Intended, to be measured",
+  "note": "Official SDG icons from assets/about/ used for SDGs 1, 2, 9, 12, 13; SDGs 8 & 10 use official SDG colours.",
+  "goals": [
+    {
+      "number": 2,
+      "title": "Zero Hunger",
+      "color": "#DDA63A",
+      "image": "/assets/about/sdg2.jpeg",
+      "how": "Spot crop stress early so smallholders protect potato yields."
+    },
+    {
+      "number": 1,
+      "title": "No Poverty",
+      "color": "#E5243B",
+      "image": "/assets/about/sdg1.jpeg",
+      "how": "Shared drone service avoids hardware capex and reduces wasted sprays."
+    },
+    {
+      "number": 8,
+      "title": "Decent Work",
+      "color": "#A21942",
+      "how": "Creates trained local drone-operator livelihoods at the village or FPO level."
+    },
+    {
+      "number": 9,
+      "title": "Industry, Innovation & Infrastructure",
+      "color": "#FD6925",
+      "image": "/assets/about/sdg9.jpeg",
+      "how": "Brings offline edge compute and guided maps to low-connectivity farms."
+    },
+    {
+      "number": 12,
+      "title": "Responsible Consumption & Production",
+      "color": "#BF8B2E",
+      "image": "/assets/about/sdg12.jpeg",
+      "how": "Target only flagged zones instead of blanket spraying (hypothesis to measure)."
+    },
+    {
+      "number": 13,
+      "title": "Climate Action",
+      "color": "#3F7E44",
+      "image": "/assets/about/sdg13.jpeg",
+      "how": "Links local weather and ET0 water balance to field decisions."
+    },
+    {
+      "number": 10,
+      "title": "Reduced Inequalities",
+      "color": "#DD1367",
+      "how": "Regional voice guidance removes English and high-literacy barriers."
+    }
+  ]
+}

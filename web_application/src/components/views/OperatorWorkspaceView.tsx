@@ -3,7 +3,7 @@ import { Activity, ArrowDownToLine, ArrowRight, Battery, Check, CheckCircle2, Ch
 import type { FieldAsset, NavTab } from '../../types';
 import { OperationalMap } from '../gis/OperationalMap';
 
-type WorkspacePage = Exclude<NavTab, 'dashboard'|'requests'|'fields'|'field-details'|'operations'|'operation-details'|'validation'|'reports'|'analytics'|'weather'|'library'|'activity'|'settings'>;
+type WorkspacePage = Exclude<NavTab, 'dashboard'|'requests'|'fields'|'field-details'|'operations'|'operation-details'|'validation'|'reports'|'analytics'|'weather'|'library'|'activity'|'settings'|'simulation-lab'>;
 interface Props { page: WorkspacePage; onNavigate: (tab: NavTab) => void; field: FieldAsset; }
 
 const people = [

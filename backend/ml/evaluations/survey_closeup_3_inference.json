@@ -1,0 +1,21 @@
+{
+  "image_id": "Survey Images/3.png",
+  "image_size_px": [1072, 1467],
+  "model_id": "ixrbhii/potato-disease-convnext",
+  "model_architecture": "convnext_small",
+  "model_revision": "c14b0e9b3410078e16d9df8a001e8d5caad90f06",
+  "device": "cpu",
+  "confidence_threshold": 0.45,
+  "predicted_class": "Late Blight",
+  "model_score": 0.771646,
+  "status": "possible_disease",
+  "requires_verification": true,
+  "is_uncertain": false,
+  "inference_time_ms": 329.33,
+  "class_scores": [
+    {"label": "Late Blight", "score": 0.771646},
+    {"label": "Early Blight", "score": 0.20556},
+    {"label": "Healthy", "score": 0.022794}
+  ],
+  "note": "Real CPU inference via PotatoDiseaseClassifier. Model score is a prediction confidence, not confirmed disease or severity. Operator verification pending."
+}

@@ -1,0 +1,39 @@
+{
+  "note": "Soil card settings for the operator-entered card values (records/soil_card.json). These are typed or prepared by the operator from the printed card, so origin = entered. Ratings below follow the rating scales in data/soil_ranges.json and must be checked against the printed card (TO VERIFY). Values are a baseline from the test date, not today's soil.",
+  "origin": "entered",
+  "status": "confirmed",
+  "origin_note": "Entered from the printed Soil Health Card by the operator; not a measurement made by this engine.",
+  "card_number": "unknown",
+  "reference_id": "unknown",
+  "reference_id_note": "reference number on the printed card was not supplied",
+  "lab_name": "unknown",
+  "lab_note": "laboratory name on the printed card was not supplied",
+  "test_date": {
+    "days_before_survey": 55,
+    "source": "recorded as about 55 days before the survey date on the printed card; exact date not supplied"
+  },
+  "recommendation_lines": [
+    "Apply well-rotted farmyard manure and mix it into the soil before sowing, as written on your card.",
+    "Use a starter dose of nitrogen and phosphorus at sowing as advised on your card.",
+    "Apply zinc sulphate as advised on your card.",
+    "Apply sulphur through a suitable source as advised on your card.",
+    "Grow a green manure or return crop residue to build organic carbon, as written on your card.",
+    "Get a fresh soil test before the next season."
+  ],
+  "recommendation_note": "Recommendation lines are entered in words only; no doses or product brands.",
+  "values": {
+    "N": {"value": 245, "unit": "kg/ha", "rating": "Medium"},
+    "P": {"value": 18, "unit": "kg/ha", "rating": "Medium"},
+    "K": {"value": 310, "unit": "kg/ha", "rating": "High"},
+    "S": {"value": 9.2, "unit": "ppm", "rating": "Low"},
+    "Zn": {"value": 0.48, "unit": "ppm", "rating": "Low"},
+    "Fe": {"value": 6.1, "unit": "ppm", "rating": "Medium"},
+    "Cu": {"value": 1.2, "unit": "ppm", "rating": "High"},
+    "Mn": {"value": 7.4, "unit": "ppm", "rating": "High"},
+    "B": {"value": 0.41, "unit": "ppm", "rating": "Low"},
+    "pH": {"value": 7.8, "unit": "unitless", "rating": "Slightly alkaline"},
+    "EC": {"value": 0.42, "unit": "dS/m", "rating": "Normal"},
+    "OC": {"value": 0.58, "unit": "%", "rating": "Medium"}
+  },
+  "rating_source": "ratings derived from the rating scales in data/soil_ranges.json (TO VERIFY against the printed card)"
+}

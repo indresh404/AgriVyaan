@@ -16,8 +16,9 @@ dependencies:
   intl: ^0.20.2
   http: ^1.2.0
   pdf: ^3.11.1
+  flutter_pdf_text: ^0.9.0
   path_provider: ^2.1.3
-  share_plus: ^9.0.0
+  share_plus: ^12.0.2
   file_picker: ^8.0.0+1
   uuid: ^4.4.0
   geolocator: ^12.0.0
@@ -25,7 +26,11 @@ dependencies:
   flutter_dotenv: ^5.2.1
   sms_autofill: ^2.3.0
   audioplayers: ^6.8.1
-  record: ^6.0.0
+  speech_to_text: ^7.0.0
+  webview_flutter: ^4.14.1
+  sqflite: ^2.4.2
+  path: ^1.9.0
+  xml: ^6.5.0
 
 dev_dependencies:
   flutter_test:
@@ -35,4 +40,17 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - .env
+    - .env
+    - .env.example
+    - assets/app_bg.png
+    - assets/f450_drone.glb
+    - assets/spraying_drone.glb
+    - assets/index.html
+    - assets/drone_viewer.html
+    - assets/hexcopter_icon.png
+    - assets/quadcopter_icon.png
+    - assets/splash_screen.gif
+    - assets/Crop.kml
+    - assets/field_explorer.html
+    - assets/maplibre-gl.js
+    - assets/maplibre-gl.css

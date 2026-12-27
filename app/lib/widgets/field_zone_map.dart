@@ -9,11 +9,7 @@ class FieldZoneMap extends StatelessWidget {
   final List<FieldZone> zones;
   final void Function(FieldZone zone) onZoneTap;
 
-  const FieldZoneMap({
-    super.key,
-    required this.zones,
-    required this.onZoneTap,
-  });
+  const FieldZoneMap({super.key, required this.zones, required this.onZoneTap});
 
   @override
   Widget build(BuildContext context) {
@@ -42,15 +38,18 @@ class FieldZoneMap extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0xFFF0F7F2),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.primaryGreen.withValues(alpha: 0.2)),
+        border: Border.all(color: AppTheme.primaryBlue.withValues(alpha: 0.2)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.grid_view_rounded,
-                  size: 16, color: AppTheme.primaryGreen),
+              Icon(
+                Icons.grid_view_rounded,
+                size: 16,
+                color: AppTheme.primaryBlue,
+              ),
               const SizedBox(width: 6),
               const Text(
                 'Field Zone Map',
@@ -131,8 +130,10 @@ class _ZoneTile extends StatelessWidget {
                     ),
                   ),
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: color.withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(6),

@@ -1,0 +1,10 @@
+﻿{
+  "active_model_name": "yolo11n_blight_v1",
+  "version": "0.0.0-untrained",
+  "status": "PROPOSED",
+  "classes": ["early_blight", "late_blight", "other_unknown"],
+  "input_size": 640,
+  "confidence_threshold": 0.5,
+  "nms_iou": 0.5,
+  "notes": "No trained model yet. Train on verified aerial data before using in production. Never present published model accuracy as AgriVyaan accuracy."
+}

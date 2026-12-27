@@ -1,0 +1,21 @@
+# Local secrets and generated state of the standalone engine
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Model weights and checkpoints are downloaded or trained locally, never committed
+models/onnx/*
+!models/onnx/.gitkeep
+ml/checkpoints/
+ml/dataset_cards/
+
+# Generated local state and run outputs
+store/
+outputs/
+*.log
+
+# Dataset caches
+inputs/downloads/

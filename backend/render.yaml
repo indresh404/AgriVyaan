@@ -1,0 +1,29 @@
+﻿services:
+  - type: web
+    name: agrivyaan-backend
+    env: docker
+    rootDir: backend
+    plan: starter
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: ENV
+        value: production
+      - key: CORS_ORIGINS
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: GOOGLE_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.0-flash
+      - key: LLM_PROVIDER
+        value: gemini
+      - key: SARVAM_API_KEY
+        sync: false
+      - key: OTP_PROVIDER
+        value: none

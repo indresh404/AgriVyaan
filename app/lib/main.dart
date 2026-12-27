@@ -1,29 +1,40 @@
+﻿import 'dart:async';
+import 'dart:io';
+import 'dart:ui';
+
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+
 import 'services/supabase_service.dart';
-import 'models/models.dart';
 import 'services/app_state.dart';
+import 'services/app_shell_controller.dart';
+import 'services/sarvam_service.dart';
 import 'screens/auth_screen.dart';
-import 'screens/home_screen.dart';
-import 'screens/fields_screen.dart';
-import 'screens/scans_screen.dart';
-import 'screens/reports_screen.dart';
-import 'screens/tools_screen.dart';
-import 'screens/library_screen.dart';
+import 'screens/add_crop_screen.dart';
+import 'screens/crop_health_screen.dart';
 import 'screens/chat_screen.dart';
 import 'screens/admin_screen.dart';
 import 'screens/operator_screen.dart';
 import 'screens/profile_screen.dart';
-import 'screens/weather_screen.dart';
-import 'screens/dashboard_screen.dart';
+import 'screens/drone_dashboard_screen.dart';
 import 'utils/app_theme.dart';
+
+class AppBlueColors {
+  static const Color primaryBlue = Color(0xFF0A66FF);
+  static const Color darkBlue = Color(0xFF0048C4);
+  static const Color softBlueSurface = Color(0xFFEAF2FF);
+  static const Color glowBlue = Color(0xFF3B82F6);
+}
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
     await dotenv.load(fileName: ".env");
   } catch (e) {
-    debugPrint("Could not load .env file: $e");
+    debugPrint("Could not load local .env file: $e");
+    await dotenv.load(fileName: ".env.example");
   }
   try {
     await SupabaseService.initialize();
@@ -33,19 +44,238 @@ void main() async {
   runApp(const AgrivyaanApp());
 }
 
-
 class AgrivyaanApp extends StatelessWidget {
   const AgrivyaanApp({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final baseTheme = AppTheme.theme;
+
     return AppStateProvider(
       notifier: AppState(),
       child: MaterialApp(
         title: 'Agrivyaan',
         debugShowCheckedModeBanner: false,
-        theme: AppTheme.theme,
-        home: const AppShell(),
+        theme: baseTheme.copyWith(
+          primaryColor: AppBlueColors.primaryBlue,
+          colorScheme: baseTheme.colorScheme.copyWith(
+            primary: AppBlueColors.primaryBlue,
+            secondary: AppBlueColors.darkBlue,
+            surface: Colors.white,
+          ),
+          progressIndicatorTheme: const ProgressIndicatorThemeData(
+            color: AppBlueColors.primaryBlue,
+            linearTrackColor: AppBlueColors.softBlueSurface,
+            circularTrackColor: AppBlueColors.softBlueSurface,
+          ),
+          elevatedButtonTheme: ElevatedButtonThemeData(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppBlueColors.primaryBlue,
+              foregroundColor: Colors.white,
+            ),
+          ),
+        ),
+        home: const _StartupGate(),
+      ),
+    );
+  }
+}
+
+class _StartupGate extends StatefulWidget {
+  const _StartupGate();
+
+  @override
+  State<_StartupGate> createState() => _StartupGateState();
+}
+
+class _StartupGateState extends State<_StartupGate> {
+  bool _minimumSplashTimeElapsed = false;
+  bool _initialRouteResolved = false;
+  bool _wasLoggedIn = false;
+  bool _showingLoginSplash = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Future<void>.delayed(const Duration(milliseconds: 2200), () {
+      if (mounted) setState(() => _minimumSplashTimeElapsed = true);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final appState = AppStateProvider.of(context);
+    if (!_minimumSplashTimeElapsed || !appState.isSessionReady) {
+      return const _SplashScreen();
+    }
+
+    // Initial app launch: the splash already ran, so route straight through.
+    if (!_initialRouteResolved) {
+      _initialRouteResolved = true;
+      _wasLoggedIn = appState.isLoggedIn;
+      return const AppShell();
+    }
+
+    // A new registration, OTP login, or demo login gets the same one-time
+    // splash before the dashboard is revealed.
+    if (!_wasLoggedIn && appState.isLoggedIn && !_showingLoginSplash) {
+      _wasLoggedIn = true;
+      _showingLoginSplash = true;
+      Future<void>.delayed(const Duration(milliseconds: 2200), () {
+        if (mounted) setState(() => _showingLoginSplash = false);
+      });
+      return const _SplashScreen();
+    }
+    _wasLoggedIn = appState.isLoggedIn;
+    if (_showingLoginSplash) return const _SplashScreen();
+    return const AppShell();
+  }
+}
+
+class _SplashScreen extends StatelessWidget {
+  const _SplashScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          const Image(
+            image: AssetImage('assets/splash_screen.gif'),
+            fit: BoxFit.cover,
+          ),
+          // Smooth bottom blue loader indicator during splash / session initialization
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 54,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.9),
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppBlueColors.primaryBlue.withValues(
+                          alpha: 0.22,
+                        ),
+                        blurRadius: 16,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: const SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.8,
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        AppBlueColors.primaryBlue,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Reusable pull-to-refresh wrapper with a sticky top background and blue loader
+class StickyTopRefreshView extends StatelessWidget {
+  final Widget background;
+  final List<Widget> slivers;
+  final Future<void> Function() onRefresh;
+  final double edgeOffset;
+
+  const StickyTopRefreshView({
+    super.key,
+    required this.background,
+    required this.slivers,
+    required this.onRefresh,
+    this.edgeOffset = 0,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        Positioned(top: 0, left: 0, right: 0, child: background),
+        RefreshIndicator(
+          onRefresh: onRefresh,
+          edgeOffset: edgeOffset + MediaQuery.of(context).padding.top,
+          color: AppBlueColors.primaryBlue,
+          backgroundColor: Colors.white,
+          displacement: 36,
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: ClampingScrollPhysics(),
+            ),
+            slivers: slivers,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Reusable centered/overlay blue loader widget for screens & async actions
+class AppBlueLoader extends StatelessWidget {
+  final String? message;
+  final double size;
+
+  const AppBlueLoader({super.key, this.message, this.size = 34});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: AppBlueColors.primaryBlue.withValues(alpha: 0.18),
+                  blurRadius: 18,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: SizedBox(
+              width: size,
+              height: size,
+              child: const CircularProgressIndicator(
+                strokeWidth: 3.2,
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  AppBlueColors.primaryBlue,
+                ),
+              ),
+            ),
+          ),
+          if (message != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              message!,
+              style: const TextStyle(
+                color: AppBlueColors.darkBlue,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -60,6 +290,115 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int _currentTabIndex = 0;
+  bool _isSwitchingTab = false;
+  bool _handlingExternalTab = false;
+
+  @override
+  void initState() {
+    super.initState();
+    AppShellController.tabIndex.addListener(_onExternalTabChange);
+  }
+
+  static final AudioPlayer _navAudioPlayer = AudioPlayer();
+  static const MethodChannel _screenChannel =
+      MethodChannel('com.example.app/screen');
+
+  @override
+  void dispose() {
+    AppShellController.tabIndex.removeListener(_onExternalTabChange);
+    super.dispose();
+  }
+
+  Future<void> _speakPostNavForNonCropTab(int index) async {
+    if (index == 2) return; // Handled by CropHealthScreen with live field data.
+    final customMsg = AppShellController.consumePostNavExplain(index);
+    if (customMsg == null || !mounted) return;
+    final appState = AppStateProvider.of(context);
+    final lang = appState.currentLanguage;
+    final text = customMsg.isNotEmpty
+        ? customMsg
+        : switch (index) {
+            0 => 'Showing Home dashboard.',
+            1 => 'Add Crop is open. Tap Add New Crop to enter your crop details.',
+            3 => 'Profile screen is open.',
+            _ => '',
+          };
+    if (text.isEmpty) return;
+    debugPrint('[NAV] Destination ready (tab=$index) -> Speech requested');
+    try {
+      await _navAudioPlayer.stop();
+      final sarvam = SarvamService();
+      final spoken = lang == 'en'
+          ? text
+          : await sarvam.translateText(
+              text: text,
+              sourceLang: 'en',
+              targetLang: lang,
+            );
+      final audio = await sarvam
+          .textToSpeech(text: spoken, languageCode: lang)
+          .timeout(const Duration(seconds: 15));
+      if (audio != null && audio.isNotEmpty && mounted) {
+        await _navAudioPlayer.setVolume(1.0);
+        final tempFile = File(
+          '${Directory.systemTemp.path}/agrivyaan_shell_tts.wav',
+        );
+        await tempFile.writeAsBytes(audio, flush: true);
+        await _navAudioPlayer.play(DeviceFileSource(tempFile.path));
+        debugPrint('[TTS] Post-nav speech started (tab=$index)');
+        return;
+      }
+    } catch (e) {
+      debugPrint('[TTS] Post-nav Sarvam TTS failed ($e), trying native');
+    }
+    try {
+      await _screenChannel.invokeMethod<bool>('speakText', {
+        'text': text,
+        'language': lang,
+      });
+    } catch (_) {}
+  }
+
+  void _onExternalTabChange() {
+    if (_handlingExternalTab) return;
+    final requested = AppShellController.tabIndex.value;
+    if (!mounted) return;
+    if (requested == _currentTabIndex) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_speakPostNavForNonCropTab(requested));
+      });
+      return;
+    }
+    _handlingExternalTab = true;
+    _onSelectTab(requested);
+    _handlingExternalTab = false;
+  }
+
+  void _onSelectTab(int index) {
+    if (!_handlingExternalTab && AppShellController.tabIndex.value != index) {
+      _handlingExternalTab = true;
+      AppShellController.tabIndex.value = index;
+      _handlingExternalTab = false;
+    }
+    if (_currentTabIndex == index) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_speakPostNavForNonCropTab(index));
+      });
+      return;
+    }
+    setState(() {
+      _currentTabIndex = index;
+      _isSwitchingTab = true;
+    });
+    Future.delayed(const Duration(milliseconds: 220), () {
+      if (mounted) {
+        setState(() {
+          _isSwitchingTab = false;
+        });
+        unawaited(_speakPostNavForNonCropTab(index));
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -82,30 +421,28 @@ class _AppShellState extends State<AppShell> {
       // Farmer Mode
       switch (_currentTabIndex) {
         case 0:
-          activeContent = HomeScreen(
-            onTabSelected: (idx) {
-              setState(() {
-                _currentTabIndex = idx;
-              });
-            },
+          activeContent = DroneDashboardScreen(
             onPushScreen: (screen) {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => screen),
-              );
+              if (screen is ChatScreen) {
+                Navigator.of(context).push(
+                  ChatScreen.route(prefilledPrompt: screen.prefilledPrompt),
+                );
+              } else {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (context) => screen),
+                );
+              }
             },
           );
           break;
         case 1:
-          activeContent = const FieldsScreen();
+          activeContent = const AddCropScreen();
           break;
         case 2:
-          activeContent = const SizedBox.shrink();
+          activeContent = const CropHealthScreen();
           break;
         case 3:
-          activeContent = const ReportsScreen();
-          break;
-        case 4:
           activeContent = const ProfileScreen();
           break;
       }
@@ -113,29 +450,34 @@ class _AppShellState extends State<AppShell> {
 
     return Scaffold(
       appBar: null,
+      extendBody: true,
       body: SafeArea(
+        bottom: false,
         child: Row(
           children: [
-            // Responsive Sidebar Navigation for Desktop
+            // Responsive Sidebar Navigation for Desktop (Blue Theme)
             if (isDesktop && appState.currentRole == 'FARMER')
               NavigationRail(
                 selectedIndex: _currentTabIndex,
-                onDestinationSelected: (idx) {
-                  if (idx == 2) {
-                    _showActionSelectionModal(context, appState);
-                  } else {
-                    setState(() {
-                      _currentTabIndex = idx;
-                    });
-                  }
-                },
+                indicatorColor: AppBlueColors.softBlueSurface,
+                selectedIconTheme: const IconThemeData(
+                  color: AppBlueColors.primaryBlue,
+                ),
+                selectedLabelTextStyle: const TextStyle(
+                  color: AppBlueColors.primaryBlue,
+                  fontWeight: FontWeight.bold,
+                ),
+                onDestinationSelected: (idx) => _onSelectTab(idx),
                 extended: width > 1000,
                 leading: Padding(
                   padding: const EdgeInsets.all(16.0),
                   child: Row(
                     children: [
-                      Icon(Icons.psychology_outlined,
-                          color: AppTheme.primaryGreen, size: 28),
+                      const Icon(
+                        Icons.psychology_outlined,
+                        color: AppBlueColors.primaryBlue,
+                        size: 28,
+                      ),
                       if (width > 1000) ...[
                         const SizedBox(width: 10),
                         const Text(
@@ -143,10 +485,10 @@ class _AppShellState extends State<AppShell> {
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 18,
-                            color: AppTheme.primaryGreen,
+                            color: AppBlueColors.primaryBlue,
                           ),
                         ),
-                      ]
+                      ],
                     ],
                   ),
                 ),
@@ -157,21 +499,14 @@ class _AppShellState extends State<AppShell> {
                     label: Text(appState.translate('home')),
                   ),
                   NavigationRailDestination(
-                    icon: const Icon(Icons.landscape_outlined),
-                    selectedIcon: const Icon(Icons.landscape),
-                    label: Text(appState.translate('fields')),
+                    icon: const Icon(Icons.eco_outlined),
+                    selectedIcon: const Icon(Icons.eco),
+                    label: const Text('Add Crop'),
                   ),
                   NavigationRailDestination(
-                    icon: const Icon(Icons.add_circle_outline,
-                        color: AppTheme.primaryGreen),
-                    selectedIcon:
-                        const Icon(Icons.add_circle, color: AppTheme.primaryGreen),
-                    label: Text(appState.translate('add_field')),
-                  ),
-                  NavigationRailDestination(
-                    icon: const Icon(Icons.assessment_outlined),
-                    selectedIcon: const Icon(Icons.assessment),
-                    label: Text(appState.translate('reports')),
+                    icon: const Icon(Icons.spa_outlined),
+                    selectedIcon: const Icon(Icons.spa),
+                    label: const Text('Crop'),
                   ),
                   NavigationRailDestination(
                     icon: const Icon(Icons.person_outline),
@@ -181,9 +516,49 @@ class _AppShellState extends State<AppShell> {
                 ],
               ),
 
-            // Primary content area
+            // Primary content area with top thin blue progress loader during transitions
             Expanded(
-              child: activeContent,
+              child: Stack(
+                children: [
+                  Positioned.fill(child: activeContent),
+                  if (_isSwitchingTab)
+                    const Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      child: LinearProgressIndicator(
+                        minHeight: 3,
+                        backgroundColor: AppBlueColors.softBlueSurface,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          AppBlueColors.primaryBlue,
+                        ),
+                      ),
+                    ),
+                  if (appState.currentRole == 'FARMER')
+                    Positioned(
+                      right: 16,
+                      bottom: isDesktop ? 24 : 104,
+                      child: ValueListenableBuilder<bool>(
+                        valueListenable: AppShellController.aiOverlayVisible,
+                        builder: (context, visible, _) {
+                          if (!visible) return const SizedBox.shrink();
+                          return ValueListenableBuilder<String?>(
+                            valueListenable: AppShellController.aiOverlayMessage,
+                            builder: (context, message, __) {
+                              return _AiLiveFloatingButton(
+                                message: message ?? 'AI assistant is active',
+                                onTap: () {
+                                  Navigator.of(context).push(ChatScreen.route());
+                                },
+                                onClose: AppShellController.hideAiOverlay,
+                              );
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              ),
             ),
           ],
         ),
@@ -191,166 +566,354 @@ class _AppShellState extends State<AppShell> {
       bottomNavigationBar: (!isDesktop && appState.currentRole == 'FARMER')
           ? SafeArea(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                child: Container(
-                  height: 65,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.08),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  alignment: Alignment.center,
+                  children: [
+                    // Frosted White Glassmorphism Capsule
+                    Container(
+                      height: 68,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(40),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppBlueColors.darkBlue.withValues(
+                              alpha: 0.10,
+                            ),
+                            blurRadius: 20,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
                       ),
-                    ],
-                    border: Border.all(color: Colors.grey.shade100),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      _buildBottomNavItem(context, appState, 0,
-                          Icons.home_outlined, Icons.home, appState.translate('home')),
-                      _buildBottomNavItem(context, appState, 1,
-                          Icons.landscape_outlined, Icons.landscape, appState.translate('fields')),
-                      _buildBottomNavItem(
-                          context,
-                          appState,
-                          2,
-                          Icons.add_circle_outline,
-                          Icons.add_circle,
-                          '+',
-                          color: AppTheme.primaryGreen),
-                      _buildBottomNavItem(
-                          context,
-                          appState,
-                          3,
-                          Icons.assessment_outlined,
-                          Icons.assessment,
-                          appState.translate('reports')),
-                      _buildBottomNavItem(context, appState, 4,
-                          Icons.person_outline, Icons.person, appState.translate('profile')),
-                    ],
-                  ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(40),
+                        child: BackdropFilter(
+                          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.85),
+                              borderRadius: BorderRadius.circular(40),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.85),
+                                width: 1.5,
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                _buildBottomNavItem(
+                                  context,
+                                  appState,
+                                  0,
+                                  Icons.home_outlined,
+                                  Icons.home_rounded,
+                                  'Home',
+                                ),
+                                _buildBottomNavItem(
+                                  context,
+                                  appState,
+                                  1,
+                                  Icons.eco_outlined,
+                                  Icons.eco_rounded,
+                                  'Add Crop',
+                                ),
+                                // Center spacer so items distribute evenly around the mic button
+                                const SizedBox(width: 66),
+                                _buildBottomNavItem(
+                                  context,
+                                  appState,
+                                  2,
+                                  Icons.spa_outlined,
+                                  Icons.spa_rounded,
+                                  'Crop',
+                                ),
+                                _buildBottomNavItem(
+                                  context,
+                                  appState,
+                                  3,
+                                  Icons.person_outline,
+                                  Icons.person_rounded,
+                                  'Profile',
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    // Floating Royal Blue Mic Button
+                    Positioned(
+                      top: -10,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              AppBlueColors.primaryBlue,
+                              AppBlueColors.darkBlue,
+                            ],
+                          ),
+                          border: Border.all(color: Colors.white, width: 3),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppBlueColors.primaryBlue.withValues(
+                                alpha: 0.40,
+                              ),
+                              blurRadius: 16,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
+                        ),
+                        child: Material(
+                          color: Colors.transparent,
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: () =>
+                                Navigator.of(context).push(ChatScreen.route()),
+                            child: const Padding(
+                              padding: EdgeInsets.all(15),
+                              child: Icon(
+                                Icons.volume_up_rounded,
+                                color: Colors.white,
+                                size: 28,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             )
           : null,
     );
   }
-
   Widget _buildBottomNavItem(
-      BuildContext context,
-      AppState appState,
-      int index,
-      IconData icon,
-      IconData activeIcon,
-      String label,
-      {Color? color}) {
+    BuildContext context,
+    AppState appState,
+    int index,
+    IconData icon,
+    IconData activeIcon,
+    String label, {
+    Color? color,
+  }) {
     final isSelected = _currentTabIndex == index;
+    final activeColor = color ?? AppBlueColors.primaryBlue;
+
     return Expanded(
       child: InkWell(
-        onTap: () {
-          if (index == 2) {
-            _showActionSelectionModal(context, appState);
-          } else {
-            setState(() {
-              _currentTabIndex = index;
-            });
-          }
-        },
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              isSelected ? activeIcon : icon,
-              color: isSelected
-                  ? (color ?? AppTheme.primaryGreen)
-                  : Colors.grey.shade600,
-              size: index == 2 ? 28 : 22,
-            ),
-            if (index != 2)
+        borderRadius: BorderRadius.circular(30),
+        onTap: () => _onSelectTab(index),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                isSelected ? activeIcon : icon,
+                color: isSelected ? activeColor : Colors.grey.shade600,
+                size: 22,
+              ),
+              const SizedBox(height: 3),
               Text(
                 label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                  color: isSelected
-                      ? AppTheme.primaryGreen
-                      : Colors.grey.shade600,
+                  fontSize: 10.5,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                  color: isSelected ? activeColor : Colors.grey.shade600,
                 ),
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+
+class _AiLiveFloatingButton extends StatelessWidget {
+  final String message;
+  final VoidCallback onTap;
+  final VoidCallback onClose;
+
+  const _AiLiveFloatingButton({
+    required this.message,
+    required this.onTap,
+    required this.onClose,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 280),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: const Color(0xFF0B1F3A).withValues(alpha: 0.94),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+          boxShadow: [
+            BoxShadow(
+              color: AppBlueColors.primaryBlue.withValues(alpha: 0.28),
+              blurRadius: 18,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(18),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        colors: [Color(0xFF60A5FA), Color(0xFF2563EB)],
+                      ),
+                    ),
+                    child: const Icon(
+                      Icons.graphic_eq_rounded,
+                      color: Colors.white,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 170),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'AgriVyaan AI Live',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          message,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Color(0xFFBFDBFE),
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 4),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+              onPressed: onClose,
+              icon: const Icon(
+                Icons.close_rounded,
+                color: Colors.white70,
+                size: 18,
+              ),
+            ),
           ],
         ),
       ),
     );
   }
+}
 
-  void _showActionSelectionModal(BuildContext context, AppState appState) {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) {
-        return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(2)),
+class _FloatingAiVoiceCircle extends StatelessWidget {
+  final VoidCallback onTap;
+  final VoidCallback onCancel;
+
+  const _FloatingAiVoiceCircle({
+    required this.onTap,
+    required this.onCancel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        GestureDetector(
+          onTap: onTap,
+          child: Container(
+            width: 58,
+            height: 58,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: const LinearGradient(
+                colors: [Color(0xFF1D4ED8), Color(0xFF3B82F6)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
               ),
-              const SizedBox(height: 20),
-              Text(
-                appState.translate('add_field'),
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-              ),
-              const SizedBox(height: 20),
-              ListTile(
-                leading: Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                      color: AppTheme.primaryGreenSurface,
-                      shape: BoxShape.circle),
-                  child: const Icon(Icons.landscape,
-                      color: AppTheme.primaryGreen),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF3B82F6).withValues(alpha: 0.45),
+                  blurRadius: 16,
+                  spreadRadius: 2,
                 ),
-                title: const Text('Register New Field',
-                    style: TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: const Text('Add a new field, crop, and location details'),
-                onTap: () {
-                  Navigator.pop(context);
-                  FieldsScreen.showAddFieldDialog(context, appState);
-                },
+              ],
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.65),
+                width: 2,
               ),
-              const Divider(height: 1),
-              ListTile(
-                leading: Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                      color: Colors.purple.shade50, shape: BoxShape.circle),
-                  child: Icon(Icons.flight_takeoff,
-                      color: Colors.purple.shade700),
-                ),
-                title: const Text('Book Drone Scan',
-                    style: TextStyle(fontWeight: FontWeight.bold)),
-                subtitle:
-                    const Text('Schedule crop health or soil moisture drone scan'),
-                onTap: () {
-                  Navigator.pop(context);
-                  ScansScreen.showRequestScanModal(context, appState);
-                },
-              ),
-            ],
+            ),
+            child: const Icon(
+              Icons.graphic_eq_rounded,
+              color: Colors.white,
+              size: 28,
+            ),
           ),
-        );
-      },
+        ),
+        Positioned(
+          top: -6,
+          right: -6,
+          child: GestureDetector(
+            onTap: onCancel,
+            child: Container(
+              width: 22,
+              height: 22,
+              decoration: BoxDecoration(
+                color: const Color(0xFF0F172A),
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 1.5),
+              ),
+              child: const Icon(
+                Icons.close_rounded,
+                color: Colors.white,
+                size: 13,
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
+

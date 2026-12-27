@@ -1,20 +1,28 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
-import '../services/soil_health_card_demo_data.dart';
+
+import '../models/soil_health_card.dart';
+import '../services/app_state.dart';
+import '../services/soil_health_card_extraction_service.dart';
 import '../utils/app_theme.dart';
 import 'soil_health_card_review_screen.dart';
 
-/// Screen for uploading or importing a Soil Health Card document.
-/// Currently uses mock/demo OCR extraction. The architecture is ready
-/// for replacing mock extraction with real OCR when available.
+/// Screen for uploading a Soil Health Card PDF and reviewing extracted values.
 class SoilHealthCardUploadScreen extends StatefulWidget {
   final String fieldId;
   final String fieldName;
+  final String? initialFilePath;
+  final String? initialFileName;
+  final bool? initialIsPdf;
 
   const SoilHealthCardUploadScreen({
     super.key,
     required this.fieldId,
     required this.fieldName,
+    this.initialFilePath,
+    this.initialFileName,
+    this.initialIsPdf,
   });
 
   @override
@@ -24,11 +32,16 @@ class SoilHealthCardUploadScreen extends StatefulWidget {
 
 enum _UploadState { initial, picking, processing, done, error }
 
-class _SoilHealthCardUploadScreenState
-    extends State<SoilHealthCardUploadScreen>
+class _SoilHealthCardUploadScreenState extends State<SoilHealthCardUploadScreen>
     with SingleTickerProviderStateMixin {
   _UploadState _state = _UploadState.initial;
   String? _selectedFileName;
+  String? _selectedFilePath;
+  String? _errorMessage;
+  Map<String, double?> _extractedValues = {};
+  SoilCardExtractionResult? _extractionResult;
+  final SoilHealthCardExtractionService _extractionService =
+      SoilHealthCardExtractionService();
   late AnimationController _pulseController;
 
   @override
@@ -38,6 +51,21 @@ class _SoilHealthCardUploadScreenState
       vsync: this,
       duration: const Duration(milliseconds: 1200),
     )..repeat(reverse: true);
+    final initialPath = widget.initialFilePath;
+    if (initialPath != null && initialPath.trim().isNotEmpty) {
+      final initialName = widget.initialFileName?.trim();
+      final fileName = (initialName != null && initialName.isNotEmpty)
+          ? initialName
+          : initialPath.split(RegExp(r'[\\/]')).last;
+      final isPdf =
+          widget.initialIsPdf ??
+          (fileName.toLowerCase().endsWith('.pdf') ||
+              initialPath.toLowerCase().endsWith('.pdf'));
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _processFile(initialPath, fileName, isPdf: isPdf);
+      });
+    }
   }
 
   @override
@@ -90,13 +118,16 @@ class _SoilHealthCardUploadScreenState
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: AppTheme.primaryGreenSurface,
+            color: AppTheme.primaryBlueSurface,
             borderRadius: BorderRadius.circular(16),
           ),
           child: Column(
             children: [
-              const Icon(Icons.eco_outlined,
-                  size: 40, color: AppTheme.primaryGreen),
+              const Icon(
+                Icons.eco_outlined,
+                size: 40,
+                color: AppTheme.primaryBlue,
+              ),
               const SizedBox(height: 12),
               const Text(
                 'Add Soil Health Card',
@@ -131,7 +162,6 @@ class _SoilHealthCardUploadScreenState
         ),
         const SizedBox(height: 12),
 
-        // Upload Image
         _buildUploadOption(
           icon: Icons.image_outlined,
           title: 'Upload Image',
@@ -159,13 +189,11 @@ class _SoilHealthCardUploadScreenState
           decoration: BoxDecoration(
             color: AppTheme.info.withValues(alpha: 0.06),
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-                color: AppTheme.info.withValues(alpha: 0.15)),
+            border: Border.all(color: AppTheme.info.withValues(alpha: 0.15)),
           ),
           child: const Row(
             children: [
-              Icon(Icons.info_outline_rounded,
-                  size: 16, color: AppTheme.info),
+              Icon(Icons.info_outline_rounded, size: 16, color: AppTheme.info),
               SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -219,8 +247,11 @@ class _SoilHealthCardUploadScreenState
                       : color.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(icon,
-                    color: isDisabled ? Colors.grey : color, size: 24),
+                child: Icon(
+                  icon,
+                  color: isDisabled ? Colors.grey : color,
+                  size: 24,
+                ),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -280,13 +311,13 @@ class _SoilHealthCardUploadScreenState
               width: 80,
               height: 80,
               decoration: BoxDecoration(
-                color: AppTheme.primaryGreenSurface,
+                color: AppTheme.primaryBlueSurface,
                 shape: BoxShape.circle,
               ),
               child: const Icon(
                 Icons.eco_outlined,
                 size: 40,
-                color: AppTheme.primaryGreen,
+                color: AppTheme.primaryBlue,
               ),
             ),
           ),
@@ -314,7 +345,7 @@ class _SoilHealthCardUploadScreenState
             height: 24,
             child: CircularProgressIndicator(
               strokeWidth: 2.5,
-              color: AppTheme.primaryGreen,
+              color: AppTheme.primaryBlue,
             ),
           ),
         ],
@@ -332,31 +363,33 @@ class _SoilHealthCardUploadScreenState
             width: 80,
             height: 80,
             decoration: BoxDecoration(
-              color: AppTheme.primaryGreenSurface,
+              color: AppTheme.primaryBlueSurface,
               shape: BoxShape.circle,
             ),
             child: const Icon(
               Icons.check_circle_rounded,
               size: 48,
-              color: AppTheme.primaryGreen,
+              color: AppTheme.primaryBlue,
             ),
           ),
           const SizedBox(height: 20),
-          const Text(
-            'Information extracted successfully',
-            style: TextStyle(
+          Text(
+            (_extractionResult?.hasAnyData ?? false)
+                ? 'Information extracted successfully'
+                : 'Document opened; enter values below',
+            style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w600,
               color: AppTheme.textPrimary,
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
-            'Please review and verify the extracted data.',
-            style: TextStyle(
-              fontSize: 13,
-              color: AppTheme.textSecondary,
-            ),
+          Text(
+            (_extractionResult?.hasAnyData ?? false)
+                ? 'Extracted ${_extractedValues.values.where((v) => v != null).length} soil parameters. Please review and verify.'
+                : 'No soil values were recognized. You can enter them manually in the review form.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary),
           ),
           const SizedBox(height: 24),
           ElevatedButton.icon(
@@ -364,10 +397,9 @@ class _SoilHealthCardUploadScreenState
             icon: const Icon(Icons.rate_review_outlined),
             label: const Text('Review Information'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.primaryGreen,
+              backgroundColor: AppTheme.primaryBlue,
               foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 24, vertical: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -384,8 +416,11 @@ class _SoilHealthCardUploadScreenState
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.error_outline_rounded,
-              size: 48, color: AppTheme.error),
+          const Icon(
+            Icons.error_outline_rounded,
+            size: 48,
+            color: AppTheme.error,
+          ),
           const SizedBox(height: 16),
           const Text(
             'Failed to process document',
@@ -396,8 +431,9 @@ class _SoilHealthCardUploadScreenState
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
-            'Please try again or select a different file.',
+          Text(
+            _errorMessage ?? 'Please try again or select a different file.',
+            textAlign: TextAlign.center,
             style: TextStyle(color: AppTheme.textSecondary),
           ),
           const SizedBox(height: 24),
@@ -411,7 +447,10 @@ class _SoilHealthCardUploadScreenState
   }
 
   Future<void> _pickFile(List<String> allowedExtensions) async {
-    setState(() => _state = _UploadState.picking);
+    setState(() {
+      _state = _UploadState.picking;
+      _errorMessage = null;
+    });
 
     try {
       final result = await FilePicker.platform.pickFiles(
@@ -426,17 +465,61 @@ class _SoilHealthCardUploadScreenState
         return;
       }
 
-      _selectedFileName = result.files.first.name;
-      setState(() => _state = _UploadState.processing);
-
-      // Simulate OCR processing time
-      // In a real implementation, this would call an OCR service
-      await Future.delayed(const Duration(seconds: 2));
-
-      setState(() => _state = _UploadState.done);
+      final path = result.files.first.path;
+      if (path == null) {
+        throw const FormatException('Could not open the selected document.');
+      }
+      await _processFile(
+        path,
+        result.files.first.name,
+        isPdf: allowedExtensions.contains('pdf'),
+      );
     } catch (e) {
+      debugPrint('Soil Health Card OCR failed: $e');
+      if (!mounted) return;
+      _errorMessage = _friendlyError(e);
       setState(() => _state = _UploadState.error);
     }
+  }
+
+  Future<void> _processFile(
+    String path,
+    String fileName, {
+    required bool isPdf,
+  }) async {
+    _selectedFileName = fileName;
+    _selectedFilePath = path;
+    if (!mounted) return;
+    setState(() {
+      _state = _UploadState.processing;
+      _errorMessage = null;
+    });
+    try {
+      final result = await _extractionService.extractAll(
+        path,
+        isPdf: isPdf,
+        fieldIdForBackend: int.tryParse(widget.fieldId),
+      );
+      if (!mounted) return;
+      _extractionResult = result;
+      _extractedValues = result.nutrients;
+      setState(() => _state = _UploadState.done);
+    } catch (e) {
+      debugPrint('Soil Health Card OCR failed: $e');
+      if (!mounted) return;
+      _errorMessage = _friendlyError(e);
+      setState(() => _state = _UploadState.error);
+    }
+  }
+
+  String _friendlyError(Object e) {
+    return e is FormatException
+        ? e.message.toString()
+        : e is PlatformException && e.message != null
+        ? e.message!
+        : e is UnsupportedError
+        ? e.message ?? 'This file type is not supported on this device.'
+        : e.toString();
   }
 
   void _showScanComingSoon() {
@@ -447,23 +530,66 @@ class _SoilHealthCardUploadScreenState
         ),
         backgroundColor: AppTheme.info,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }
 
   void _navigateToReview() {
-    final cardId =
-        'shc_${DateTime.now().millisecondsSinceEpoch}';
-
-    // Generate demo/mock extraction result
-    // In a real implementation, this would come from OCR output
-    final extractedCard = SoilHealthCardDemoData.sampleExtractionResult(
+    const nutrientDefinitions = <(String, String, NutrientCategory)>[
+      ('pH', '', NutrientCategory.soilProperty),
+      ('EC', 'dS/m', NutrientCategory.soilProperty),
+      ('Organic Carbon', '%', NutrientCategory.soilProperty),
+      ('Nitrogen (N)', 'kg/ha', NutrientCategory.macronutrient),
+      ('Phosphorus (P)', 'kg/ha', NutrientCategory.macronutrient),
+      ('Potassium (K)', 'kg/ha', NutrientCategory.macronutrient),
+      ('Sulphur (S)', 'mg/kg', NutrientCategory.secondaryNutrient),
+      ('Magnesium (Mg)', 'mg/kg', NutrientCategory.secondaryNutrient),
+      ('Zinc (Zn)', 'mg/kg', NutrientCategory.micronutrient),
+      ('Iron (Fe)', 'mg/kg', NutrientCategory.micronutrient),
+      ('Copper (Cu)', 'mg/kg', NutrientCategory.micronutrient),
+      ('Boron (B)', 'mg/kg', NutrientCategory.micronutrient),
+    ];
+    final result = _extractionResult;
+    final nutrients = nutrientDefinitions.map((definition) {
+      final (name, unit, category) = definition;
+      return SoilNutrientReading(
+        name: name,
+        value: _extractedValues[name] ?? 0,
+        unit: unit,
+        status: result?.nutrientStatuses[name] ?? NutrientStatus.normal,
+        category: category,
+      );
+    }).toList();
+    final appState = AppStateProvider.of(context);
+    final draftId = _extractionService.lastDraftSoilId;
+    final extractedCard = SoilHealthCard(
+      id: (draftId != null && draftId.isNotEmpty)
+          ? draftId
+          : 'shc_${DateTime.now().millisecondsSinceEpoch}',
       fieldId: widget.fieldId,
-      cardId: cardId,
+      cardNumber: result?.cardNumber,
+      sampleId: result?.sampleId,
+      farmerName: result?.farmerName ?? appState.currentProfile?.name,
+      fatherHusbandName: result?.fatherHusbandName,
+      village: result?.village,
+      tehsil: result?.tehsil,
+      district: result?.district,
+      state: result?.state,
+      totalLandHolding: result?.totalLandHolding,
+      sampleDate: result?.sampleDate,
+      soilType: result?.soilType,
+      soilColour: result?.soilColour,
+      soilTexture: result?.soilTexture,
+      location: result?.location ?? appState.currentProfile?.location,
+      uploadDate: DateTime.now(),
+      nutrients: nutrients,
+      fertilizerRecommendations: result?.fertilizerRecommendations ?? const [],
+      nutrientRecommendations: result?.nutrientRecommendations ?? const [],
+      cropRecommendations: result?.cropRecommendations ?? const [],
       sourceFileName: _selectedFileName,
+      isVerified: false,
+      isCurrent: false,
     );
 
     Navigator.pushReplacement(
@@ -472,6 +598,7 @@ class _SoilHealthCardUploadScreenState
         builder: (_) => SoilHealthCardReviewScreen(
           card: extractedCard,
           fieldName: widget.fieldName,
+          sourceFilePath: _selectedFilePath,
           isNewCard: true,
         ),
       ),

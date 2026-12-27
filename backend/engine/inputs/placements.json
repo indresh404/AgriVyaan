@@ -1,0 +1,8 @@
+{
+  "note": "Close-up images explicitly linked to the top 3 flagged AOIs (P1 in B4, P2 in E2, P3 in C3). Origin: entered.",
+  "placements": {
+    "closeup_1": { "zone_id": "B4" },
+    "closeup_2": { "zone_id": "E2" },
+    "closeup_3": { "zone_id": "C3" }
+  }
+}

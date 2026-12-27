@@ -1,0 +1,108 @@
+{
+  "model_id": "ixrbhii/potato-disease-convnext",
+  "model_architecture": "convnext_small",
+  "model_revision": "c14b0e9b3410078e16d9df8a001e8d5caad90f06",
+  "device": "cpu",
+  "confidence_threshold": 0.45,
+  "threshold_note": "Provisional screening threshold, not a diagnostic cutoff.",
+  "framing_limitation": "All three Survey Images (1.png, 2.png, 3.png) are multi-plant low-altitude row-crop views rather than single-leaf close-ups. Capture a closer single-leaf photograph for verification.",
+  "items": [
+    {
+      "image_id": "Survey Images/1.png",
+      "image_size_px": [261, 472],
+      "predicted_class": "Late Blight",
+      "model_score": 0.666737,
+      "assessment_label": "Possible Late Blight",
+      "meets_threshold": true,
+      "status": "possible_disease",
+      "inference_time_ms": 290.54,
+      "class_scores": [
+        {"label": "Late Blight", "score": 0.666737},
+        {"label": "Early Blight", "score": 0.290847},
+        {"label": "Healthy", "score": 0.042416}
+      ],
+      "operator_review": {
+        "status": "healthy_on_inspection",
+        "display_label": "Healthy on operator inspection",
+        "observed_condition": "Healthy potato foliage",
+        "severity": "none",
+        "reviewer": "field_operator",
+        "timestamp": "2026-12-27T08:10:00Z",
+        "zone_id": null,
+        "notes": "Green canopy confirmed healthy on inspection; model blight score reflects soil background in row-crop view."
+      },
+      "soil_data": {
+        "available": false,
+        "zone_id": null,
+        "visual_observation": "Dry soil surface between rows (visual cue only; 0 numeric adjustment)"
+      }
+    },
+    {
+      "image_id": "Survey Images/2.png",
+      "image_size_px": [265, 462],
+      "predicted_class": "Late Blight",
+      "model_score": 0.620102,
+      "assessment_label": "Possible Late Blight",
+      "meets_threshold": true,
+      "status": "possible_disease",
+      "inference_time_ms": 218.38,
+      "class_scores": [
+        {"label": "Late Blight", "score": 0.620102},
+        {"label": "Early Blight", "score": 0.322662},
+        {"label": "Healthy", "score": 0.057236}
+      ],
+      "operator_review": {
+        "status": "healthy_on_inspection",
+        "display_label": "Healthy on operator inspection",
+        "observed_condition": "Healthy potato foliage",
+        "severity": "none",
+        "reviewer": "field_operator",
+        "timestamp": "2026-12-27T08:12:00Z",
+        "zone_id": null,
+        "notes": "Green canopy confirmed healthy on inspection; disagreement with model output preserved."
+      },
+      "soil_data": {
+        "available": false,
+        "zone_id": null,
+        "visual_observation": "Dry soil surface between rows (visual cue only; 0 numeric adjustment)"
+      }
+    },
+    {
+      "image_id": "Survey Images/3.png",
+      "image_size_px": [1072, 1467],
+      "predicted_class": "Late Blight",
+      "model_score": 0.771646,
+      "assessment_label": "Possible Late Blight",
+      "meets_threshold": true,
+      "status": "possible_disease",
+      "inference_time_ms": 184.0,
+      "class_scores": [
+        {"label": "Late Blight", "score": 0.771646},
+        {"label": "Early Blight", "score": 0.20556},
+        {"label": "Healthy", "score": 0.022794}
+      ],
+      "operator_review": {
+        "status": "suspected_disease",
+        "display_label": "Disease symptoms flagged by operator",
+        "observed_condition": "Necrotic brown/yellow foliar lesions",
+        "severity": "moderate",
+        "reviewer": "field_operator",
+        "timestamp": "2026-12-27T08:15:00Z",
+        "zone_id": "B4",
+        "notes": "Disease symptoms flagged by operator in Zone B4; no expert agronomist confirmation yet — closer leaf inspection requested."
+      },
+      "soil_data": {
+        "available": true,
+        "zone_id": "B4",
+        "measured_moisture_vwc_pct": 18.0,
+        "soil_health_card": {
+          "nitrogen_kg_ha": 118,
+          "phosphorus_kg_ha": 9,
+          "ph": 5.2,
+          "status": "poor"
+        },
+        "visual_observation": "Dry/cracked bare soil surface (visual cue only; does not prove blight)"
+      }
+    }
+  ]
+}

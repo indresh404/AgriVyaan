@@ -14,6 +14,7 @@
 CREATE TABLE IF NOT EXISTS users (
     fid UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     auth_id UUID UNIQUE REFERENCES auth.users(id) ON DELETE CASCADE,
+    phone_no VARCHAR(20),
     phone VARCHAR(20),
     name VARCHAR(255) NOT NULL DEFAULT 'Farmer',
     location TEXT DEFAULT 'Wardha, Maharashtra',
@@ -25,6 +26,21 @@ CREATE TABLE IF NOT EXISTS users (
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_no VARCHAR(20);
+
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'users'
+          AND column_name = 'phone'
+    ) THEN
+        EXECUTE 'UPDATE public.users SET phone_no = COALESCE(phone_no, phone) WHERE phone IS NOT NULL';
+    END IF;
+END $$;
 
 ALTER TABLE users ENABLE ROW LEVEL SECURITY;
 
@@ -73,12 +89,14 @@ CREATE TABLE IF NOT EXISTS bookings (
     fieldid UUID NOT NULL,
     field_name TEXT,
     booking_datetime TIMESTAMP WITHOUT TIME ZONE NOT NULL,
+    created_at TIMESTAMPTZ,
     status TEXT NOT NULL DEFAULT 'Pending',
     CONSTRAINT bookings_pkey PRIMARY KEY (booking_id),
     CONSTRAINT bookings_fid_fkey FOREIGN KEY (fid) REFERENCES users (fid) ON DELETE CASCADE,
     CONSTRAINT bookings_fieldid_fkey FOREIGN KEY (fieldid) REFERENCES fields (fieldid) ON DELETE CASCADE
 );
 
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ;
 ALTER TABLE bookings ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Farmers can access own bookings" ON bookings;
@@ -133,6 +151,25 @@ DROP POLICY IF EXISTS "Allow all access on soil_health" ON soil_health;
 CREATE POLICY "Allow all access on soil_health" ON soil_health FOR ALL USING (true) WITH CHECK (true);
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON soil_health TO anon, authenticated;
+
+-- Private storage for uploaded soil reports; file access is limited to the field owner.
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('soil-reports', 'soil-reports', false)
+ON CONFLICT (id) DO UPDATE SET public = false;
+
+DROP POLICY IF EXISTS "Farmers can upload own soil reports" ON storage.objects;
+CREATE POLICY "Farmers can upload own soil reports"
+ON storage.objects FOR INSERT TO authenticated
+WITH CHECK (
+    bucket_id = 'soil-reports'
+    AND EXISTS (
+        SELECT 1
+        FROM public.fields f
+        JOIN public.users u ON u.fid = f.fid
+        WHERE f.fieldid::text = (storage.foldername(name))[1]
+          AND u.auth_id = auth.uid()
+    )
+);
 
 -- 5. TRIGGER: auto-update updated_at on users
 CREATE OR REPLACE FUNCTION update_updated_at_column()

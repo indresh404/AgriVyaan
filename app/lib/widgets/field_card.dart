@@ -9,11 +9,7 @@ class FieldCard extends StatelessWidget {
   final FarmField field;
   final VoidCallback onTap;
 
-  const FieldCard({
-    super.key,
-    required this.field,
-    required this.onTap,
-  });
+  const FieldCard({super.key, required this.field, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -35,12 +31,12 @@ class FieldCard extends StatelessWidget {
                 width: 56,
                 height: 56,
                 decoration: BoxDecoration(
-                  color: AppTheme.primaryGreenSurface,
+                  color: AppTheme.primaryBlueSurface,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Icon(
                   cropIcon(field.crop),
-                  color: AppTheme.primaryGreen,
+                  color: AppTheme.primaryBlue,
                   size: 28,
                 ),
               ),
@@ -93,7 +89,9 @@ class FieldCard extends StatelessWidget {
                         // Health badge
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 3),
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
                           decoration: BoxDecoration(
                             color: statusColor.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(8),
