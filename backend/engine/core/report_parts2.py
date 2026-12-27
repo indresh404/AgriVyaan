@@ -14,19 +14,30 @@ DIRECTION_BADGE = {"worse": "bad", "better": "ok", "same": "info", "not enough d
 # ---------------------------------------------------------------------------
 def change_html(change: Dict[str, Any], stage1: Dict[str, Any], records: Optional[Dict[str, Any]]) -> str:
     parts: List[str] = []
+    mem_view = (records or {}).get("memory_view") or {}
+    measured_cnt = int(mem_view.get("measured_scan_count") or 0)
     status = change.get("status")
-    parts.append(f'<p class="lead">Change is compared with the most recent earlier scan of this crop stored in <code>store/local.db</code>. '
-                 f'Result: {badge(esc(change.get("label", "not enough data")), "ok" if status == "ok" else "warn")}</p>')
-    if status != "ok":
-        parts.append(f'<div class="flag warn"><b>Not enough data.</b> {esc(change.get("reason", ""))}</div>')
+    can_trend = (status == "ok") and (change.get("previous_origin") == "captured") and measured_cnt >= 2
+
+    parts.append(
+        f'<p class="lead">Digital field memory separates <b>measured scans</b> (<code>origin: captured</code>) from '
+        f'<b>entered records</b> (<code>origin: entered</code>). Measured scans recorded: {measured_cnt}. '
+        f'Result: {badge(esc(change.get("label", "Fly the same crop again to see change")), "ok" if can_trend else "warn")}</p>'
+    )
+    if not can_trend:
+        parts.append(
+            '<div class="flag warn"><b>Fly the same crop again to see change.</b> '
+            + esc(change.get("reason", "Fewer than two measured scans (origin: captured) exist for this crop."))
+            + " Entered records below are shown for context only and never count toward change or <code>times_seen</code>.</div>"
+        )
     else:
         fld = change.get("field") or {}
         prev = change.get("previous_scan") or {}
         parts.append('<div class="grid cols-4">')
-        parts.append(stat("Previous scan", esc(prev.get("scan_id")), f'{esc(prev.get("origin", "entered"))} record · {fmt(fld.get("days_before"), 1)} days before'))
+        parts.append(stat("Previous measured scan", esc(prev.get("scan_id")), f'{esc(prev.get("origin", "captured"))} · {fmt(fld.get("days_before"), 1)} days before'))
         parts.append(stat("Green cover change", f'{fmt(fld.get("green_delta_pct"), 2)} pts', f'previous {fmt(fld.get("previous_green_pct"), 2)}% → current {fmt(fld.get("current_green_pct"), 2)}%'))
-        parts.append(stat("Weak area count", f'{esc(fld.get("previous_poor_area_count"))} → {esc(fld.get("current_poor_area_count"))}', "earlier record → current run"))
-        parts.append(stat("Weak area size change", f'{fmt(fld.get("poor_area_delta_m2"), 2)} m²', f'earlier {fmt(fld.get("previous_poor_area_total_m2"), 2)} m² → current {fmt(fld.get("current_poor_area_total_m2"), 2)} m²'))
+        parts.append(stat("Weak area count", f'{esc(fld.get("previous_poor_area_count"))} → {esc(fld.get("current_poor_area_count"))}', "previous → current measured"))
+        parts.append(stat("Weak area size change", f'{fmt(fld.get("poor_area_delta_m2"), 2)} m²', f'previous {fmt(fld.get("previous_poor_area_total_m2"), 2)} m² → current {fmt(fld.get("current_poor_area_total_m2"), 2)} m²'))
         parts.append("</div>")
         summ = change.get("summary") or {}
         parts.append(f'<p class="small">Zones worse: {esc(summ.get("worse", 0))} · same: {esc(summ.get("same", 0))} · better: {esc(summ.get("better", 0))} · '
@@ -34,31 +45,37 @@ def change_html(change: Dict[str, Any], stage1: Dict[str, Any], records: Optiona
         zrows = [[f'<b>{esc(z["zone_id"])}</b>', badge(esc(z.get("direction", "")), DIRECTION_BADGE.get(str(z.get("direction")), "")),
                   fmt(z.get("change_score"), 4), esc(z.get("change_confidence", "")), esc(z.get("reason", ""))] for z in (change.get("zones") or [])]
         parts.append(table(["Zone", "Direction", "Change score", "Confidence", "Reason"], zrows, num_cols=(2,)))
-        areas = change.get("areas") or {}
-        if areas:
-            parts.append('<p class="small">Weak areas versus the previous scan: ' + esc(", ".join(f"{k}: {v}" for k, v in areas.items())) + "</p>")
-        parts.append('<div class="flag info"><b>How to read this.</b> Earlier scans are entered records created by <code>records/prepare_records.py</code> '
-                     '(origin: entered), not scans measured by this engine. The comparison shows direction (better / same / worse) only, after removing the whole-crop change. '
-                     'It is not a measurement of spread or severity.</div>')
-    parts.append(f'<p class="small">{esc(change.get("note", ""))} Thresholds: {esc((change.get("thresholds") or {}).get("status", "STARTING VALUES"))}.</p>')
+        series = mem_view.get("green_series") or []
+        if len(series) >= 2:
+            parts.append(charts.line_chart(
+                [{"name": "Green cover %", "values": [s.get("green_pct") for s in series], "color": charts.GREEN}],
+                title="Green cover across measured scans", unit="%", labels=[str(s.get("flown_at") or "") for s in series],
+            ))
+        spot_upd = (records or {}).get("spot_memory_update") or {}
+        rec_zones = spot_upd.get("recovered_zones") or []
+        if rec_zones:
+            parts.append(f'<p class="small"><b>Recovered zones:</b> {esc(", ".join(rec_zones))}</p>')
+
+    # Separate panel for entered records
     if records and records.get("scans"):
         hist_rows = []
         for sc in records["scans"]:
             sm = sc.get("summary") or {}
             hist_rows.append([esc(sc.get("scan_id")), esc(sc.get("offset_days")), esc(str(sc.get("flown_at", ""))[:10]), esc(sm.get("green_pct")),
                               esc(sm.get("poor_area_count")), fmt(sm.get("poor_area_total_m2"), 2), badge("entered", "warn")])
-        parts.append("<h3>Entered earlier scan records</h3>")
-        parts.append(table(["Scan", "Days before survey", "Date", "Green %", "Weak areas", "Weak area m²", "Origin"], hist_rows, num_cols=(1, 3, 4, 5)))
+        parts.append("<h3>Entered earlier records (not measured scans)</h3>")
+        parts.append(table(["Record", "Days before survey", "Date", "Green %", "Weak areas", "Weak area m²", "Origin"], hist_rows, num_cols=(1, 3, 4, 5)))
     mem = (records or {}).get("memory") or []
     if mem:
         mrows = []
         for m in mem:
             pl = m.get("payload") or {}
+            orig = m.get("origin", "entered")
             what = pl.get("what") or pl.get("text") or pl.get("note") or pl.get("summary") or str({k: v for k, v in pl.items() if k in ("zone_id", "green_pct", "area_m2", "times_seen")})
-            mrows.append([esc(m.get("event_type")), esc(str(m.get("event_at", ""))[:10]), esc(what)[:160], esc(str(m.get("expires_at", ""))[:10]), badge("entered", "warn")])
+            mrows.append([esc(m.get("event_type")), esc(str(m.get("event_at", ""))[:10]), esc(m.get("times_seen") or 1) if orig == "captured" else "—", esc(what)[:160], esc(str(m.get("expires_at", ""))[:10]), badge(orig, "ok" if orig == "captured" else "warn")])
         parts.append("<h3>Crop memory (expires after 180 days)</h3>")
-        parts.append(table(["Kind", "Recorded", "What was recorded", "Expires", "Origin"], mrows))
-    return section("06", "change", "Change over time", "".join(parts))
+        parts.append(table(["Kind", "Recorded", "Times seen", "What was recorded", "Expires", "Origin"], mrows))
+    return section("06", "change", "Field memory & change over time", "".join(parts))
 
 
 # ---------------------------------------------------------------------------
@@ -102,14 +119,14 @@ def weather_html(weather: Dict[str, Any]) -> str:
     bal = weather.get("balance") or {}
     parts.append("<h3>Derived indicators</h3>")
     parts.append(table(["Indicator", "Value", "Rule (STARTING VALUE)"], [
-        ["Humid hours (RH ≥ " + fmt(ind.get("humid_threshold_pct"), 0) + "%) in last " + esc(ind.get("humid_window_hours", 72)) + " h", esc(ind.get("humid_hours_72h"))],
-        ["Rain last 7 days", fmt(ind.get("rain_7d_mm"), 2) + " mm"],
-        ["Forecast rain next 3 days", fmt(ind.get("forecast_rain_3d_mm"), 2) + " mm"],
-        ["Dry-spell days", f'{esc(ind.get("dry_spell_days"))} <span class="tiny">{esc(ind.get("dry_spell_rule", ""))}</span>'],
-        ["Frost flag (next 7 days)", esc(ind.get("frost_flag")) + f' <span class="tiny">min {fmt(ind.get("next7_min_c"), 1)} °C; {esc(ind.get("frost_days_next7", 0))} day(s)</span>'],
-        ["Heat flag (next 7 days)", esc(ind.get("heat_flag")) + f' <span class="tiny">max {fmt(ind.get("next7_max_c"), 1)} °C; {esc(ind.get("heat_days_next7", 0))} day(s)</span>'],
-        ["Water balance since last watering (rain − ET₀)", f'{fmt(bal.get("balance_mm"), 2)} mm <span class="tiny">rain {fmt(bal.get("rain_mm"), 2)} mm − ET₀ {fmt(bal.get("et0_mm"), 2)} mm over {esc(bal.get("hours"))} h</span>'],
-        ["Topsoil moisture (latest 24 h mean)", f'{fmt(weather.get("soil_moisture"), 4)} → <b>{esc(weather.get("soil_moisture_label", "unknown"))}</b> <span class="tiny">only likely dry / ok / likely wet</span>'],
+        ["Humid hours (RH ≥ " + fmt(ind.get("humid_threshold_pct"), 0) + "%) in last " + esc(ind.get("humid_window_hours", 72)) + " h", esc(ind.get("humid_hours_72h") if ind.get("humid_hours_72h") is not None else "unknown"), "RH ≥ humid_rh_pct"],
+        ["Rain last 7 days", (fmt(ind.get("rain_7d_mm"), 2) + " mm") if ind.get("rain_7d_mm") is not None else "unknown", "7-day sum"],
+        ["Forecast rain next 3 days", (fmt(ind.get("forecast_rain_3d_mm"), 2) + " mm") if ind.get("forecast_rain_3d_mm") is not None else "unknown", "3-day forecast sum"],
+        ["Dry-spell days", f'{esc(ind.get("dry_spell_days") if ind.get("dry_spell_days") is not None else "unknown")}', esc(ind.get("dry_spell_rule", "consecutive days < 1.0 mm"))],
+        ["Frost flag (next 7 days)", esc(ind.get("frost_flag") if ind.get("frost_flag") is not None else "unknown") + f' <span class="tiny">min {fmt(ind.get("next7_min_c"), 1)} °C; {esc(ind.get("frost_days_next7", 0))} day(s)</span>', "T ≤ frost_temp_c"],
+        ["Heat flag (next 7 days)", esc(ind.get("heat_flag") if ind.get("heat_flag") is not None else "unknown") + f' <span class="tiny">max {fmt(ind.get("next7_max_c"), 1)} °C; {esc(ind.get("heat_days_next7", 0))} day(s)</span>', "T ≥ heat_temp_c"],
+        ["Water balance since last watering (rain − ET₀)", f'{fmt(bal.get("balance_mm"), 2)} mm <span class="tiny">rain {fmt(bal.get("rain_mm"), 2)} mm − ET₀ {fmt(bal.get("et0_mm"), 2)} mm over {esc(bal.get("hours"))} h</span>', "rain − ET₀"],
+        ["Topsoil moisture (latest 24 h mean)", f'{fmt(weather.get("soil_moisture"), 4)} → <b>{esc(weather.get("soil_moisture_label", "unknown"))}</b> <span class="tiny">only likely dry / ok / likely wet</span>', "gridded model value"],
     ]))
     adv = weather.get("water_advice") or {}
     btn = {"Water now": "bad", "Wait": "warn", "Enough": "ok"}.get(str(adv.get("action")), "")
@@ -536,7 +553,7 @@ def ai_simulation_html(
                 "title": "1. Inputs & Georeference",
                 "what": "Reads full_crop image, close-ups, and crop.kml polygon; builds a local metre coordinate frame (origin at corner A).",
                 "formula": "Homography H maps image pixels to local metres; falls back to approximate rectangle if corners.json is absent.",
-                "measured": f"Mode: {s1.get('georef_mode', 'unknown')} · Position error: ±{fmt(s1.get('position_error_m'), 2)} m · Crop area: {fmt(s1.get('kml_area_m2'), 1)} m²",
+                "measured": f"Mode: {s1.get('georef_mode', 'unknown')} · Position error: ±{fmt(s1.get('position_error_m'), 2)} m · Crop area: {fmt(s1.get('crop_area_m2') or (stage1.get('kml') or {}).get('geodesic_area_m2'), 1)} m²",
             },
             {
                 "title": "2. Image Quality Gate",
@@ -578,19 +595,99 @@ def ai_simulation_html(
     }
     ai_json_str = _json.dumps(ai_payload, ensure_ascii=False).replace("</", "<\\/")
     parts.append(f'<script type="application/json" id="aisim-pipeline-data">{ai_json_str}</script>')
+    return section("10d", "ai-sim", "AI Process Graph", "".join(parts))
 
-    # 2. Live 12-Month Impact & Field Simulation
-    parts.append('<h3>2. Live 12-Month Field &amp; Impact Simulation <span class="badge warn">simulated projections, not field results</span></h3>')
-    parts.append('<div id="aisim-controls" class="fusion-whatif"></div>')
-    parts.append('<div id="aisim-kpis" class="grid cols-4" style="margin-top:12px"></div>')
-    parts.append('<div id="aisim-charts" class="grid cols-2" style="margin-top:12px"></div>')
+
+def flight_plan_html(flight_plan: Optional[Dict[str, Any]]) -> str:
+    """Section: Smart battery flight plan (estimate only)."""
+    fp = flight_plan or {}
+    flights = fp.get("flights") or []
+    pending = fp.get("pending_spots") or []
+    assump = fp.get("assumptions") or {}
+    parts: List[str] = [
+        f'<div class="flag warn"><b>Estimate only — not flown or tested.</b> {esc(fp.get("warning", "Usable flight time is an unmeasured ESTIMATE until timed with the real payload."))}</div>',
+        '<p class="small">Assumptions (STARTING VALUES / ESTIMATES): '
+        f'usable flight time <b>{esc(assump.get("usable_flight_minutes", 4.5))} min</b> (ESTIMATE), '
+        f'cruise speed {esc(assump.get("cruise_speed_mps", 4.0))} m/s, '
+        f'hover/spot {esc(assump.get("hover_seconds_per_spot", 18.0))} s, '
+        f'return reserve {fmt(float(assump.get("return_reserve_pct", 0.30)) * 100.0, 0)}%, '
+        f'batteries {esc(assump.get("num_batteries", 2))}.</p>',
+    ]
+    if flights:
+        rows = [
+            [
+                f'Battery {esc(fl.get("battery"))}',
+                ", ".join(f'{sp.get("area_id")} ({sp.get("zone_id")})' for sp in (fl.get("spots") or [])) or "none",
+                f'{fmt(fl.get("travel_distance_m"), 1)} m',
+                f'{fmt(fl.get("estimated_time_s"), 1)} s / {fmt(fl.get("budget_s"), 1)} s',
+                f'{fmt(fl.get("margin_s"), 1)} s',
+            ]
+            for fl in flights
+        ]
+        parts.append(table(["Flight", "Spot order", "Distance", "Est. time / Budget", "Reserve margin"], rows))
+    else:
+        parts.append('<p class="small">No inspection spots scheduled.</p>')
+    if pending:
+        parts.append('<p class="small"><b>Pending for next flight:</b> ' + esc(", ".join(f'{p.get("area_id")} ({p.get("zone_id")})' for p in pending)) + "</p>")
+    parts.append('<p class="tiny muted">Exports: <code>flight_plan.csv</code> and <code>flight_plan.waypoints</code> (marked NOT FLOWN OR TESTED). The planner never controls a drone.</p>')
+    return section("08b", "flight-plan", "Flight plan (estimate)", "".join(parts), badge("ESTIMATE", "warn"))
+
+
+def audit_and_sync_html(audit_data: Optional[Dict[str, Any]], sync_status: Optional[Dict[str, Any]]) -> str:
+    """Sections: Tamper-evident audit trail & offline sync queue status."""
+    aud = audit_data or {}
+    chain = aud.get("chain") or {}
+    events = aud.get("events") or []
+    intact = bool(chain.get("intact", True))
+    chain_lbl = chain.get("status_label") or ("chain intact" if intact else "broken")
+    parts: List[str] = [
+        f'<p class="lead">Audit hash chain: {badge(esc(chain_lbl), "ok" if intact else "bad")} · '
+        f'{esc(chain.get("total_events", len(events)))} event(s) · '
+        '<a href="audit.json" download="audit.json">Download audit.json</a></p>',
+        '<p class="small">Local actor names and roles are self-declared until cloud backend login binds events to real user IDs.</p>',
+    ]
+    if events:
+        erows = [
+            [
+                esc(str(e.get("ts", ""))[:19]).replace("T", " "),
+                f'{esc(e.get("actor_name"))} ({esc(e.get("actor_role"))})',
+                esc(e.get("action")),
+                f'{esc(e.get("entity"))}:{esc(e.get("entity_id"))}',
+                f'<code>{esc(str(e.get("hash", ""))[:12])}…</code>',
+            ]
+            for e in events[-20:]
+        ]
+        parts.append(table(["Time (UTC)", "Actor", "Action", "Entity", "Hash"], erows))
+
+    ss = sync_status or {}
+    parts.append("<h3>Offline sync queue status</h3>")
     parts.append(
-        '<div class="flag info" style="margin-top:10px"><b>Simulation assumptions:</b> '
-        'Same seeded conditions compare Traditional manual scouting vs AgriVyaan drone scan + targeted operator verification. '
-        'Includes missed detections, battery capacity limits, and operational cost. Projections only, not measured field outcomes.</div>'
+        '<div class="grid cols-4">'
+        + stat("Pending", esc(ss.get("pending", 0)), "queued in outbox")
+        + stat("Sent", esc(ss.get("sent", 0)), "acknowledged")
+        + stat("Failed", esc(ss.get("failed", 0)), "waiting backoff")
+        + stat("Backend endpoint", "Not connected yet", "tested against local test double")
+        + "</div>"
     )
+    return section("10e", "audit-sync", "Audit trail & sync status", "".join(parts), badge("HASH-CHAINED", "ok" if intact else "bad"))
 
-    return section("10d", "ai-sim", "AI Process Graph & Live Simulation", "".join(parts))
+
+def appendix_business_html() -> str:
+    """Appendix: What-if business model (assumptions), moved out of the main AI section."""
+    parts: List[str] = [
+        '<p class="lead">Interactive 12-month what-if simulation. Every number below is an unvalidated assumption, not a measured field outcome.</p>',
+        '<div id="aisim-controls" class="fusion-whatif"></div>',
+        '<div id="aisim-kpis" class="grid cols-4" style="margin-top:12px"></div>',
+        '<div id="aisim-charts" class="grid cols-2" style="margin-top:12px"></div>',
+        '<div class="flag warn" style="margin-top:10px"><b>Every assumption listed:</b> '
+        '<ul>'
+        '<li>Same seeded conditions compare Traditional manual scouting vs AgriVyaan drone scan + targeted operator verification.</li>'
+        '<li>Scouting cadence, missed-detection rate, and treatment timing are illustrative what-if sliders, not field trials.</li>'
+        '<li>Battery capacity limit uses the unmeasured ESTIMATE until real payload flight time is timed.</li>'
+        '<li>Operational cost, crop value, and savings figures are unverified estimates for planning only; no yield or profit is claimed for this survey.</li>'
+        '</ul></div>',
+    ]
+    return section("A1", "appendix-business", "Appendix: What-if business model (assumptions)", "".join(parts), badge("ASSUMPTIONS ONLY", "warn"))
 
 
 # ---------------------------------------------------------------------------
@@ -688,6 +785,14 @@ def sources_html(run: Dict[str, Any], health: Dict[str, Any], weather: Dict[str,
     lim.extend(stage1.get("limitations") or [])
     lim.extend(stage2.get("limitations") or [])
     lim.extend(run.get("limitations") or [])
+    parts.append("<h3>Data architecture (three layers)</h3>")
+    parts.append(
+        '<div class="grid cols-3">'
+        '<div class="stat"><div class="k">1. Local Engine (Offline)</div><div class="s">SQLite <code>store/local.db</code> (mirrored + verifications, audit_events, outbox, file_map) and <code>outputs/&lt;run_id&gt;/</code>.</div></div>'
+        '<div class="stat"><div class="k">2. Cloud Postgres (Shared truth)</div><div class="s">Mirrored tables (crops, scans, findings, crop_memory, soil_health, reports) synced idempotently via UUIDs.</div></div>'
+        '<div class="stat"><div class="k">3. Cloud Storage (Private buckets)</div><div class="s"><code>scan-images</code>, <code>proofs</code>, <code>soil-cards</code>, <code>report-files</code>, <code>models</code> at <code>&lt;user_id&gt;/&lt;crop_id&gt;/&lt;scan_id&gt;/&lt;file&gt;</code>.</div></div>'
+        '</div>'
+    )
     parts.append("<h3>Limitations</h3><ul class=\"clean\">")
     for x in lim:
         parts.append(f"<li>{esc(x)}</li>")

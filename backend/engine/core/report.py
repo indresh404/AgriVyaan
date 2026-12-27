@@ -153,11 +153,13 @@ def render_report(cfg, run_dir: Path) -> str:
 
     existing_metrics, new_metrics = load_metric_files(cfg)
 
-    header = p1.header_html(run, stage1, weather, health)
+    verifications = read_json(run_dir / "verifications.json", {}) or {}
+    explain_data = read_json(run_dir / "explain.json", {}) or {}
+    header = p1.header_html(run, stage1, weather, health, verifications=verifications)
     glance = p1.glance_html(run, stage1, stage2, weather, health, change, soil_card)
     timeline = p1.timeline_html(run)
     stage1_sec = p1.stage1_html(stage1, stage1.get("images") or {})
-    insp_sec = rsec.inspection_plan_html(inspection, stage1)
+    insp_sec = rsec.inspection_plan_html(inspection, stage1, verifications=verifications, explain=explain_data)
     dryness_sec = rsec.surface_dryness_html(dryness, dfusion, calibration, modes)
     cropmap = p1.crop_map_html(stage1, stage2)
     guide_obj = dict(guide) if isinstance(guide, dict) else {}
@@ -197,6 +199,11 @@ def render_report(cfg, run_dir: Path) -> str:
             cpath = uav_eval_dir / f"{cname}.png"
             if cpath.is_file():
                 uav_charts[cname] = "data:image/png;base64," + _b64.b64encode(cpath.read_bytes()).decode("ascii")
+    ver_items = verifications.get("items") or {}
+    for cu in stage2.get("closeups") or []:
+        cid = str(cu.get("closeup_id") or "")
+        if cid and f"closeup:{cid}" in ver_items:
+            cu["_verification"] = ver_items[f"closeup:{cid}"]
     stage2_sec = p1.stage2_html(stage2, stage1)
     ai_leaf_sec = p1.ai_leaf_disease_html(
         stage2,
@@ -213,7 +220,12 @@ def render_report(cfg, run_dir: Path) -> str:
     actions_sec = p2.actions_html(health)
     compare_sec = p2.compare_html(modes_compact.get("compare") or {})
     fusion_sec = p2.fusion_html(fusion, weather, soil_card, change, stage2, modes_compact.get("compare") or {}, env_risk_data=env_risk_data)
+    flight_plan = read_json(run_dir / "flight_plan.json", {}) or {}
+    audit_data = read_json(run_dir / "audit.json", {}) or {}
+    flight_plan_sec = p2.flight_plan_html(flight_plan)
+    audit_sync_sec = p2.audit_and_sync_html(audit_data, run.get("sync_status"))
     ai_sim_sec = p2.ai_simulation_html(run, stage1, stage2, weather, fusion, causes)
+    appendix_biz_sec = p2.appendix_business_html()
     models_sec = p2.models_html(models if isinstance(models, list) else [], existing_metrics, new_metrics)
     sources_sec = p2.sources_html(run, health, weather, stage1, stage2, change, guide if isinstance(guide, dict) else None)
 
@@ -249,9 +261,12 @@ def render_report(cfg, run_dir: Path) -> str:
         "{{ACTIONS}}": actions_sec,
         "{{COMPARE}}": compare_sec,
         "{{FUSION}}": fusion_sec,
+        "{{FLIGHT_PLAN}}": flight_plan_sec,
         "{{AI_SIM}}": ai_sim_sec,
+        "{{AUDIT_SYNC}}": audit_sync_sec,
         "{{MODELS}}": models_sec,
         "{{SOURCES}}": sources_sec,
+        "{{APPENDIX_BUSINESS}}": appendix_biz_sec,
         "{{FOOT}}": p1.esc(foot),
         "{{MODES_JSON}}": modes_json_str,
     }

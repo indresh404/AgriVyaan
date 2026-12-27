@@ -49,12 +49,9 @@ def _class_shares_over_plant(labels: np.ndarray, plant: np.ndarray) -> Dict[str,
 def assess_closeup_soil_condition(img_bgr: np.ndarray, plant: np.ndarray, labels: np.ndarray) -> Dict[str, Any]:
     """Estimate visible bare-soil surface condition in a close-up frame (uncalibrated visual cue)."""
     total_px = max(1, int(plant.size))
+    # Soil must come from the HSV soil class (with shadow already excluded by classify_hsv).
     soil_mask = (~plant) & (labels == veg.SOIL)
     soil_px = int(np.count_nonzero(soil_mask))
-    if soil_px < int(0.03 * total_px):
-        # Fall back to all non-plant pixels if HSV soil class is narrow
-        soil_mask = ~plant
-        soil_px = int(np.count_nonzero(soil_mask))
     soil_share_pct = round(float(soil_px / total_px * 100.0), 2)
 
     if soil_share_pct < 5.0 or soil_px < 100:
@@ -128,29 +125,29 @@ def build_evidence(cfg, quality: Dict[str, Any], classes_pct: Dict[str, float], 
         model_positive = max(positive_probs, default=0.0) >= model_t or float(model_res.get("positive_share", 0.0)) >= model_t
 
     if affected >= strong_t and quality.get("passed") and model_positive:
-        sure = "strong"
+        sure = "clear difference"
     elif affected >= some_t and quality.get("passed"):
         sure = "some"
     else:
         sure = "weak"
     sure_rule = (
         f"some: quality gate passed and visible affected area >= {some_t}% of plant pixels; "
-        f"strong: also >= {strong_t}% and an enabled model's positive share >= {model_t}; otherwise weak. "
+        f"clear difference: also >= {strong_t}% and an enabled model's positive share >= {model_t}; otherwise weak. "
         f"How much: trace < {trace}%, small < {small}%, medium < {medium}%, large >= {medium}%; none when no spots were found. Pixel shares under {trace}% are trace."
     )
 
     if count > 0:
         what = (
             f"{count} brown or dark region(s) inside the plant area, covering {affected:.2f}% of visible plant pixels. "
-            "This is a possible blight-compatible pattern, not a diagnosis."
+            "Dark spots (not identified), not a diagnosis."
         )
     else:
-        what = "No clear brown or dark spots inside the plant area in this photo. No blight-compatible pattern seen in this frame; this does not rule it out."
+        what = "No clear brown or dark spots inside the plant area in this photo. No dark spots (not identified) seen in this frame; this does not rule it out."
 
     causes: List[Dict[str, str]] = []
     if count > 0 and affected >= trace:
         causes.append({
-            "label": "Possible blight-compatible leaf pattern (not a diagnosis)",
+            "label": "Dark spots (not identified; not a diagnosis)",
             "evidence": f"{count} brown or dark spot(s), {affected:.2f}% of visible plant pixels; brown class {classes_pct.get('brown_pct', 0.0):.1f}% of plant pixels.",
             "what_would_confirm": "Close inspection by an operator or agronomist and a lab test.",
         })
@@ -166,6 +163,10 @@ def build_evidence(cfg, quality: Dict[str, Any], classes_pct: Dict[str, float], 
         "what_would_confirm": "An operator or expert visits the spot and records what they see.",
     })
 
+    spot_rule_positive = (count > 0 and affected >= trace)
+    hint_disagreement = (model_res is not None) and (spot_rule_positive != model_positive)
+    needs_text = "needs a person to check (spot rules and model hint disagree)" if hint_disagreement else "needs an operator or expert check"
+
     return {
         "what_we_saw": what,
         "sure": sure,
@@ -173,7 +174,9 @@ def build_evidence(cfg, quality: Dict[str, Any], classes_pct: Dict[str, float], 
         "how_much": how_much,
         "affected_share_pct": round(affected, 3),
         "possible_causes": causes,
-        "needs": "needs an operator or expert check",
+        "needs": needs_text,
+        "hint_disagreement": hint_disagreement,
+        "model_hint_label": "model hint, public leaf data, not validated on this survey",
         "model_used": model_res is not None,
         "not_validated_on_survey": True,
     }

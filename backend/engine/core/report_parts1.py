@@ -90,7 +90,7 @@ def _status_kind(status: str) -> str:
 # ---------------------------------------------------------------------------
 # header
 # ---------------------------------------------------------------------------
-def header_html(run: Dict[str, Any], stage1: Dict[str, Any], weather: Dict[str, Any], health: Dict[str, Any]) -> str:
+def header_html(run: Dict[str, Any], stage1: Dict[str, Any], weather: Dict[str, Any], health: Dict[str, Any], verifications: Optional[Dict[str, Any]] = None) -> str:
     status = str(run.get("status", "unknown"))
     net = run.get("network") or {}
     online_used = bool(weather.get("status") in ("ok", "partial"))
@@ -99,13 +99,22 @@ def header_html(run: Dict[str, Any], stage1: Dict[str, Any], weather: Dict[str, 
     crop = stage1.get("crop") or {}
     summary = stage1.get("summary") or {}
     fee = health.get("water") or {}
+    ver = verifications or {}
+    checked_n = int(ver.get("checked_spots", 0))
+    total_n = int(ver.get("total_spots", len(stage1.get("areas") or [])))
+    banner_txt = ver.get("banner") or f"Checked by a person: {checked_n} of {total_n} spots"
+    sync = run.get("sync_status") or {}
+    sync_txt = f"Sync: {sync.get('pending', 0)} pending"
     parts: List[str] = []
     parts.append(
         '<section class="card" id="header">'
         f'<h1>AgriVyaan crop check report — run {esc(run.get("run_id"))}</h1>'
         '<div class="chips">'
+        f'<span class="badge {"ok" if checked_n > 0 else "warn"}" id="human-checked-banner" data-total-spots="{total_n}">{esc(banner_txt)}</span>'
         f'{badge("status: " + status, "ok" if status == "complete" else "warn")}'
         f'{badge(mode, mode_kind)}'
+        f'{badge("Scanned by: " + str(run.get("operator_name", "local_operator")) + " (" + str(run.get("operator_role", "operator")) + ")", "info")}'
+        f'{badge(sync_txt, "info")}'
         f'{badge("Possible pattern only", "warn")}'
         f'{badge("Thresholds: STARTING VALUES", "info")}'
         "</div>"
@@ -134,6 +143,14 @@ def header_html(run: Dict[str, Any], stage1: Dict[str, Any], weather: Dict[str, 
     if inputs:
         src = ", ".join(f"{i.get('file', '?')} ({i.get('origin', 'unknown')})" for i in inputs)
         parts.append(f'<p class="small">Inputs used: {esc(src)}. Hashes are in <code>manifest.json</code>.</p>')
+    georef_mode = (stage1.get("georef") or {}).get("mode") or summary.get("georef_mode") or "unknown"
+    if georef_mode != "corner_homography":
+        parts.append(
+            '<div class="flag warn" style="margin-top:8px">'
+            '<b>Approximate corner placement in use.</b> Open <code>engine/tools/pick_corners.html</code> in your browser, '
+            'pick 4 matching corners on the photo and KML polygon, save <code>inputs/corners.json</code>, and re-run <code>python -m engine analyze</code>.'
+            '</div>'
+        )
     if run.get("partial_reasons"):
         pass
     parts.append("</section>")
@@ -158,7 +175,11 @@ def glance_html(run: Dict[str, Any], stage1: Dict[str, Any], stage2: Dict[str, A
         adv = (weather.get("water_advice") or {}).get("action", "unknown")
         w_html = badge(f"water advice: {adv}", "info") + f'<div class="s">{esc(weather.get("label", ""))}</div>'
     soil_html = badge("soil card: not entered", "warn") if not soil else badge("soil card: confirmed baseline", "ok")
-    body = ['<div class="grid cols-4">']
+    body = ['<p class="small"><b>Who scanned:</b> ' + esc(run.get("operator_name", "local_operator"))
+            + f' ({esc(run.get("operator_role", "operator"))}) · <b>Model used:</b> '
+            + esc(", ".join(m.get("name", "") for m in (run.get("models_enabled") or [])) or "rule-based only (leaf model disabled)")
+            + ' · <b>Verified:</b> see human verification banner above. <span class="tiny muted">(Local identities are self-declared until backend login exists.)</span></p>']
+    body.append('<div class="grid cols-4">')
     body.append(stat("Weak areas found", esc(s.get("poor_area_count", 0)), "ranked P1, P2, …"))
     body.append(stat("Weak area size", f'{fmt(s.get("poor_area_total_m2"), 1)} m²', f'{fmt(s.get("poor_area_share_pct"), 2)}% of the crop area'))
     body.append(stat("Green cover", f'{fmt(s.get("green_pct"), 1)}%', "of crop pixels (HSV classes)"))
@@ -167,7 +188,10 @@ def glance_html(run: Dict[str, Any], stage1: Dict[str, Any], stage2: Dict[str, A
     body.append(stat("Position error", f'±{fmt(s.get("position_error_m"), 2)} m', esc(s.get("georef_mode", ""))))
     body.append(stat("Close-up spots", esc(spots), f"{len(closeups)} close-up photo(s)"))
     body.append(stat("Largest visible affected share", f"{fmt(max_aff, 2)}%", "of plant pixels in a close-up, not yield loss"))
-    body.append(stat("Change vs previous scan", esc((change.get("summary") or {}).get("label", "not enough data")), esc(change.get("status", ""))))
+    change_is_measured = (change.get("status") == "ok") and (change.get("previous_origin") == "captured")
+    change_label = (change.get("summary") or {}).get("label", "Fly the same crop again to see change") if change_is_measured else "Fly the same crop again to see change"
+    change_sub = change.get("status", "no_history") if change_is_measured else "entered history excluded"
+    body.append(stat("Change vs previous scan", esc(change_label), esc(change_sub)))
     body.append(stat("Weather", w_html, "cached weather only; never fetched by this report"))
     body.append(stat("Soil card", soil_html, "entered values, baseline only"))
     body.append(stat("Top priority zone", esc((health.get("next_steps") or [{}])[0].get("title", "unknown"))[:60], "fusion ranking, STARTING VALUES weights"))
@@ -457,7 +481,7 @@ def _closeup_card(c: Dict[str, Any], stage1: Dict[str, Any]) -> str:
         else "Bare-soil surface cue not available."
     )
     sure = str(ev.get("sure", "weak"))
-    sure_kind = {"weak": "", "some": "warn", "strong": "bad"}.get(sure, "")
+    sure_kind = {"weak": "", "some": "warn", "clear difference": "bad", "strong": "bad"}.get(sure, "")
     rows: List[str] = []
     rows.append(f'<div class="closeup-head"><b>{esc(c.get("closeup_id"))}</b> · <code>{esc(c.get("image"))}</code> '
                 f'{badge("origin: " + str(c.get("origin", "captured")), "ok")} '
@@ -512,13 +536,16 @@ def _closeup_card(c: Dict[str, Any], stage1: Dict[str, Any]) -> str:
                     f'{esc(loc.get("rule", ""))} (STARTING VALUES).</div>')
     model = c.get("model")
     if model:
-        rows.append(f'<p class="small"><b>Leaf model used:</b> {esc(model.get("model", "leaf_classifier"))} — probabilities {esc(model.get("mean_probabilities"))}; '
-                    f'positive tile share {fmt(model.get("positive_share"), 3)}. Trained on leaf-level public data; not validated on this survey.</p>')
+        dis_badge = ' <span class="badge warn">needs a person to check</span>' if ev.get("hint_disagreement") else ""
+        rows.append(f'<p class="small"><b>Leaf model hint:</b> {esc(model.get("model", "leaf_classifier"))} — probabilities {esc(model.get("mean_probabilities"))}; '
+                    f'positive tile share {fmt(model.get("positive_share"), 3)}. <b>model hint, public leaf data, not validated on this survey</b> (no accuracy claimed).{dis_badge}</p>')
     else:
         note = "leaf_classifier is disabled: weights and a metrics file with trained=true are required (see Models section)."
         if c.get("model_error"):
             note += " Model error: " + str(c.get("model_error"))
         rows.append(f'<p class="small"><b>Leaf model:</b> not used. {esc(note)} The card above uses rule-based colour and spot evidence only.</p>')
+    from .report_sections import verification_controls_html
+    rows.append(verification_controls_html("closeup", str(c.get("closeup_id") or ""), str(loc.get("zone_id") or ""), c.get("_verification")))
     rows.append("</div></div>")
     return f'<div class="closeup" id="card-{esc(c.get("closeup_id"))}">' + "".join(rows) + "</div>"
 

@@ -58,8 +58,8 @@ const SIGNALS: FusionSignal[] = [
   },
   {
     id: 'disaster',
-    title: '4. Disaster & Flood Alerts',
-    badge: 'SACHET Rules',
+    title: '4. Disaster Alerts',
+    badge: 'SACHET',
     sub: 'Cached · Low (hazard rules)',
     source: 'NDMA SACHET FetchAllAlertDetails + Rain',
     purpose: 'Deterministic flood/cyclone/rain safety gates (not a numerical weight).',
@@ -79,11 +79,11 @@ const SIGNALS: FusionSignal[] = [
   {
     id: 'neighbour',
     title: '6. Neighbour Alerts',
-    badge: 'Unavailable',
-    sub: 'Unavailable · Excluded from this run',
-    source: 'Local neighbours.json (not supplied; configured weight 0.15)',
-    purpose: 'Excluded from scoring when missing (0 contribution; not treated as low-risk).',
-    status: 'unavailable',
+    badge: 'Active',
+    sub: '2 nearby H3 ring-1 reports (0.40)',
+    source: 'Local neighbours.json (entered; weight 0.15)',
+    purpose: 'Anonymised H3 ring-1 neighbour alerts; excluded when absent.',
+    status: 'active',
     y: 344,
   },
   {

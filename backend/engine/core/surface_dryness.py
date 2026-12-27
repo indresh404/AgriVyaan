@@ -83,7 +83,7 @@ def _confidence_label(score: float, calibrated: bool) -> Tuple[float, str]:
     if not calibrated:
         return capped, ("some" if capped >= 0.40 else "weak")
     if capped >= 0.75:
-        return capped, "strong"
+        return capped, "clear difference"
     if capped >= 0.40:
         return capped, "some"
     return capped, "weak"
@@ -166,6 +166,7 @@ def analyze_surface_dryness(
     bgr: np.ndarray,
     *,
     plant_mask: Optional[np.ndarray] = None,
+    hsv_labels: Optional[np.ndarray] = None,
     polygon_mask: Optional[np.ndarray] = None,
     valid_mask: Optional[np.ndarray] = None,
     cells_info: Optional[Dict[str, Any]] = None,
@@ -177,6 +178,8 @@ def analyze_surface_dryness(
     prefix: str = "surface_dryness",
 ) -> Dict[str, Any]:
     """Compute surface dryness per cell, per zone, and for the whole crop."""
+    from .vegetation import SOIL, classify_hsv
+
     scfg = cfg.section("surface_dryness")
     exg_floor = float(scfg.get("exg_floor", 0.08))
     shadow_v = int(scfg.get("shadow_v", 18))
@@ -199,11 +202,13 @@ def analyze_surface_dryness(
     crop_px = int(np.count_nonzero(crop_valid))
 
     plant = exg_plant_mask(bgr, floor=exg_floor) if plant_mask is None else plant_mask.astype(bool)
+    labels = classify_hsv(bgr, cfg) if hsv_labels is None else hsv_labels
     lab = cv2.cvtColor(bgr, cv2.COLOR_BGR2LAB)
     L = lab[..., 0].astype(np.float32)
     V = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)[..., 2]
 
-    soil = crop_valid & (~plant) & (V >= shadow_v)
+    # Soil must come from the HSV soil class (with the shadow mask), not from "not plant".
+    soil = crop_valid & (labels == SOIL) & (~plant) & (V >= shadow_v)
     soil_px = int(np.count_nonzero(soil))
     soil_visible_share = round(float(soil_px / max(1, crop_px)), 4)
 

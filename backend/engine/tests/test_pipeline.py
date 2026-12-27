@@ -168,8 +168,9 @@ def test_offline_analyze_network_disabled(tmp_path, synthetic_cfg, synthetic_inp
     causes = json.loads((run_dir / "causes.json").read_text(encoding="utf-8"))
     assert causes["agronomist_reviewed"] is False
     change = json.loads((run_dir / "change.json").read_text(encoding="utf-8"))
-    assert change["status"] == "ok"
-    assert change["previous_scan"]["scan_id"] == "hist_crop_a_7d"
+    # Entered records (prepare_records.py) must not count as measured change.
+    assert change["status"] == "no_history"
+    assert change["previous_scan"] is None
 
     # Run bookkeeping: timings, slow steps, index, DB rows.
     assert run["timings"] and all("duration_s" in t and "step" in t for t in run["timings"])

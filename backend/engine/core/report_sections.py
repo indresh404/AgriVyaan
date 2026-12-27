@@ -70,7 +70,90 @@ def _dl_histogram_svg(hist: Dict[str, Any]) -> str:
     )
 
 
-def inspection_plan_html(inspection: Dict[str, Any], stage1: Dict[str, Any]) -> str:
+def verification_controls_html(
+    target_type: str,
+    target_id: str,
+    zone_id: str = "",
+    decision: Optional[Dict[str, Any]] = None,
+) -> str:
+    """Render Accept / Reject (reason) / Ask expert / Undo controls for a spot or close-up."""
+    d = decision or {}
+    st = str(d.get("operator_status") or "pending")
+    reason = str(d.get("reject_reason") or "")
+    note = str(d.get("note") or "")
+    badge_cls = {
+        "accepted_possible": "ok",
+        "expert_confirmed": "ok",
+        "rejected": "bad",
+        "needs_expert": "warn",
+    }.get(st, "")
+    reasons_opts = "".join(
+        f'<option value="{_esc(r)}"{" selected" if r == reason else ""}>{_esc(r)}</option>'
+        for r in ("shadow", "soil", "healthy leaf", "water", "path or object", "other")
+    )
+    return (
+        f'<div class="verify-box" data-verify-box data-target-type="{_esc(target_type)}" '
+        f'data-target-id="{_esc(target_id)}" data-zone-id="{_esc(zone_id)}" data-status="{_esc(st)}">'
+        f'<div class="verify-head">'
+        f'<span class="badge {badge_cls}" data-verify-badge>Status: {_esc(st)}</span>'
+        f'<span class="tiny muted" data-verify-sync></span>'
+        f'</div>'
+        f'<div class="verify-actions no-print">'
+        f'<button type="button" class="btn btn-sm" data-verify-action="accepted_possible">Accept as possible</button>'
+        f'<select class="verify-reason" aria-label="Reject reason" data-verify-reason>{reasons_opts}</select>'
+        f'<button type="button" class="btn btn-sm" data-verify-action="rejected">Reject</button>'
+        f'<button type="button" class="btn btn-sm" data-verify-action="needs_expert">Ask for expert</button>'
+        f'<input type="text" class="verify-note" aria-label="Note (optional)" title="Note (optional)" value="{_esc(note)}" data-verify-note>'
+        f'<button type="button" class="btn btn-sm" data-verify-action="pending">Undo</button>'
+        f'</div>'
+        f'</div>'
+    )
+
+
+def _why_flagged_html(exp: Optional[Dict[str, Any]]) -> str:
+    if not exp:
+        return ""
+    ind_rows = "".join(
+        f'<tr><td>{_esc(r.get("name"))}</td><td>{_esc(r.get("spot_value"))}</td>'
+        f'<td>{_esc(r.get("crop_median"))}</td><td>{_esc(r.get("threshold"))}</td>'
+        f'<td><span class="badge {"ok" if r.get("passed") else "warn"}">{"ok" if r.get("passed") else "below"}</span></td></tr>'
+        for r in (exp.get("indicators") or [])
+    )
+    contrib_bars = "".join(
+        f'<div class="fbar-row" style="opacity:{"1" if c.get("available") else "0.45"}">'
+        f'<strong>{_esc(c.get("input"))}</strong>'
+        f'<div class="fbar-track"><div class="fbar-seg fbar-anom" style="width:{min(100.0, max(0.0, float(c.get("contribution") or 0)*100.0)):.1f}%"></div></div>'
+        f'<span>{float(c.get("contribution") or 0):+.3f}</span>'
+        f'<small class="muted">w={_esc(c.get("weight"))} · {_esc(c.get("freshness"))}</small></div>'
+        for c in (exp.get("contributions") or [])
+    )
+    cf = exp.get("counterfactual") or {}
+    nbrs = ", ".join(
+        f'{_esc(n.get("zone_id"))} (score {_esc(n.get("priority"))}, green {_esc(n.get("green_pct"))}%)'
+        for n in (exp.get("why_not_neighbours") or [])
+    ) or "none"
+    conf = exp.get("confidence") or {}
+    return (
+        f'<details class="why-flagged"><summary><strong>Why was this flagged?</strong> (triage score {_esc(exp.get("triage_score"))})</summary>'
+        f'<div class="why-body">'
+        f'<table><thead><tr><th>Indicator</th><th>Spot</th><th>Crop median</th><th>Rule</th><th>Check</th></tr></thead><tbody>{ind_rows}</tbody></table>'
+        f'<div class="fusion-bars" style="margin:8px 0">{contrib_bars}</div>'
+        f'<p class="tiny"><strong>Rule fired:</strong> {_esc(exp.get("rule_fired"))}</p>'
+        f'<p class="tiny"><strong>Counterfactual:</strong> {_esc(cf.get("text"))}</p>'
+        f'<p class="tiny"><strong>Why not neighbours:</strong> {nbrs}</p>'
+        f'<p class="tiny"><strong>Confidence parts:</strong> valid_fraction={_esc(conf.get("valid_fraction"))}, '
+        f'blur={_esc(conf.get("blur_score"))}, pos_error=±{_esc(conf.get("position_error_m"))} m. '
+        f'{_esc(conf.get("confirm_or_reject"))}</p>'
+        f'</div></details>'
+    )
+
+
+def inspection_plan_html(
+    inspection: Dict[str, Any],
+    stage1: Dict[str, Any],
+    verifications: Optional[Dict[str, Any]] = None,
+    explain: Optional[Dict[str, Any]] = None,
+) -> str:
     spots = inspection.get("spots") or []
     excluded = inspection.get("excluded") or []
     walk = inspection.get("walk_order") or {}
@@ -110,8 +193,11 @@ def inspection_plan_html(inspection: Dict[str, Any], stage1: Dict[str, Any]) -> 
         for st in steps
     ) or '<tr><td colspan="5">No spots to walk.</td></tr>'
 
+    ver_items = (verifications or {}).get("items") or {}
+    exp_spots = (explain or {}).get("spots") or {}
+    how_to_read = (explain or {}).get("how_to_read") or ""
     cards = "".join(
-        f'<div class="spot-card">'
+        f'<div class="spot-card" data-spot-card="{_esc(s["area_id"])}">'
         f'<h4>Spot #{s["spot_number"]} · {_esc(s["area_id"])} (Zone {_esc(s["zone_id"])}) '
         f'<span class="badge">{_esc(s["sure"])}</span></h4>'
         f'<p><strong>Position:</strong> x={s["x_m"]} m, y={s["y_m"]} m (±{_esc(s.get("position_error_m"))} m) · Area {s["area_m2"]} m²</p>'
@@ -122,7 +208,9 @@ def inspection_plan_html(inspection: Dict[str, Any], stage1: Dict[str, Any]) -> 
         f'<p><strong>Water card:</strong> {_esc((s.get("water_card") or {}).get("card_label", "Not enough information"))} '
         f'<small>({_esc((s.get("water_card") or {}).get("reason", ""))})</small></p>'
         f'<p class="tiny muted">Rule: {_esc(s.get("sure_rule"))}</p>'
-        f'</div>'
+        + _why_flagged_html(exp_spots.get(str(s["area_id"])))
+        + verification_controls_html("spot", str(s["area_id"]), str(s.get("zone_id") or ""), ver_items.get(f"spot:{s['area_id']}"))
+        + f'</div>'
         for s in spots
     )
 
@@ -142,6 +230,7 @@ def inspection_plan_html(inspection: Dict[str, Any], stage1: Dict[str, Any]) -> 
         + '<table><thead><tr><th>Order</th><th>Area</th><th>Zone</th><th>Position (x, y m)</th><th>Walk step</th></tr></thead>'
         + f'<tbody>{walk_rows}</tbody></table>'
         + excl_html
+        + (f'<div class="flag info"><strong>How to read this:</strong> {_esc(how_to_read)}</div>' if how_to_read else "")
         + f'<div class="spot-grid">{cards}</div>'
         + f'<p class="tiny muted">{_esc(inspection.get("limits_note", "One photo shows one moment. Positions are approximate."))}</p>'
         + "</section>"

@@ -8,20 +8,27 @@ rules are skipped.
 from __future__ import annotations
 
 import json
+import platform
 import secrets
+import subprocess
+import sys
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
+from . import audit as audit_mod
+from . import battery_plan as battery_mod
 from . import calibration as calibration_mod
 from . import causes as causes_mod
 from . import change as change_mod
 from . import dryness_fusion as dryness_fusion_mod
+from . import explain as explain_mod
 from . import fusion as fusion_mod
 from . import growth as growth_mod
 from . import guide as guide_mod
 from . import health as health_mod
 from . import inspection as inspection_mod
+from . import memory as memory_mod
 from . import proof as proof_mod
 from . import report as report_mod
 from . import stage1 as stage1_mod
@@ -321,10 +328,22 @@ def _compute_mode_bundle(
         last_watering_date=last_watering_date,
         anchor_date=anc_dt[:10],
     )
+    # Single canonical water decision: sync weather["water_advice"] with dryness_fusion
+    if isinstance(weather, dict) and isinstance(dfusion, dict) and dfusion.get("action"):
+        cur_wa = dict(weather.get("water_advice") or {})
+        if cur_wa.get("action") and cur_wa.get("action") != dfusion.get("action"):
+            cur_wa["weather_only_action"] = cur_wa.get("action")
+        cur_wa["action"] = dfusion.get("action")
+        cur_wa["card_label"] = dfusion.get("card_label", dfusion.get("action"))
+        if dfusion.get("reason"):
+            cur_wa["reason"] = dfusion.get("reason")
+        cur_wa["decision_source"] = "dryness_fusion.compute_dryness_fusion"
+        weather["water_advice"] = cur_wa
+
     fusion = fusion_mod.compute_fusion(
         cfg, stage1=stage1, change=change, weather=weather, stage=stage,
         last_checked_iso=last_checked_iso, anchor_iso=anc_dt,
-        neighbours_path=neighbours_path, dryness_fusion=dfusion,
+        neighbours_path=neighbours_path, dryness_fusion=dfusion, soil_card=soil_card,
     )
     ctx = causes_mod.build_context(
         weather=weather, soil=soil_card, stage=stage, stage2=stage2,
@@ -367,6 +386,8 @@ def analyze(
     mode: str = "both",
     step_callback: Optional[Callable[[Dict[str, Any]], None]] = None,
     readings_path: Optional[Path] = None,
+    operator_name: str = "local_operator",
+    operator_role: str = "operator",
 ) -> Dict[str, Any]:
     """Run the analysis pipeline in ``offline``, ``online``, or ``both`` mode and write outputs/<run_id>/."""
     mode = (mode or "both").lower()
@@ -427,6 +448,7 @@ def analyze(
         else:
             anchor_d = now.date()
             anchor_source = "run date used as the as-of anchor because survey_date is unknown in crop.json"
+            partial_reasons.append("survey_date is missing in inputs/crop.json; set survey_date (YYYY-MM-DD) instead of relying on run date")
         anchor_iso = anchor_d.isoformat()
         exif_dates = {k: v for k, v in ((resolved.get("full_crop") or {}).get("exif") or {}).items() if "Date" in k}
         timer.mark(st, counts={"files": len(base_inputs), "closeups": len(resolved["closeups"])},
@@ -508,6 +530,7 @@ def analyze(
                 cfg,
                 runtime["ortho"],
                 plant_mask=runtime.get("plant_mask"),
+                hsv_labels=runtime.get("labels"),
                 polygon_mask=runtime.get("polygon_mask"),
                 valid_mask=runtime.get("valid_mask"),
                 cells_info=runtime.get("cells_info"),
@@ -596,6 +619,7 @@ def analyze(
                 "history": history,
                 "scans": history.get("scans") or [],
                 "memory": mem_all,
+                "memory_view": memory_mod.build_memory_view(conn, crop_id, at=started_at),
                 "last_watering_date": last_watering,
                 "last_checked_at": last_checked_iso,
                 "retention_days": int(cfg.get("records.memory_retention_days", 180)),
@@ -761,6 +785,13 @@ def analyze(
                 dryness_fusion=dfusion,
                 soil_card=soil_card,
             )
+            flagged_zones = [str(s.get("zone_id")) for s in (insp.get("spots") or []) if s.get("zone_id")]
+            spot_mem_res = memory_mod.update_spot_memory_from_measured_scan(
+                conn, crop_id, scan_id=scan_id, flown_at=started_at, flagged_zones=flagged_zones,
+                retention_days=int(cfg.get("records.memory_retention_days", 180)),
+            )
+            records_out["memory_view"] = memory_mod.build_memory_view(conn, crop_id, at=started_at)
+            records_out["spot_memory_update"] = spot_mem_res
             insp_img = inspection_mod.render_inspection_map(
                 runtime["image_bgr"], runtime["georef"], runtime["frame"].polygon, insp
             )
@@ -812,7 +843,98 @@ def analyze(
             write_json(run_dir / "config_used.json", cfg.public_snapshot())
             write_json(run_dir / "modes.json", modes_payload)
             write_json(run_dir / "compare.json", compare_data)
-            timer.mark(st, counts={"files": 15})
+            explain_data = explain_mod.build_explain(
+                cfg, stage1=stage1, stage2=stage2, inspection=insp, fusion=fusion,
+                weather=weather, change=change, soil_card=soil_card,
+            )
+            write_json(run_dir / "explain.json", explain_data)
+            flight_plan = battery_mod.plan_battery_flights(
+                cfg,
+                insp.get("spots") or [],
+                start_xy=(float(runtime["frame"].polygon[0][0]), float(runtime["frame"].polygon[0][1])) if runtime.get("frame") else (0.0, 0.0),
+                origin_lonlat=tuple(kml_info.get("origin_lonlat")) if kml_info.get("origin_lonlat") else None,
+            )
+            battery_mod.export_battery_files(flight_plan, run_dir)
+            timer.mark(st, counts={"files": 19})
+
+        # -- audit trail & outbox --------------------------------------------
+        cfg_snap = cfg.public_snapshot()
+        cfg_hash = sha256_json(cfg_snap)
+        try:
+            git_commit = subprocess.check_output(
+                ["git", "rev-parse", "--short", "HEAD"],
+                cwd=str(cfg.engine_dir), stderr=subprocess.DEVNULL, timeout=2.0,
+            ).decode("utf-8").strip()
+        except Exception:  # noqa: BLE001
+            git_commit = None
+
+        enabled_models = [
+            {"name": m.get("name"), "version": m.get("version"), "weights_sha256": m.get("weights_sha256")}
+            for m in model_status if m.get("enabled")
+        ]
+        audit_mod.append_event(
+            conn,
+            actor_name=operator_name,
+            actor_role=operator_role,
+            action="run_start",
+            entity="scan",
+            entity_id=scan_id,
+            details={
+                "run_id": rid,
+                "command": " ".join(sys.argv),
+                "python_version": platform.python_version(),
+                "git_commit": git_commit,
+                "config_hash": cfg_hash,
+                "input_hashes": {i.get("file"): i.get("sha256") for i in base_inputs if i.get("sha256")},
+                "models": enabled_models if enabled_models else "none enabled",
+            },
+        )
+        audit_mod.append_event(
+            conn,
+            actor_name=operator_name,
+            actor_role=operator_role,
+            action="weather_cache_read",
+            entity="weather_cache",
+            entity_id=str(weather.get("grid_key") or "none"),
+            details={
+                "status": weather.get("status"),
+                "source": weather.get("source"),
+                "fetched_at": weather.get("fetched_at"),
+                "age_hours": weather.get("age_hours"),
+            },
+        )
+        local_db.outbox_enqueue(
+            conn,
+            entity="scan",
+            entity_id=scan_id,
+            op="upsert",
+            payload={
+                "scan_id": scan_id,
+                "crop_key": crop_key,
+                "flown_at": started_at,
+                "status": "processed",
+                "origin": "captured",
+                "summary": (stage1.get("summary") or {}),
+            },
+            version=1,
+        )
+        for f in findings:
+            local_db.outbox_enqueue(
+                conn,
+                entity="finding",
+                entity_id=str(f.get("finding_id") or f.get("zone_id")),
+                op="upsert",
+                payload=f,
+                version=1,
+                commit=False,
+            )
+        conn.commit()
+        audit_export = audit_mod.export_audit_json(conn, run_dir / "audit.json")
+        spot_ids = [str(s.get("area_id")) for s in (insp.get("spots") or []) if s.get("area_id")]
+        closeup_ids = [str(c.get("closeup_id")) for c in closeups if c.get("closeup_id")]
+        from . import verification as ver_mod
+        ver_summary = ver_mod.verification_summary(conn, scan_id, spot_ids=spot_ids, closeup_ids=closeup_ids)
+        write_json(run_dir / "verifications.json", ver_summary)
 
         status = "partial" if partial_reasons else "complete"
         net = {
@@ -823,6 +945,9 @@ def analyze(
         run: Dict[str, Any] = {
             "schema": 1,
             "run_id": rid,
+            "scan_id": scan_id,
+            "operator_name": operator_name,
+            "operator_role": operator_role,
             "started_at": started_at,
             "finished_at": None,
             "status": status,
@@ -833,6 +958,8 @@ def analyze(
             "slow_step_s": slow_s,
             "timings": [],
             "slow_steps": [],
+            "audit": audit_export.get("chain"),
+            "sync_status": local_db.outbox_summary(conn),
             "inputs": [{k: i.get(k) for k in ("file", "path", "role", "origin", "origin_plain", "bytes", "sha256")} for i in base_inputs],
             "outputs": {
                 "report": "report.html", "index": "index.json", "manifest": "manifest.json",
@@ -874,9 +1001,44 @@ def analyze(
             if write_report:
                 rep = report_mod.build_report(cfg, run_dir)
                 size = rep.stat().st_size
+                audit_mod.append_event(
+                    conn,
+                    actor_name=operator_name,
+                    actor_role=operator_role,
+                    action="report_generated",
+                    entity="report",
+                    entity_id=rid,
+                    details={"bytes": int(size), "path": "report.html"},
+                )
+                local_db.upsert_report(conn, {
+                    "report_id": f"rep_{rid}",
+                    "scan_id": scan_id,
+                    "crop_id": crop_id,
+                    "status": "draft",
+                    "summary": (health.get("summaries") or {}).get("en_plain", ""),
+                    "origin": "engine",
+                })
+                audit_mod.export_audit_json(conn, run_dir / "audit.json")
                 timer.mark(st, counts={"bytes": int(size)}, detail=f"report.html {size} bytes")
             else:
                 timer.mark(st, status="skipped", detail="report skipped")
+        audit_mod.append_event(
+            conn,
+            actor_name=operator_name,
+            actor_role=operator_role,
+            action="run_finish",
+            entity="scan",
+            entity_id=scan_id,
+            details={"run_id": rid, "status": status},
+        )
+        audit_export = audit_mod.export_audit_json(conn, run_dir / "audit.json")
+        spot_ids = [str(s.get("area_id")) for s in (insp.get("spots") or []) if s.get("area_id")]
+        closeup_ids = [str(c.get("closeup_id")) for c in closeups if c.get("closeup_id")]
+        from . import verification as ver_mod
+        ver_summary = ver_mod.verification_summary(conn, scan_id, spot_ids=spot_ids, closeup_ids=closeup_ids)
+        write_json(run_dir / "verifications.json", ver_summary)
+        run["audit"] = audit_export.get("chain")
+        run["sync_status"] = local_db.outbox_summary(conn)
         run["timings"] = timer.to_list()
         run["slow_steps"] = [s["step"] for s in timer.slow_steps()]
         write_json(run_dir / "run.json", run)
