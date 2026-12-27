@@ -171,6 +171,23 @@ def render_report(cfg, run_dir: Path) -> str:
     guide_sec = p2.guide_html(guide_obj, ground)
     eval_data = read_json(cfg.ml_metrics_dir / "potato_convnext_eval.json", None)
     survey_closeup_3 = read_json(cfg.ml_metrics_dir.parent / "evaluations" / "survey_closeups_inference.json", None) or read_json(cfg.ml_metrics_dir.parent / "evaluations" / "survey_closeup_3_inference.json", None)
+    if isinstance(survey_closeup_3, dict) and isinstance(survey_closeup_3.get("items"), list):
+        from .fusion import calculate_inspection_priority
+        zone_base_map = {str(z.get("zone_id")): float(z.get("priority") or 0.0) for z in (fusion.get("zones") or [])}
+        esc_at = float(fusion.get("escalate_at") or 0.70)
+        rev_at = float(fusion.get("review_at") or 0.40)
+        for item in survey_closeup_3["items"]:
+            op = item.get("operator_review") or {}
+            zid = op.get("zone_id")
+            base_p = zone_base_map.get(str(zid), 0.0) if zid else 0.0
+            item["priority_calculation"] = calculate_inspection_priority(
+                base_priority=base_p,
+                operator_review_status=str(op.get("status") or "pending"),
+                image_zone_id=zid,
+                soil_data=item.get("soil_data"),
+                escalate_at=esc_at,
+                review_at=rev_at,
+            )
     uav_eval_dir = cfg.ml_metrics_dir.parent / "evaluations" / "uav_alternaria_2022"
     uav_eval = read_json(uav_eval_dir / "evaluation_metrics.json", None)
     uav_charts: Dict[str, str] = {}

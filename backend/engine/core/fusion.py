@@ -192,3 +192,83 @@ def compute_fusion(
         "rule": "priority = sum(weight * component); bands: escalate >= escalate_at, review >= review_at, else monitor. 'why' lists the top three contributing inputs.",
         "note": "Zone priority is a triage aid. It is not a diagnosis and it is not an accuracy claim.",
     }
+
+
+def calculate_inspection_priority(
+    *,
+    base_priority: float,
+    operator_review_status: str = "pending",
+    image_zone_id: Optional[str] = None,
+    soil_data: Optional[Dict[str, Any]] = None,
+    escalate_at: float = 0.70,
+    review_at: float = 0.40,
+    operator_disease_boost: float = 0.12,
+    operator_confirmed_boost: float = 0.16,
+) -> Dict[str, Any]:
+    """Compute idempotent inspection priority from base zone score, operator review, and linked soil data.
+
+    Never alters raw disease classifier scores and never converts visual soil observations
+    into numeric soil measurements. Missing or unlinked soil data contributes 0.0.
+    """
+    base = round(min(1.0, max(0.0, float(base_priority))), 4)
+    adjustments: List[Dict[str, Any]] = []
+    op_adj = 0.0
+    if operator_review_status == "suspected_disease":
+        op_adj = float(operator_disease_boost)
+        adjustments.append({
+            "source": "operator_review",
+            "delta": round(op_adj, 4),
+            "reason": "Disease symptoms flagged by operator",
+        })
+    elif operator_review_status == "confirmed_finding":
+        op_adj = float(operator_confirmed_boost)
+        adjustments.append({
+            "source": "operator_review",
+            "delta": round(op_adj, 4),
+            "reason": "Confirmed finding recorded by reviewer",
+        })
+
+    soil_adj = 0.0
+    soil_status = "unavailable"
+    soil_zone = (soil_data or {}).get("zone_id") if isinstance(soil_data, dict) else None
+    if isinstance(soil_data, dict) and soil_data.get("available") and image_zone_id and soil_zone == image_zone_id:
+        soil_status = "linked"
+        vwc = soil_data.get("measured_moisture_vwc_pct")
+        if vwc is not None and float(vwc) < 22.0:
+            soil_adj += 0.06
+            adjustments.append({
+                "source": "measured_soil_moisture",
+                "delta": 0.06,
+                "reason": f"Low measured soil moisture ({float(vwc):.1f}% VWC) in Zone {image_zone_id}",
+            })
+        shc = soil_data.get("soil_health_card") or {}
+        ph = shc.get("ph")
+        n_kg = shc.get("nitrogen_kg_ha")
+        p_kg = shc.get("phosphorus_kg_ha")
+        if (ph is not None and float(ph) < 5.5) or (n_kg is not None and float(n_kg) < 150.0) or (p_kg is not None and float(p_kg) < 12.0):
+            soil_adj += 0.04
+            adjustments.append({
+                "source": "soil_health_card",
+                "delta": 0.04,
+                "reason": f"Poor Soil Health Card baseline in Zone {image_zone_id} (stress/low fertility)",
+            })
+    elif isinstance(soil_data, dict) and soil_data.get("available") and soil_zone != image_zone_id:
+        soil_status = "unlinked_zone"
+
+    final_score = round(min(1.0, max(0.0, base + op_adj + soil_adj)), 4)
+    base_band = "escalate" if base >= escalate_at else ("review" if base >= review_at else "monitor")
+    final_band = "escalate" if final_score >= escalate_at else ("review" if final_score >= review_at else "monitor")
+
+    return {
+        "zone_id": image_zone_id,
+        "zone_score_modified": bool(image_zone_id),
+        "base_priority": base,
+        "base_band": base_band,
+        "operator_adjustment": round(op_adj, 4),
+        "soil_adjustment": round(soil_adj, 4),
+        "soil_status": soil_status,
+        "final_priority": final_score,
+        "final_band": final_band,
+        "adjustments": adjustments,
+        "note": "Inspection priority is calculated separately from raw leaf-classifier scores; visual soil cues contribute 0.0.",
+    }

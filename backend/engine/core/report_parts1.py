@@ -650,19 +650,38 @@ def ai_leaf_disease_html(
                     f"{esc(s.get('label'))}: {float(s.get('score', 0)) * 100:.1f}%"
                     for s in sc_scores
                 ) or "N/A"
-                rev_lbl = str(item.get("review_display_label") or "Operator review pending")
-                rev_cls = "ok" if item.get("review_status") in ("confirmed", "rejected") else "warn"
+                op = item.get("operator_review") or {}
+                op_status = str(op.get("status") or "pending")
+                rev_lbl = str(op.get("display_label") or "Operator review pending")
+                rev_cls = "ok" if op_status == "healthy_on_inspection" else ("bad" if op_status == "suspected_disease" else "warn")
+                sd = item.get("soil_data") or {}
+                if sd.get("available"):
+                    shc = sd.get("soil_health_card") or {}
+                    soil_txt = (
+                        f"Zone {esc(sd.get('zone_id'))}: {fmt(sd.get('measured_moisture_vwc_pct'), 1)}% VWC; "
+                        f"SHC N {esc(shc.get('nitrogen_kg_ha'))}/P {esc(shc.get('phosphorus_kg_ha'))}/pH {esc(shc.get('ph'))}"
+                    )
+                else:
+                    soil_txt = f"Unavailable ({esc(sd.get('visual_observation') or 'no linked soil reading')})"
+                pc = item.get("priority_calculation") or {}
+                prio_txt = (
+                    f"{fmt(pc.get('base_priority'), 4)} + {fmt(pc.get('operator_adjustment'), 2)} op + "
+                    f"{fmt(pc.get('soil_adjustment'), 2)} soil = <b>{fmt(pc.get('final_priority'), 4)}</b> "
+                    f"({esc(pc.get('final_band'))})"
+                    if pc
+                    else "N/A"
+                )
                 rows_sc.append([
                     f'<code>{esc(item.get("image_id"))}</code>',
-                    f'<b>{esc(item.get("assessment_label") or item.get("predicted_class") or "N/A")}</b>',
-                    fmt(item.get("model_score"), 4) if item.get("model_score") is not None else "N/A",
-                    sc_scores_txt,
-                    esc(item.get("soil_condition") or "Recorded in field context"),
+                    f'<b>{esc(item.get("assessment_label") or item.get("predicted_class") or "N/A")}</b><br><span class="tiny">{sc_scores_txt}</span>',
                     badge(esc(rev_lbl), rev_cls),
+                    soil_txt,
+                    prio_txt,
+                    "No expert diagnosis yet; closer leaf photo requested",
                 ])
             parts.append(
                 table(
-                    ["Image", "Assessment", "Top Score", "Original Class Scores", "Soil Context", "Operator Review"],
+                    ["Image", "Model Screening (Unmodified)", "Operator Observation", "Soil Evidence", "Inspection Priority", "Expert Confirmation"],
                     rows_sc,
                 )
             )

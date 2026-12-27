@@ -163,7 +163,7 @@ function Stage1Detect({ onExpand }: { onExpand: (src: string, title: string) => 
 // ---------------------------------------------------------------------------
 // Stage 2: Verify — Close-Up Disease Assessment (No Healthy % shown)
 // ---------------------------------------------------------------------------
-type ReviewDecision = 'pending' | 'confirmed' | 'rejected_healthy' | 'inconclusive' | 'needs_closer_image';
+type ReviewStatus = 'pending' | 'healthy_on_inspection' | 'suspected_disease' | 'confirmed_finding' | 'inconclusive';
 
 interface CloseupAssessment {
   id: string;
@@ -173,47 +173,67 @@ interface CloseupAssessment {
   lateBlightPct: number;
   thresholdPct: number;
   framingNote: string;
-  soilContext: string;
-  soilTone: 'bad' | 'muted';
-  defaultDecision: ReviewDecision;
+  zoneId: string | null;
+  basePriority: number | null;
+  defaultReview: ReviewStatus;
+  reviewObservation: string;
+  soilAvailable: boolean;
+  soilEvidence: string;
+  soilVisualNote: string;
+  nextStep: string;
 }
 
 const CLOSEUPS: CloseupAssessment[] = [
   {
-    id: 'Survey Image 3',
+    id: '3.png',
     src: '/assets/ai/survey_image_3.png',
     predictedTopClass: 'Late Blight',
     earlyBlightPct: 20.6,
     lateBlightPct: 77.2,
     thresholdPct: 45.0,
-    framingNote: 'Row-crop field view (1072×1467) — request a closer single-leaf photo for verification.',
-    soilContext: 'Poor (Soil Health Card: N 118 kg/ha Low · P 9 kg/ha Low · pH 5.2 Acidic · 18% moisture) — raises AI Fusion priority to High Review (0.64) while leaf score (77.2%) stays unmodified.',
-    soilTone: 'bad',
-    defaultDecision: 'confirmed',
+    framingNote: 'Multi-plant row-crop view (1072×1467) — request a closer single-leaf photo for verification.',
+    zoneId: 'B4',
+    basePriority: 0.5554,
+    defaultReview: 'suspected_disease',
+    reviewObservation: 'Necrotic brown/yellow foliar lesions (moderate · Zone B4); no expert diagnosis yet.',
+    soilAvailable: true,
+    soilEvidence: 'Zone B4 linked: 18.0% VWC moisture (+0.06) · SHC N 118 / P 9 / pH 5.2 (+0.04)',
+    soilVisualNote: 'Visual cue: dry/cracked soil (0 numeric adjustment; does not prove blight).',
+    nextStep: 'Capture closer single-leaf photo & request agronomist review before treatment.',
   },
   {
-    id: 'Survey Image 1',
+    id: '1.png',
     src: '/assets/ai/survey_image_1.png',
     predictedTopClass: 'Late Blight',
     earlyBlightPct: 29.1,
     lateBlightPct: 66.7,
     thresholdPct: 45.0,
-    framingNote: 'Row-crop field view (261×472) — request a closer single-leaf photo for verification.',
-    soilContext: 'Adequate baseline (N 245 kg/ha · P 19 kg/ha · pH 6.6); operator confirmed healthy green canopy.',
-    soilTone: 'muted',
-    defaultDecision: 'rejected_healthy',
+    framingNote: 'Multi-plant row-crop view (261×472) — request a closer single-leaf photo for verification.',
+    zoneId: null,
+    basePriority: null,
+    defaultReview: 'healthy_on_inspection',
+    reviewObservation: 'Green potato canopy confirmed healthy on visual inspection (disagrees with model).',
+    soilAvailable: false,
+    soilEvidence: 'Soil measurement unavailable for this image',
+    soilVisualNote: 'Visual cue: dry soil between rows (0 numeric adjustment).',
+    nextStep: 'Continue routine monitoring; raw model scores retained for audit.',
   },
   {
-    id: 'Survey Image 2',
+    id: '2.png',
     src: '/assets/ai/survey_image_2.png',
     predictedTopClass: 'Late Blight',
     earlyBlightPct: 32.3,
     lateBlightPct: 62.0,
     thresholdPct: 45.0,
-    framingNote: 'Row-crop field view (265×462) — request a closer single-leaf photo for verification.',
-    soilContext: 'Adequate baseline (N 240 kg/ha · P 18 kg/ha · pH 6.5); operator confirmed healthy green canopy.',
-    soilTone: 'muted',
-    defaultDecision: 'rejected_healthy',
+    framingNote: 'Multi-plant row-crop view (265×462) — request a closer single-leaf photo for verification.',
+    zoneId: null,
+    basePriority: null,
+    defaultReview: 'healthy_on_inspection',
+    reviewObservation: 'Green potato canopy confirmed healthy on visual inspection (disagrees with model).',
+    soilAvailable: false,
+    soilEvidence: 'Soil measurement unavailable for this image',
+    soilVisualNote: 'Visual cue: dry soil between rows (0 numeric adjustment).',
+    nextStep: 'Continue routine monitoring; raw model scores retained for audit.',
   },
 ];
 
@@ -234,37 +254,37 @@ function getBackendAssessmentLabel(cu: CloseupAssessment): { label: string; tone
   };
 }
 
-function getReviewBadge(decision: ReviewDecision): { text: string; bg: string; fg: string; border: string } {
-  if (decision === 'confirmed') {
+function getReviewBadge(status: ReviewStatus): { text: string; bg: string; fg: string; border: string } {
+  if (status === 'healthy_on_inspection') {
     return {
-      text: 'Disease flagged · Confirmed by reviewer (operator — not an expert diagnosis)',
-      bg: 'rgba(235, 87, 87, 0.18)',
-      fg: 'var(--bad)',
-      border: 'var(--bad)',
-    };
-  }
-  if (decision === 'rejected_healthy') {
-    return {
-      text: 'Marked Healthy by operator (model suggestion rejected)',
+      text: 'Healthy on operator inspection',
       bg: 'rgba(84, 214, 134, 0.16)',
       fg: 'var(--ok)',
       border: 'var(--ok)',
     };
   }
-  if (decision === 'inconclusive') {
+  if (status === 'suspected_disease') {
     return {
-      text: 'Marked inconclusive by reviewer',
+      text: 'Disease symptoms flagged by operator',
+      bg: 'rgba(235, 87, 87, 0.18)',
+      fg: 'var(--bad)',
+      border: 'var(--bad)',
+    };
+  }
+  if (status === 'confirmed_finding') {
+    return {
+      text: 'Confirmed finding recorded by reviewer',
+      bg: 'rgba(235, 87, 87, 0.22)',
+      fg: 'var(--bad)',
+      border: 'var(--bad)',
+    };
+  }
+  if (status === 'inconclusive') {
+    return {
+      text: 'Inconclusive on review',
       bg: 'rgba(148, 163, 184, 0.16)',
       fg: 'var(--muted)',
       border: 'var(--subtle)',
-    };
-  }
-  if (decision === 'needs_closer_image') {
-    return {
-      text: 'Closer single-leaf photo or agronomist review requested',
-      bg: 'rgba(96, 165, 250, 0.16)',
-      fg: 'var(--accent-cool)',
-      border: 'var(--accent-cool)',
     };
   }
   return {
@@ -276,34 +296,36 @@ function getReviewBadge(decision: ReviewDecision): { text: string; bg: string; f
 }
 
 function Stage2Verify({ onExpand }: { onExpand: (src: string, title: string) => void }) {
-  const [sel, setSel] = useState(0); // Survey Image 3 is default
-  const [decisions, setDecisions] = useState<Record<string, ReviewDecision>>({
-    'Survey Image 3': 'confirmed',
-    'Survey Image 1': 'rejected_healthy',
-    'Survey Image 2': 'rejected_healthy',
+  const [sel, setSel] = useState(0); // 3.png is default
+  const [reviews, setReviews] = useState<Record<string, ReviewStatus>>({
+    '3.png': 'suspected_disease',
+    '1.png': 'healthy_on_inspection',
+    '2.png': 'healthy_on_inspection',
   });
+  const [useLinkedSoil, setUseLinkedSoil] = useState(true);
+
   const cu = CLOSEUPS[sel] || CLOSEUPS[0];
   const assessment = getBackendAssessmentLabel(cu);
-  const currentDecision: ReviewDecision = decisions[cu.id] ?? cu.defaultDecision;
-  const reviewBadge = cu.predictedTopClass === 'Unavailable'
-    ? { text: 'Unavailable — no prediction recorded', bg: 'rgba(148,163,184,0.14)', fg: 'var(--muted)', border: 'var(--subtle)' }
-    : getReviewBadge(currentDecision);
-
+  const currentReview: ReviewStatus = reviews[cu.id] ?? cu.defaultReview;
+  const reviewBadge = getReviewBadge(currentReview);
   const assessmentColor =
     assessment.tone === 'bad' ? 'var(--bad)' : assessment.tone === 'warn' ? 'var(--warn)' : 'var(--muted)';
+
+  // Idempotent inspection priority calculation (matches backend fusion.py calculate_inspection_priority)
+  const baseP = cu.basePriority ?? 0;
+  const opAdj = currentReview === 'suspected_disease' ? 0.12 : currentReview === 'confirmed_finding' ? 0.16 : 0;
+  const soilAdj = cu.soilAvailable && useLinkedSoil && cu.zoneId ? 0.10 : 0;
+  const finalP = Math.min(1, Math.max(0, Number((baseP + opAdj + soilAdj).toFixed(4))));
+  const finalBand = finalP >= 0.7 ? 'escalate' : finalP >= 0.4 ? 'review' : 'monitor';
 
   const diseaseBars: Array<{ label: string; pct: number; color: string }> = [
     { label: 'Early Blight', pct: cu.earlyBlightPct, color: 'var(--warn)' },
     { label: 'Late Blight', pct: cu.lateBlightPct, color: 'var(--bad)' },
   ];
 
-  const setReview = (next: ReviewDecision) => {
-    setDecisions((prev) => ({ ...prev, [cu.id]: next }));
-  };
-
   return (
-    <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'grid', gridTemplateColumns: 'minmax(0, 0.45fr) minmax(0, 0.55fr)', gap: 14, alignItems: 'stretch' }}>
-      {/* Left 45%: Selector + Contained Image (never stretched or cropped) */}
+    <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'grid', gridTemplateColumns: 'minmax(0, 0.44fr) minmax(0, 0.56fr)', gap: 12, alignItems: 'stretch' }}>
+      {/* Left 44%: Selector + Contained Image (never stretched or cropped) */}
       <div style={{ display: 'grid', gridTemplateRows: 'auto minmax(0, 1fr) auto', gap: 6, minHeight: 0, minWidth: 0 }}>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {CLOSEUPS.map((c, i) => (
@@ -312,7 +334,7 @@ function Stage2Verify({ onExpand }: { onExpand: (src: string, title: string) => 
               type="button"
               onClick={() => setSel(i)}
               style={{
-                padding: '4px 10px',
+                padding: '4px 11px',
                 borderRadius: 999,
                 cursor: 'pointer',
                 fontSize: '0.72rem',
@@ -353,131 +375,139 @@ function Stage2Verify({ onExpand }: { onExpand: (src: string, title: string) => 
             <Maximize2 size={12} />
           </span>
         </div>
-        <div style={{ padding: '5px 9px', borderRadius: 8, background: 'var(--surface-solid)', border: '1px solid var(--border)', fontSize: '0.67rem', color: 'var(--muted)' }}>
-          <b style={{ color: 'var(--warn)' }}>Framing note:</b> {cu.framingNote}
+        <div style={{ padding: '5px 9px', borderRadius: 8, background: 'var(--surface-solid)', border: '1px solid var(--border)', fontSize: '0.66rem', color: 'var(--muted)' }}>
+          <b style={{ color: 'var(--warn)' }}>Limitation:</b> {cu.framingNote}
         </div>
       </div>
 
-      {/* Right 55%: Model Name, Assessment, Human Review Status & Two Disease Score Bars */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, justifyContent: 'flex-start', minHeight: 0, minWidth: 0, overflowY: 'auto' }}>
-        <div style={{ padding: '8px 12px', borderRadius: 11, background: 'var(--surface-solid)', border: '1px solid var(--border)' }}>
+      {/* Right 56%: Model Screening, Operator Review, Soil Context & Priority Progression */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 7, justifyContent: 'flex-start', minHeight: 0, minWidth: 0, overflowY: 'auto' }}>
+        {/* 1. Model Screening + Model Scores */}
+        <div style={{ padding: '8px 11px', borderRadius: 11, background: 'var(--surface-solid)', border: '1px solid var(--border)', display: 'grid', gap: 6 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '0.82rem', fontWeight: 800, color: 'var(--accent-cool)' }}>
-              ConvNeXt-Small (ixrbhii/potato-disease-convnext)
+            <span style={{ fontSize: '0.76rem', fontWeight: 800, color: 'var(--accent-cool)' }}>
+              Model screening: {assessment.label}
             </span>
-            <span style={{ fontSize: '0.66rem', fontWeight: 800, padding: '2px 8px', borderRadius: 999, background: 'rgba(240, 179, 66, 0.18)', color: 'var(--warn)', border: '1px solid var(--warn)' }}>
-              Human review required
-            </span>
-          </div>
-          <div style={{ fontSize: '0.68rem', color: 'var(--muted)', marginTop: 4 }}>
-            Image submitted → Model screening → Human review → Recorded assessment
-          </div>
-        </div>
-
-        <div
-          key={`${cu.id}-assessment`}
-          style={{
-            padding: '9px 12px',
-            borderRadius: 11,
-            background: 'var(--surface-solid)',
-            border: `1.5px solid ${assessmentColor}`,
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: 10,
-            flexWrap: 'wrap',
-          }}
-        >
-          <div>
-            <div style={{ fontSize: '0.65rem', fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>
-              Auto-detected assessment
-            </div>
-            <div style={{ fontSize: '1.08rem', fontWeight: 800, color: assessmentColor, marginTop: 1 }}>
-              {assessment.label}
-            </div>
-          </div>
-          <span
-            style={{
-              fontSize: '0.68rem',
-              fontWeight: 700,
-              padding: '3px 9px',
-              borderRadius: 999,
-              background: reviewBadge.bg,
-              color: reviewBadge.fg,
-              border: `1px solid ${reviewBadge.border}`,
-            }}
-          >
-            {reviewBadge.text}
-          </span>
-        </div>
-
-        <div style={{ padding: '10px 12px', borderRadius: 11, background: 'var(--surface-solid)', border: '1px solid var(--border)', display: 'grid', gap: 8 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontSize: '0.72rem', fontWeight: 800, color: 'var(--text)', textTransform: 'uppercase' }}>
-              Disease model scores
-            </span>
-            <span style={{ fontSize: '0.66rem', color: 'var(--muted)' }}>
-              Provisional screening threshold: {cu.thresholdPct.toFixed(0)}%
+            <span style={{ fontSize: '0.64rem', color: 'var(--muted)' }}>
+              ConvNeXt-Small (unmodified scores)
             </span>
           </div>
-          {cu.predictedTopClass === 'Unavailable' ? (
-            <div style={{ fontSize: '0.75rem', color: 'var(--muted)', padding: '6px 0' }}>
-              Prediction unavailable. No scores recorded.
-            </div>
-          ) : (
-            diseaseBars.map((b) => (
+          <div style={{ fontSize: '0.67rem', fontWeight: 800, color: 'var(--text)', textTransform: 'uppercase' }}>
+            Model scores
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
+            {diseaseBars.map((b) => (
               <div key={b.label}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', fontWeight: 700 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', fontWeight: 700 }}>
                   <span>{b.label}</span>
                   <span className="tabular-nums" style={{ color: b.color }}>{b.pct.toFixed(1)}%</span>
                 </div>
-                <div style={{ height: 10, borderRadius: 999, background: 'var(--bg-elevated)', overflow: 'hidden', marginTop: 3 }}>
+                <div style={{ height: 8, borderRadius: 999, background: 'var(--bg-elevated)', overflow: 'hidden', marginTop: 3 }}>
                   <div style={{ width: `${b.pct}%`, height: '100%', background: b.color, borderRadius: 999, transition: 'width 420ms ease' }} />
                 </div>
               </div>
-            ))
-          )}
-          <div style={{ fontSize: '0.68rem', color: 'var(--muted)', marginTop: 2 }}>
-            Scores reflect model predictions, not a confirmed diagnosis.
+            ))}
+          </div>
+          <div style={{ fontSize: '0.64rem', color: 'var(--muted)' }}>
+            Scores reflect model predictions, not disease severity or a confirmed diagnosis.
           </div>
         </div>
 
-        {/* Soil & Field Context (kept separate from raw leaf model score) */}
-        <div style={{ padding: '7px 10px', borderRadius: 10, background: 'var(--surface-solid)', border: `1px solid ${cu.soilTone === 'bad' ? 'var(--bad)' : 'var(--border)'}`, fontSize: '0.68rem', color: cu.soilTone === 'bad' ? 'var(--text)' : 'var(--muted)' }}>
-          <b style={{ color: cu.soilTone === 'bad' ? 'var(--bad)' : 'var(--earth)' }}>Soil condition:</b> {cu.soilContext}
-        </div>
-
-        {/* Human Review Controls (recorded separately from original model scores) */}
-        <div style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--surface-solid)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: '0.67rem', fontWeight: 700, color: 'var(--muted)' }}>Record review:</span>
-          <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+        {/* 2. Operator Review (separate from model prediction) */}
+        <div style={{ padding: '7px 11px', borderRadius: 11, background: 'var(--surface-solid)', border: `1.5px solid ${reviewBadge.border}`, display: 'grid', gap: 4 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--muted)', textTransform: 'uppercase' }}>Operator review</span>
+            <span style={{ fontSize: '0.68rem', fontWeight: 800, padding: '2px 8px', borderRadius: 999, background: reviewBadge.bg, color: reviewBadge.fg, border: `1px solid ${reviewBadge.border}` }}>
+              {reviewBadge.text}
+            </span>
+          </div>
+          <div style={{ fontSize: '0.7rem', color: 'var(--text)' }}>{cu.reviewObservation}</div>
+          <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 2 }}>
             {(
               [
-                ['confirmed', 'Confirm'],
-                ['rejected_healthy', 'Mark Healthy'],
-                ['inconclusive', 'Inconclusive'],
-                ['needs_closer_image', 'Closer image'],
+                ['healthy_on_inspection', 'Healthy'],
+                ['suspected_disease', 'Flag disease'],
                 ['pending', 'Pending'],
-              ] as Array<[ReviewDecision, string]>
+              ] as Array<[ReviewStatus, string]>
             ).map(([val, lbl]) => (
               <button
                 key={val}
                 type="button"
-                onClick={() => setReview(val)}
+                onClick={() => setReviews((p) => ({ ...p, [cu.id]: val }))}
                 style={{
-                  padding: '3px 8px',
+                  padding: '2px 8px',
                   borderRadius: 999,
-                  fontSize: '0.66rem',
+                  fontSize: '0.63rem',
                   fontWeight: 700,
                   cursor: 'pointer',
-                  background: currentDecision === val ? 'var(--accent-cool)' : 'var(--bg-elevated)',
-                  color: currentDecision === val ? '#07110b' : 'var(--text)',
+                  background: currentReview === val ? 'var(--accent-cool)' : 'var(--bg-elevated)',
+                  color: currentReview === val ? '#07110b' : 'var(--text)',
                   border: '1px solid var(--border)',
                 }}
               >
                 {lbl}
               </button>
             ))}
+          </div>
+        </div>
+
+        {/* 3. Soil Context & Linked Evidence */}
+        <div style={{ padding: '7px 11px', borderRadius: 11, background: 'var(--surface-solid)', border: `1px solid ${cu.soilAvailable && useLinkedSoil ? 'var(--warn)' : 'var(--border)'}`, display: 'grid', gap: 3 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--earth)', textTransform: 'uppercase' }}>Soil context</span>
+            {cu.soilAvailable && (
+              <button
+                type="button"
+                onClick={() => setUseLinkedSoil((v) => !v)}
+                style={{
+                  padding: '2px 8px',
+                  borderRadius: 999,
+                  fontSize: '0.62rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  background: useLinkedSoil ? 'rgba(240,179,66,0.2)' : 'var(--bg-elevated)',
+                  color: useLinkedSoil ? 'var(--warn)' : 'var(--muted)',
+                  border: '1px solid var(--border)',
+                }}
+              >
+                {useLinkedSoil ? 'Linked Zone B4 soil: ON' : 'Soil unavailable: OFF'}
+              </button>
+            )}
+          </div>
+          <div style={{ fontSize: '0.69rem', color: cu.soilAvailable && useLinkedSoil ? 'var(--text)' : 'var(--muted)' }}>
+            {cu.soilAvailable && !useLinkedSoil ? 'Soil data marked unavailable (0.00 adjustment).' : cu.soilEvidence}
+          </div>
+          <div style={{ fontSize: '0.64rem', color: 'var(--muted)' }}>{cu.soilVisualNote}</div>
+        </div>
+
+        {/* 4. Inspection Priority (Step-by-Step Increase from Base -> Operator -> Soil) */}
+        <div style={{ padding: '7px 11px', borderRadius: 11, background: 'var(--surface-solid)', border: `1.5px solid ${cu.zoneId ? assessmentColor : 'var(--border)'}`, display: 'grid', gap: 4 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--text)', textTransform: 'uppercase' }}>
+              Inspection priority {cu.zoneId ? `(Zone ${cu.zoneId})` : '(Image-level only)'}
+            </span>
+            <span className="tabular-nums" style={{ fontSize: '0.82rem', fontWeight: 800, color: finalBand === 'escalate' ? 'var(--bad)' : finalBand === 'review' ? 'var(--warn)' : 'var(--ok)' }}>
+              {cu.zoneId ? `${(finalP * 100).toFixed(1)}% (${finalP.toFixed(4)} · ${finalBand})` : 'No zone boost (0.0000)'}
+            </span>
+          </div>
+          {cu.zoneId && (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6, fontSize: '0.64rem' }}>
+              <div style={{ padding: '4px 6px', borderRadius: 7, background: 'var(--bg-elevated)' }}>
+                <div style={{ color: 'var(--muted)' }}>Base Zone B4</div>
+                <div className="tabular-nums" style={{ fontWeight: 800, color: 'var(--text)' }}>{(baseP * 100).toFixed(1)}%</div>
+              </div>
+              <div style={{ padding: '4px 6px', borderRadius: 7, background: 'var(--bg-elevated)' }}>
+                <div style={{ color: 'var(--muted)' }}>+ Operator flag</div>
+                <div className="tabular-nums" style={{ fontWeight: 800, color: opAdj > 0 ? 'var(--warn)' : 'var(--muted)' }}>+{(opAdj * 100).toFixed(1)}%</div>
+              </div>
+              <div style={{ padding: '4px 6px', borderRadius: 7, background: 'var(--bg-elevated)' }}>
+                <div style={{ color: 'var(--muted)' }}>+ Linked soil</div>
+                <div className="tabular-nums" style={{ fontWeight: 800, color: soilAdj > 0 ? 'var(--bad)' : 'var(--muted)' }}>+{(soilAdj * 100).toFixed(1)}%</div>
+              </div>
+            </div>
+          )}
+          <div style={{ fontSize: '0.66rem', color: 'var(--muted)' }}>
+            <b>Next step:</b> {cu.nextStep}
           </div>
         </div>
       </div>
