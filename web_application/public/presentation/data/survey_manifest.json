@@ -1,6 +1,6 @@
 {
-  "exported_at": "2026-12-25T13:24:45+00:00",
-  "run_id": "run_20261225_074333_8d96",
+  "exported_at": "2026-12-27T14:18:39+00:00",
+  "run_id": "run_20261227_141658_270d",
   "approximate_area": true,
   "crop": {
     "name": "Crop A",
@@ -13,11 +13,11 @@
     "poor_area_count": 7,
     "poor_area_total_m2": 28.0,
     "poor_area_share_pct": 4.33,
-    "position_error_m": 5.56,
+    "position_error_m": 0.02,
     "classes": {
       "green_pct": 42.46,
       "yellow_dry_pct": 37.07,
-      "brown_pct": 18.26,
+      "brown_pct": 18.25,
       "soil_pct": 2.06,
       "shadow_pct": 0.15,
       "dry_pct": 55.33
@@ -26,8 +26,8 @@
   "stage2": {
     "closeup_count": 3,
     "closeups_with_spots": 3,
-    "total_spots": 43,
-    "placed_count": 0,
+    "total_spots": 270,
+    "placed_count": 3,
     "note": "Possible pattern, not validated on this survey."
   },
   "ground": {
@@ -79,7 +79,7 @@
       },
       "width": 368,
       "height": 740,
-      "blur_preview": "data:image/webp;base64,UklGRk4AAABXRUJQVlA4IEIAAABwAwCdASoMABgAPsE0rFInoiUjmADwGAlpAABblT4vtL0EDAAA/qHxww2GveTokN8NUd4b0FwFSG+i7ExDZei2AAA="
+      "blur_preview": "data:image/webp;base64,UklGRk4AAABXRUJQVlA4IEIAAACwAwCdASoMABgAPsE0rFInoiUjmADwGAlpAABblUMg8Aq9gKJoAAD+ofHDDYa95OiQ+/R0PCwwvvMfqQ1b5MAAAAA="
     },
     "stage1_classes": {
       "src": "survey/stage1_classes.webp",
@@ -90,7 +90,7 @@
       },
       "width": 368,
       "height": 740,
-      "blur_preview": "data:image/webp;base64,UklGRlAAAABXRUJQVlA4IEQAAAAQAwCdASoMABgAPsFOoEqnpCMhsAgA8BgJZGW0TKAVGYAA/qfZHQO8uY5/Qr5M/W1sbbzjdrlWjx6cK8PHCqnMUlKAAA=="
+      "blur_preview": "data:image/webp;base64,UklGRlIAAABXRUJQVlA4IEYAAAAQAwCdASoMABgAPsFOoEqnpCMhsAgA8BgJZGW0TKAVGYAA/qfZHQO8uY5/Qr5M/W1sbbzjdsJe0C/grj+8u3lFuqg7wAAA"
     },
     "stage1_before": {
       "src": "survey/stage1_before.webp",
@@ -123,7 +123,7 @@
       },
       "width": 261,
       "height": 472,
-      "blur_preview": "data:image/webp;base64,UklGRlYAAABXRUJQVlA4IEoAAADwAwCdASoNABgAPsFQoUqnpKMhsAgA8BgJYwC7ACHZ648roQhGHm4AAP674mmyaPFVfJj8j19g8RhrBf6rlPnU4JTrRxD5OQAAAA=="
+      "blur_preview": "data:image/webp;base64,UklGRlYAAABXRUJQVlA4IEoAAADwAwCdASoNABgAPsFOoUqnpCMhsAgA8BgJYwC7ACHSyitIg5Le9M2AAP674mmyYWrnQZS4eEI6D4yANDyDx4BP4+LGVtVqgwAAAA=="
     },
     "stage2_closeup_1_original": {
       "src": "survey/stage2_closeup_1_original.webp",
@@ -134,7 +134,7 @@
       },
       "width": 261,
       "height": 472,
-      "blur_preview": "data:image/webp;base64,UklGRlYAAABXRUJQVlA4IEoAAADwAwCdASoNABgAPsFQoUqnpKMhsAgA8BgJYwC7ACHZ648roQhGHm4AAP674mmyaPFVfJj8j19g8RhrBf6rlPnU4JTrRxD5OQAAAA=="
+      "blur_preview": "data:image/webp;base64,UklGRlYAAABXRUJQVlA4IEoAAADQAwCdASoNABgAPsFQoUqnpKMhsAgA8BgJYwC7ACHRxT5ntW2wJGAA/rviabJhaudA9idNVvcn6trISynwnATHRJlVz3KUGAAAAA=="
     },
     "stage2_closeup_1_spot_candidates": {
       "src": "survey/stage2_closeup_1_spot_candidates.webp",
@@ -156,7 +156,7 @@
       },
       "width": 265,
       "height": 462,
-      "blur_preview": "data:image/webp;base64,UklGRlgAAABXRUJQVlA4IEwAAABQBACdASoOABgAPsFOoUqnpCMhsAgA8BgJZQCdACHhP6lQ0PijvaX7v/4AAP6iSsJoeZjPNjft1pEFjJ30vBhLunntSBnjGjmPX4AA"
+      "blur_preview": "data:image/webp;base64,UklGRlgAAABXRUJQVlA4IEwAAAAQBACdASoOABgAPsFQoUqnpKMhsAgA8BgJZQCsACHhP6lQ0Pii9CDoQAD+okrCaHmYzzY392CMNBDRRGgkWvq1YWuMqJpEZ/nkoAAA"
     },
     "stage2_closeup_2_original": {
       "src": "survey/stage2_closeup_2_original.webp",
@@ -187,9 +187,9 @@
         "1280": "survey/closeup_3-1280.webp",
         "1920": "survey/closeup_3-1920.webp"
       },
-      "width": 282,
-      "height": 386,
-      "blur_preview": "data:image/webp;base64,UklGRmwAAABXRUJQVlA4IGAAAACwBACdASoSABgAPsFUnUsnpSKhsBgMAPAYCWcAuwALx7E1IbPINsSPxqE/JYCAAP4mnFKxXP12I+X6tW33uu69qLSINAyWJ9P6eE8TgTitaYNV3BvXrK+ln3YI//9VAAA="
+      "width": 1072,
+      "height": 1467,
+      "blur_preview": "data:image/webp;base64,UklGRmYAAABXRUJQVlA4IFoAAAAQBACdASoSABgAPr1QokqnJKMhsBgMAOAXiWUAuDAQaoIGb+gc4289sAD9ROAmyswfkT0VvKZLbFW9YocIzP7J2hw0vw22DIBI90gV6ys7aLPYIUnsHDQAAAA="
     },
     "stage2_closeup_3_original": {
       "src": "survey/stage2_closeup_3_original.webp",
@@ -198,9 +198,9 @@
         "1280": "survey/stage2_closeup_3_original-1280.webp",
         "1920": "survey/stage2_closeup_3_original-1920.webp"
       },
-      "width": 282,
-      "height": 386,
-      "blur_preview": "data:image/webp;base64,UklGRmwAAABXRUJQVlA4IGAAAACwBACdASoSABgAPsFUnUsnpSKhsBgMAPAYCWcAuwALx7E1IbPINsSPxqE/JYCAAP4mnFKxXP12I+X6tW33uu69qLSINAyWJ9P6eE8TgTitaYNV3BvXrK+ln3YI//9VAAA="
+      "width": 877,
+      "height": 1200,
+      "blur_preview": "data:image/webp;base64,UklGRmYAAABXRUJQVlA4IFoAAABQBACdASoSABgAPr1QokqnJSOhsBgMAOAXiWUAuDAQapSXvUajIRJP3IgAAP1E4CbKzB+RPRTSbENGnyWjeRqLvmr8dmkm1QZAJHukCvYJKriOdghSewcNAAA="
     },
     "stage2_closeup_3_spot_candidates": {
       "src": "survey/stage2_closeup_3_spot_candidates.webp",
@@ -209,9 +209,9 @@
         "1280": "survey/stage2_closeup_3_spot_candidates-1280.webp",
         "1920": "survey/stage2_closeup_3_spot_candidates-1920.webp"
       },
-      "width": 282,
-      "height": 386,
-      "blur_preview": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAADQAgCdASoSABgAPsFap06npSOiKAgA8BgJaQAAPaOgAP70h2dxAAAA"
+      "width": 877,
+      "height": 1200,
+      "blur_preview": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAADwAgCdASoSABgAPsFap06npSOiKAgA8BgJaQAAPaUIAAD+9Idm4gAA"
     }
   }
 }

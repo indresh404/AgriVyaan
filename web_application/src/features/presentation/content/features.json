@@ -67,6 +67,55 @@
       "status": "in_progress",
       "summary": "Optional link inside a verified action, ranked by distance, never by payment; currently uses static local entries.",
       "screenshotKey": "app_stores"
+    },
+    {
+      "id": "human_verification",
+      "title": "Human verification & label export",
+      "status": "implemented",
+      "summary": "Accept / Reject (with reason) / Ask for expert per spot and close-up; local review persistence and labels.csv export.",
+      "screenshotKey": "app_reports"
+    },
+    {
+      "id": "audit_trail",
+      "title": "Tamper-evident audit trail",
+      "status": "implemented",
+      "summary": "SHA-256 hash-chained audit_events in local.db with CLI verification (audit --verify) and downloadable audit.json.",
+      "screenshotKey": "app_reports"
+    },
+    {
+      "id": "explainability",
+      "title": "AI explainability cards",
+      "status": "implemented",
+      "summary": "Per-spot indicators vs crop median, signed contribution bars, counterfactuals, and runner-up zones in explain.json.",
+      "screenshotKey": "app_zone_map"
+    },
+    {
+      "id": "field_memory",
+      "title": "Measured vs entered field memory",
+      "status": "implemented",
+      "summary": "180-day crop_memory separating captured scans from entered records, with corner matching and brightness normalisation.",
+      "screenshotKey": "app_suggestions"
+    },
+    {
+      "id": "offline_sync",
+      "title": "Offline sync queue (outbox)",
+      "status": "in_progress",
+      "summary": "Transactional outbox, idempotency keys, and manifest export tested against an in-process test double; backend endpoint proposed.",
+      "screenshotKey": "app_reports"
+    },
+    {
+      "id": "battery_planner",
+      "title": "Smart battery flight planner",
+      "status": "implemented",
+      "summary": "Greedy priority-per-time routing with 30% return reserve and CSV/waypoints export (flight time is an unmeasured ESTIMATE).",
+      "screenshotKey": "app_zone_map"
+    },
+    {
+      "id": "leaf_classifier_hint",
+      "title": "Leaf classifier model hint",
+      "status": "implemented",
+      "summary": "ConvNeXt-Small (ixrbhii/potato-disease-convnext) on close-ups shown as a hint only; not validated on this survey.",
+      "screenshotKey": "app_reports"
     }
   ]
 }

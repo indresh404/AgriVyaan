@@ -65,6 +65,8 @@ def merge_areas(
 
     comps: List[Dict[str, Any]] = []
     dropped = 0
+    dropped_below_error = 0
+    effective_min_area = max(min_area, round(position_error_m ** 2, 2)) if position_error_m > 0 else min_area
     for k in range(1, num):
         members = [cell for (r, c), cell in by_rc.items() if cc[r, c] == k]
         if not members:
@@ -80,8 +82,10 @@ def merge_areas(
             dropped += 1
             continue
         area_m2 = float(union.area)
-        if area_m2 < min_area:
+        if area_m2 < effective_min_area:
             dropped += 1
+            if area_m2 >= min_area:
+                dropped_below_error += 1
             continue
 
         weights = np.array([max(1, int(c["valid_px"])) for c in members], dtype=np.float64)

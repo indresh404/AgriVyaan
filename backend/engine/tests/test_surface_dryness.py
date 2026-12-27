@@ -8,7 +8,7 @@ from engine.config import load_config
 from engine.core.surface_dryness import analyze_surface_dryness, exg_plant_mask
 
 
-def _soil_canvas(h: int = 360, w: int = 360, bgr=(95, 115, 135), noise_sd: float = 4.0, seed: int = 42) -> np.ndarray:
+def _soil_canvas(h: int = 360, w: int = 360, bgr=(115, 120, 125), noise_sd: float = 4.0, seed: int = 42) -> np.ndarray:
     rng = np.random.default_rng(seed)
     base = np.full((h, w, 3), bgr, dtype=np.float32)
     noise = rng.normal(0.0, noise_sd, size=(h, w, 3)).astype(np.float32)
@@ -52,14 +52,14 @@ def test_lighter_patch_becomes_likely_dry_and_darker_becomes_likely_wet():
         for c in (4, 5):
             assert by_rc[(r, c)]["state"] == "likely wet"
     # Uncalibrated confidence never exceeds "some"
-    assert all(c["confidence"] != "strong" for c in res["cells"])
+    assert all(c["confidence"] != "clear difference" for c in res["cells"])
 
 
 def test_very_dark_smooth_patch_flagged_standing_water_or_shadow():
     cfg = load_config()
-    img = _soil_canvas(bgr=(115, 135, 155), noise_sd=2.5)
-    # Smooth dark patch with V >= 18 (shadow_v=18) and very low std (< 4.0)
-    img[120:240, 120:240] = (32, 34, 36)
+    img = _soil_canvas(bgr=(135, 140, 145), noise_sd=2.5)
+    # Smooth dark patch above hsv.shadow.v_max (55) with very low std (< 4.0)
+    img[120:240, 120:240] = (62, 64, 66)
     res = analyze_surface_dryness(cfg, img)
     assert res["usable"] is True
     by_rc = {(c["row"], c["col"]): c for c in res["cells"]}

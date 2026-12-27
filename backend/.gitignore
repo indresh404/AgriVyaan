@@ -29,3 +29,11 @@ Thumbs.db
 # Project data (local datasets / generated)
 dataset/
 output/
+
+# Pretrained ML model caches and weights (never commit large weights)
+models_cache/
+*.safetensors
+*.pt
+*.pth
+*.bin
+*.onnx

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../services/api_service.dart';
 import '../services/app_state.dart';
 import '../services/weather_service.dart';
 import '../models/models.dart';
@@ -13,6 +15,8 @@ class WeatherScreen extends StatefulWidget {
 class _WeatherScreenState extends State<WeatherScreen> {
   final WeatherService _weatherService = WeatherService();
   List<WeatherForecast> _forecast = [];
+  Map<String, dynamic>? _envRisk;
+  bool _simulateFloodDemo = false;
   bool _isLoading = true;
   bool _isRefreshing = false;
   bool _dailyNotificationEnabled = true;
@@ -68,6 +72,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
         _isLoading = false;
       });
       appState.updateWeatherForecast(forecast);
+      await _loadEnvRisk();
     } catch (e) {
       setState(() {
         _errorMessage = e.toString();
@@ -75,6 +80,18 @@ class _WeatherScreenState extends State<WeatherScreen> {
         _forecast = _weatherService.getMockWeatherData();
       });
       appState.updateWeatherForecast(_weatherService.getMockWeatherData());
+      await _loadEnvRisk();
+    }
+  }
+
+  Future<void> _loadEnvRisk() async {
+    final env = await ApiService.getEnvironmentalRiskAlerts(
+      lat: 25.951682,
+      lon: 82.183633,
+      simulateFlood: _simulateFloodDemo,
+    );
+    if (mounted) {
+      setState(() => _envRisk = env);
     }
   }
 
@@ -176,6 +193,10 @@ class _WeatherScreenState extends State<WeatherScreen> {
               _buildListenAndSummarySection(today),
               const SizedBox(height: 16),
 
+              // Environmental Risk Fusion & NDMA SACHET Alerts
+              _buildEnvironmentalRiskCard(),
+              const SizedBox(height: 16),
+
               // Daily Notification Toggle
               _buildDailyNotificationToggle(),
               const SizedBox(height: 20),
@@ -194,6 +215,169 @@ class _WeatherScreenState extends State<WeatherScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildEnvironmentalRiskCard() {
+    final env = _envRisk;
+    final status = (env?['overall_environmental_risk'] ?? 'risk unknown').toString();
+    final feed = (env?['sachet_feed'] as Map?) ?? {};
+    final dataStatus = (feed['data_status'] ?? 'unavailable').toString();
+    final isStale = feed['is_stale'] == true || env?['is_cached_offline'] == true;
+    final rain = (env?['rainfall_forecast'] as Map?) ?? {};
+    final rain24 = rain['next_24h_rain_mm'];
+    final advisories = (env?['advisories'] as List?) ?? [];
+
+    final Color badgeColor = status == 'HIGH'
+        ? Colors.red.shade700
+        : status == 'MODERATE'
+            ? Colors.orange.shade800
+            : status == 'risk unknown'
+                ? Colors.grey.shade700
+                : Colors.green.shade700;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.warning_amber_rounded, color: Colors.orange),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Environmental Risk Fusion',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: badgeColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  status.toUpperCase(),
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: badgeColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              Chip(
+                label: Text(
+                  isStale
+                      ? 'Cached ($dataStatus) — may be stale'
+                      : 'Feed: $dataStatus',
+                  style: const TextStyle(fontSize: 11),
+                ),
+                backgroundColor: isStale ? Colors.amber.shade50 : Colors.blue.shade50,
+                visualDensity: VisualDensity.compact,
+              ),
+              Chip(
+                label: Text(
+                  rain24 != null ? '24h Rain: $rain24 mm' : '24h Rain: N/A',
+                  style: const TextStyle(fontSize: 11),
+                ),
+                visualDensity: VisualDensity.compact,
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Simulate Flood Scenario (Demo)',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+              ),
+              Switch(
+                value: _simulateFloodDemo,
+                onChanged: (v) async {
+                  setState(() => _simulateFloodDemo = v);
+                  await _loadEnvRisk();
+                },
+              ),
+            ],
+          ),
+          if (advisories.isEmpty)
+            Text(
+              dataStatus == 'unavailable'
+                  ? 'Required alert data is missing (risk unknown). Check local authority updates.'
+                  : 'No active hazard advisories matched to this field.',
+              style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
+            )
+          else
+            ...advisories.map((raw) {
+              final a = Map<String, dynamic>.from(raw as Map);
+              final isSim = a['is_simulated'] == true;
+              final link = (a['source_link'] ?? '').toString();
+              return Container(
+                margin: const EdgeInsets.only(top: 10),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: isSim ? Colors.amber.shade50 : Colors.red.shade50,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: isSim ? Colors.amber.shade300 : Colors.red.shade200,
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isSim
+                          ? 'SIMULATED DEMO: ${a['rule']}'
+                          : '${a['rule'] ?? 'Advisory'}',
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                    ),
+                    const SizedBox(height: 4),
+                    Text('Action: ${a['suggested_action'] ?? ''}', style: const TextStyle(fontSize: 12)),
+                    if (a['reason'] != null)
+                      Text('Reason: ${a['reason']}', style: const TextStyle(fontSize: 12)),
+                    if (a['affected_area'] != null)
+                      Text('Area: ${a['affected_area']}', style: const TextStyle(fontSize: 11)),
+                    if (a['issue_time'] != null || a['expiry_time'] != null)
+                      Text(
+                        'Issued: ${a['issue_time'] ?? 'N/A'} | Expires: ${a['expiry_time'] ?? 'N/A'}',
+                        style: TextStyle(fontSize: 11, color: Colors.grey.shade700),
+                      ),
+                    if (link.isNotEmpty)
+                      InkWell(
+                        onTap: () => launchUrl(Uri.parse(link)),
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            'Source: $link',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: Colors.blue,
+                              decoration: TextDecoration.underline,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            }),
+        ],
       ),
     );
   }

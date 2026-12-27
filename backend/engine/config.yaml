@@ -102,7 +102,7 @@ areas:
   priority_severity_weight: 0.5
 
 change:
-  min_gap_days: 1
+  min_gap_days: 3
   lookback_days: 30
   worse_at: 0.15
 
@@ -209,7 +209,7 @@ records:
   history_offsets_days: [21, 14, 7]
   # STARTING VALUES: relative reduction of green cover at earlier scans
   green_shrink_by_offset: {7: 0.08, 14: 0.17, 21: 0.28}
-  zone_noise_sd: 0.012
+  zone_noise_sd: 0.06
   area_scale_by_offset: {7: 0.88, 14: 0.72, 21: 0.50}
   area_radius_shift_m: 0.3
   last_watering_days_before: 5
@@ -330,3 +330,13 @@ guide:
       action_text: "Mark as checked"
       done_text: "Marked checked"
       animation: "check_ring"
+
+battery_plan:
+  # STARTING VALUES and ESTIMATES — flight time is unmeasured with the real payload
+  usable_flight_minutes: 4.5        # ESTIMATE until measured with the real payload
+  cruise_speed_mps: 4.0             # STARTING VALUE
+  hover_seconds_per_spot: 18.0      # STARTING VALUE (descent + hover + capture)
+  closeup_grid_extra_seconds: 12.0  # STARTING VALUE (extra grid when position_error > spot radius)
+  return_reserve_pct: 0.30          # STARTING VALUE (30% reserve)
+  num_batteries: 2                  # STARTING VALUE
+  altitude_m: 12.0                  # STARTING VALUE (for .waypoints export; not flown or tested)

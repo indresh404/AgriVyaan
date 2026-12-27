@@ -710,4 +710,66 @@ class ApiService {
   static Future<dynamic> createRequest(Map<String, dynamic> payload) =>
       post('/requests', payload);
   static Future<dynamic> getRequests() => get('/requests');
+
+  // ---------- Environmental Risk Fusion (Open-Meteo + NDMA SACHET) ----------
+  static const _envAlertsCacheKey = 'av_env_alerts_cache_v1';
+
+  static Future<Map<String, dynamic>> getEnvironmentalRiskAlerts({
+    double? lat,
+    double? lon,
+    String? district,
+    String? state,
+    bool simulateFlood = false,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    final qp = <String, String>{};
+    if (lat != null) qp['lat'] = lat.toString();
+    if (lon != null) qp['lon'] = lon.toString();
+    if (district != null && district.isNotEmpty) qp['district'] = district;
+    if (state != null && state.isNotEmpty) qp['state'] = state;
+    if (simulateFlood) qp['simulate_flood'] = 'true';
+
+    final query = qp.entries
+        .map((e) => '${Uri.encodeComponent(e.key)}=${Uri.encodeComponent(e.value)}')
+        .join('&');
+    final path = query.isEmpty ? '/risk/alerts' : '/risk/alerts?$query';
+
+    try {
+      final raw = await get(path, auth: false, timeout: const Duration(seconds: 12));
+      final data = Map<String, dynamic>.from(asMap(raw));
+      data['is_cached_offline'] = false;
+      data['cached_at'] = DateTime.now().toUtc().toIso8601String();
+      if (!simulateFlood) {
+        await prefs.setString(_envAlertsCacheKey, jsonEncode(data));
+      }
+      return data;
+    } catch (_) {
+      final cachedRaw = prefs.getString(_envAlertsCacheKey);
+      if (cachedRaw != null && cachedRaw.isNotEmpty) {
+        try {
+          final cached = Map<String, dynamic>.from(jsonDecode(cachedRaw) as Map);
+          cached['is_cached_offline'] = true;
+          final feed = Map<String, dynamic>.from(
+            (cached['sachet_feed'] as Map?) ?? {},
+          );
+          feed['data_status'] = 'cached';
+          feed['is_stale'] = true;
+          cached['sachet_feed'] = feed;
+          return cached;
+        } catch (_) {}
+      }
+      return {
+        'overall_environmental_risk': 'risk unknown',
+        'is_cached_offline': true,
+        'rainfall_forecast': {'available': false, 'next_24h_rain_mm': null},
+        'sachet_feed': {
+          'data_status': 'unavailable',
+          'is_stale': true,
+          'limitation': 'Offline and no cached alerts available.',
+        },
+        'matched_alerts': <dynamic>[],
+        'advisories': <dynamic>[],
+      };
+    }
+  }
 }

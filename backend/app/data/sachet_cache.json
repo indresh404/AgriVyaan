@@ -1,0 +1,706 @@
+{
+  "fetched_at": "2026-12-26T13:48:04.639200+00:00",
+  "source_url": "https://sachet.ndma.gov.in/cap_public_website/FetchAllAlertDetails",
+  "alerts": [
+    {
+      "alert_id": "1798290000667014",
+      "source": "Himachal Pradesh SDMA",
+      "source_link": "https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier=1798290000667014",
+      "hazard_type": "weather_advisory",
+      "title": "Moderate Snow (Possible)",
+      "reason": "27 \u0926\u093f\u0938\u0902\u092c\u0930 \u0915\u094b \u0924\u0921\u093c\u0915\u0947 \u0938\u0947 \u0932\u0947\u0915\u0930 \u0938\u0941\u092c\u0939 \u0915\u0947 \u0938\u092e\u092f \u0924\u0915, \u0932\u093e\u0939\u094c\u0932-\u0938\u094d\u092a\u0940\u0924\u093f \u091c\u093f\u0932\u0947 \u092e\u0947\u0902 \u0914\u0930 \u091a\u0902\u092c\u093e, \u0915\u093e\u0902\u0917\u0921\u093c\u093e \u0924\u0925\u093e \u0915\u0941\u0932\u094d\u0932\u0942 \u091c\u093f\u0932\u094b\u0902 \u0915\u0947 \u090a\u0902\u091a\u093e\u0908 \u0935\u093e\u0932\u0947 \u0907\u0932\u093e\u0915\u094b\u0902 \u092e\u0947\u0902 \u092e\u0927\u094d\u092f\u092e \u0938\u0947 \u092d\u093e\u0930\u0940 \u092c\u0930\u094d\u092b\u092c\u093e\u0930\u0940 \u0939\u094b\u0928\u0947 \u0915\u0940 \u0938\u0902\u092d\u093e\u0935\u0928\u093e \u0939\u0948\u0964",
+      "affected_area": "LahauL-sPITI, HIGHER REACHES OF KANGRA, KULLU, CHAMBA",
+      "issue_time": "2026-12-27T02:00:00+05:30",
+      "expiry_time": "2026-12-27T06:17:00+05:30",
+      "polygon": null,
+      "circle": {
+        "lat": 32.54830105219714,
+        "lon": 77.06793493841597,
+        "radius_km": 93.42
+      },
+      "verified_release": false,
+      "downstream_evidence": false,
+      "is_simulated": false
+    },
+    {
+      "alert_id": "1798031228411011",
+      "source": "Jammu and Kashmir SDMA",
+      "source_link": "https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier=1798031228411011",
+      "hazard_type": "weather_advisory",
+      "title": "Rain (Likely)",
+      "reason": "Rain/Snowfall/Gusty winds are likely to occur over 8 districts of Jammu and Kashmir. Please follow SDMA guidelines.",
+      "affected_area": "8 districts of Jammu and Kashmir",
+      "issue_time": "2026-12-27T00:00:00+05:30",
+      "expiry_time": "2026-12-28T08:34:00+05:30",
+      "polygon": null,
+      "circle": {
+        "lat": 33.73417035217376,
+        "lon": 74.81047305678344,
+        "radius_km": 68.83
+      },
+      "verified_release": false,
+      "downstream_evidence": false,
+      "is_simulated": false
+    },
+    {
+      "alert_id": "1798030738276011",
+      "source": "Jammu and Kashmir SDMA",
+      "source_link": "https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier=1798030738276011",
+      "hazard_type": "heavy_rain",
+      "title": "Rain (Observed)",
+      "reason": "Heavy Rain/Snowfall/Gusty winds are observed to occur over 4 districts of Jammu and Kashmir. Please follow SDMA guidelines.",
+      "affected_area": "4 districts of Jammu and Kashmir",
+      "issue_time": "2026-12-27T00:00:00+05:30",
+      "expiry_time": "2026-12-28T08:31:00+05:30",
+      "polygon": null,
+      "circle": {
+        "lat": 33.318997894797455,
+        "lon": 75.19020424582575,
+        "radius_km": 66.26
+      },
+      "verified_release": false,
+      "downstream_evidence": false,
+      "is_simulated": false
+    },
+    {
+      "alert_id": "1798270980573024",
+      "source": "IMD Chandigarh",
+      "source_link": "https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier=1798270980573024",
+      "hazard_type": "heavy_rain",
+      "title": "Hailstorm, Lightning (Possible)",
+      "reason": "Thunderstorm with Hailstorm, Lightning is possible to occur  at isolated places over Ambala, Fatehabad, Hisar, Jind, Kaithal, Kurukshetra, Panchkula, Sirsa in next 24 hours.",
+      "affected_area": "Ambala, Fatehabad, Hisar, Jind, Kaithal, Kurukshetra, Panchkula, Sirsa districts of Haryana",
+      "issue_time": "2026-12-26T20:00:00+05:30",
+      "expiry_time": "2026-12-27T12:57:00+05:30",
+      "polygon": null,
+      "circle": {
+        "lat": 30.102373564759507,
+        "lon": 76.61125128007714,
+        "radius_km": 80.01
+      },
+      "verified_release": false,
+      "downstream_evidence": false,
+      "is_simulated": false
+    },
+    {
+      "alert_id": "1798270981072024",
+      "source": "IMD Chandigarh",
+      "source_link": "https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier=1798270981072024",
+      "hazard_type": "heavy_rain",
+      "title": "Lightning, Thunderstorm (Possible)",
+      "reason": "Thunderstorm with Lightning, is possible to occur  at isolated places over Bhiwani, Charkhi Dadri, Karnal, Panipat, Rohtak, Sonipat, Yamunanagar in next 24 hours.",
+      "affected_area": "Bhiwani, Charkhi Dadri, Karnal, Panipat, Rohtak, Sonipat, Yamunanagar districts of Haryana",
+      "issue_time": "2026-12-26T20:00:00+05:30",
+      "expiry_time": "2026-12-27T12:57:00+05:30",
+      "polygon": null,
+      "circle": {
+        "lat": 30.229133617397487,
+        "lon": 77.3054139254182,
+        "radius_km": 66.68
+      },
+      "verified_release": false,
+      "downstream_evidence": false,
+      "is_simulated": false
+    },
+    {
+      "alert_id": "1798292717527036",
+      "source": "IMD Chandigarh",
+      "source_link": "https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier=1798292717527036",
+      "hazard_type": "weather_advisory",
+      "title": "Hailstorm, Lightning (Possible)",
+      "reason": "Thundering with Hailstorm, Lightning is possible to occur at isolated places over Sangrur in next 3 hours.",
+      "affected_area": "Sangrur district of Punjab",
+      "issue_time": "2026-12-26T19:14:00+05:30",
+      "expiry_time": "2026-12-26T22:14:00+05:30",
+      "polygon": null,
+      "circle": {
+        "lat": 30.1408454534943,
+        "lon": 75.85724408596195,
+        "radius_km": 30.95
+      },
+      "verified_release": false,
+      "downstream_evidence": false,
+      "is_simulated": false
+    },
+    {
+      "alert_id": "1798269486069014",
+      "source": "Himachal Pradesh SDMA",
+      "source_link": "https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier=1798269486069014",
+      "hazard_type": "weather_advisory",
+      "title": "Avalanche (Possible)",
+      "reason": "Avalanche with medium danger level is likely to occur above 2900 metres over Chamba in next 24 hours.",
+      "affected_area": "Chamba district of Himachal Pradesh",
+      "issue_time": "2026-12-26T17:30:00+05:30",
+      "expiry_time": "2026-12-27T17:30:00+05:30",
+      "polygon": null,
+      "circle": {
+        "lat": 32.67546600473929,
+        "lon": 76.34673782730755,
+        "radius_km": 54.01
+      },
+      "verified_release": false,
+      "downstream_evidence": false,
+      "is_simulated": false
+    },
+    {
+      "alert_id": "1798269561342014",
+      "source": "Himachal Pradesh SDMA",
+      "source_link": "https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier=1798269561342014",
+      "hazard_type": "weather_advisory",
+      "title": "Avalanche (Possible)",
+      "reason": "Avalanche with medium danger level is likely to occur above 2800 metres over Kullu, Lahul and Spiti in next 24 hours.",
+      "affected_area": "Kullu,Lahul and Spiti districts of Himachal Pradesh",
+      "issue_time": "2026-12-26T17:30:00+05:30",
+      "expiry_time": "2026-12-27T17:30:00+05:30",
+      "polygon": null,
+      "circle": {
+        "lat": 32.48163063367405,
+        "lon": 77.61308789670744,
+        "radius_km": 93.2
+      },
+      "verified_release": false,
+      "downstream_evidence": false,
+      "is_simulated": false
+    },
+    {
+      "alert_id": "1798269620517014",
+      "source": "Himachal Pradesh SDMA",
+      "source_link": "https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier=1798269620517014",
+      "hazard_type": "weather_advisory",
+      "title": "Avalanche (Unlikely)",
+      "reason": "Avalanche with low danger level is likely to occur above 2800 metres over Kinnaur in next 24 hours.",
+      "affected_area": "Kinnaur district of Himachal Pradesh",
+      "issue_time": "2026-12-26T17:30:00+05:30",
+      "expiry_time": "2026-12-27T17:30:00+05:30",
+      "polygon": null,
+      "circle": {
+        "lat": 31.597904956752025,
+        "lon": 78.41093487150825,
+        "radius_km": 53.41
+      },
+      "verified_release": false,
+      "downstream_evidence": false,
+      "is_simulated": false
+    },
+    {
+      "alert_id": "1798276476819011",
+      "source": "Jammu and Kashmir SDMA",
+      "source_link": "https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier=1798276476819011",
+      "hazard_type": "weather_advisory",
+      "title": "Avalanche (Likely)",
+      "reason": "Avalanche with high danger level is likely to occur above 2200 meters over Doda, Ganderbal, Kishtwar, Kupwara, Poonch, Rajouri, Ramban in next 24 hours.",
+      "affected_area": "7 districts of Jammu and Kashmir",
+      "issue_time": "2026-12-26T17:30:00+05:30",
+      "expiry_time": "2026-12-27T17:30:00+05:30",
+      "polygon": null,
+      "circle": {
+        "lat": 33.26555072628271,
+        "lon": 74.35120314863237,
+        "radius_km": 101.39
+      },
+      "verified_release": false,
+      "downstream_evidence": false,
+      "is_simulated": false
+    },
+    {
+      "alert_id": "1798276477796011",
+      "source": "Jammu and Kashmir SDMA",
+      "source_link": "https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier=1798276477796011",
+      "hazard_type": "weather_advisory",
+      "title": "Avalanche (Likely)",
+      "reason": "Avalanche with high danger level is likely to occur above 2500 meters over Baramulla in next 24 hours.",
+      "affected_area": "Baramulla district of Jammu and Kashmir",
+      "issue_time": "2026-12-26T17:30:00+05:30",
+      "expiry_time": "2026-12-27T17:30:00+05:30",
+      "polygon": null,
+      "circle": {
+        "lat": 34.15378911501632,
+        "lon": 74.29640532885064,
+        "radius_km": 31.47
+      },
+      "verified_release": false,
+      "downstream_evidence": false,
+      "is_simulated": false
+    },
+    {
+      "alert_id": "1798276477054011",
+      "source": "Jammu and Kashmir SDMA",
+      "source_link": "https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier=1798276477054011",
+      "hazard_type": "weather_advisory",
+      "title": "Avalanche (Likely)",
+      "reason": "Avalanche with high danger level is likely to occur above 2400 meters over Bandipora in next 24 hours.",
+      "affected_area": "Bandipora district of Jammu and Kashmir",
+      "issue_time": "2026-12-26T17:30:00+05:30",
+      "expiry_time": "2026-12-27T17:30:00+05:30",
+      "polygon": null,
+      "circle": {
+        "lat": 34.48756478848079,
+        "lon": 74.83582150992264,
+        "radius_km": 34.86
+      },
+      "verified_release": false,
+      "downstream_evidence": false,
+      "is_simulated": false
+    },
+    {
+      "alert_id": "1798276478063011",
+      "source": "Jammu and Kashmir SDMA",
+      "source_link": "https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier=1798276478063011",
+      "hazard_type": "weather_advisory",
+      "title": "Avalanche (Unlikely)",
+      "reason": "Avalanche with low danger level is likely to occur above 2500 meters over Kulgam in next 24 hours.",
+      "affected_area": "Kulgam district of Jammu and Kashmir",
+      "issue_time": "2026-12-26T17:30:00+05:30",
+      "expiry_time": "2026-12-27T17:30:00+05:30",
+      "polygon": null,
+      "circle": {
+        "lat": 33.598916248118535,
+        "lon": 74.84035516227651,
+        "radius_km": 23.15
+      },
+      "verified_release": false,
+      "downstream_evidence": false,
+      "is_simulated": false
+    },
+    {
+      "alert_id": "1798276478469011",
+      "source": "Jammu and Kashmir SDMA",
+      "source_link": "https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier=1798276478469011",
+      "hazard_type": "weather_advisory",
+      "title": "Avalanche (Unlikely)",
+      "reason": "Avalanche with low danger level is likely to occur above 2200 meters over Reasi in next 24 hours.",
+      "affected_area": "Reasi district of Jammu and Kashmir",
+      "issue_time": "2026-12-26T17:30:00+05:30",
+      "expiry_time": "2026-12-27T17:30:00+05:30",
+      "polygon": null,
+      "circle": {
+        "lat": 33.234262873527854,
+        "lon": 74.82480037586534,
+        "radius_km": 31.37
+      },
+      "verified_release": false,
+      "downstream_evidence": false,
+      "is_simulated": false
+    },
+    {
+      "alert_id": "1798276479918040",
+      "source": "Ladakh SDMA",
+      "source_link": "https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier=1798276479918040",
+      "hazard_type": "weather_advisory",
+      "title": "Avalanche (Likely)",
+      "reason": "Avalanche with high danger level is likely to occur above 2800 meters over Kargil in next 24 hours.",
+      "affected_area": "Kargil district of Ladakh",
+      "issue_time": "2026-12-26T17:30:00+05:30",
+      "expiry_time": "2026-12-27T17:30:00+05:30",
+      "polygon": null,
+      "circle": {
+        "lat": 33.868605015220126,
+        "lon": 76.44694164203494,
+        "radius_km": 80.27
+      },
+      "verified_release": false,
+      "downstream_evidence": false,
+      "is_simulated": false
+    },
+    {
+      "alert_id": "1798276480274040",
+      "source": "Ladakh SDMA",
+      "source_link": "https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier=1798276480274040",
+      "hazard_type": "weather_advisory",
+      "title": "Avalanche (Possible)",
+      "reason": "Avalanche with medium danger level is likely to occur above 3200 meters over Leh Ladakh in next 24 hours.",
+      "affected_area": "Leh Ladakh district of Ladakh",
+      "issue_time": "2026-12-26T17:30:00+05:30",
+      "expiry_time": "2026-12-27T17:30:00+05:30",
+      "polygon": null,
+      "circle": {
+        "lat": 35.04107423429882,
+        "lon": 76.79463303295869,
+        "radius_km": 250.0
+      },
+      "verified_release": false,
+      "downstream_evidence": false,
+      "is_simulated": false
+    },
+    {
+      "alert_id": "1798285255269036",
+      "source": "Punjab SDMA",
+      "source_link": "https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier=1798285255269036",
+      "hazard_type": "heavy_rain",
+      "title": "Moderate Thunderstorms (Possible)",
+      "reason": "Moderate Thunderstorms with Hail is possible to occur at isolated places over Amritsar, Ferozepur, Gurdaspur, Hoshiarpur, Jalandhar, Kapurthala, Ludhiana, Moga, Tarn Taran in next 3 hours.If ny emergency call 112.PunjaB-SDMA",
+      "affected_area": "red",
+      "issue_time": "2026-12-26T17:09:00+05:30",
+      "expiry_time": "2026-12-26T20:09:00+05:30",
+      "polygon": null,
+      "circle": {
+        "lat": 31.232546885320442,
+        "lon": 75.3893105751674,
+        "radius_km": 46.34
+      },
+      "verified_release": false,
+      "downstream_evidence": false,
+      "is_simulated": false
+    },
+    {
+      "alert_id": "1798285254844036",
+      "source": "Punjab SDMA",
+      "source_link": "https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier=1798285254844036",
+      "hazard_type": "heavy_rain",
+      "title": "Severe Thunderstorms with Hail (Possible)",
+      "reason": "Severe Thunderstorms with Hail is possible to occur at isolated places over Amritsar, Gurdaspur, Hoshiarpur, Jalandhar, Kapurthala, Tarn Taran in next 3 hours.If any emergency call 112.Punjab-SDMA",
+      "affected_area": "red",
+      "issue_time": "2026-12-26T17:08:00+05:30",
+      "expiry_time": "2026-12-26T20:08:00+05:30",
+      "polygon": null,
+      "circle": {
+        "lat": 31.50725507166716,
+        "lon": 75.32749939434423,
+        "radius_km": 18.01
+      },
+      "verified_release": false,
+      "downstream_evidence": false,
+      "is_simulated": false
+    },
+    {
+      "alert_id": "1798276983006013",
+      "source": "Uttar Pradesh SDMA",
+      "source_link": "https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier=1798276983006013",
+      "hazard_type": "weather_advisory",
+      "title": "Dense Fog (Possible)",
+      "reason": "\u0905\u0917\u0932\u0947 24 \u0918\u0902\u091f\u094b\u0902 \u092e\u0947\u0902 \u0906\u092a\u0915\u0947 \u091c\u0928\u092a\u0926 \u092e\u0947\u0902 \u0915\u0941\u091b \u0938\u094d\u0925\u093e\u0928\u094b\u0902 \u092a\u0930 \u0918\u0928\u093e \u0938\u0947 \u092c\u0939\u0941\u0924 \u0918\u0928\u093e \u0915\u094b\u0939\u0930\u093e \u091b\u093e \u0938\u0915\u0924\u093e \u0939\u0948\u0964 \u092f\u0926\u093f \u0906\u0935\u0936\u094d\u092f\u0915 \u0939\u094b \u0924\u092d\u0940 \u0918\u0930 \u0938\u0947 \u092c\u093e\u0939\u0930 \u0928\u093f\u0915\u0932\u0947, \u0935\u093e\u0939\u0928 \u0927\u0940\u092e\u0940 \u0917\u0924\u093f \u0938\u0947 \u091a\u0932\u093e\u090f |",
+      "affected_area": "12 districts of Uttar Pradesh",
+      "issue_time": "2026-12-26T14:47:00+05:30",
+      "expiry_time": "2026-12-27T14:47:00+05:30",
+      "polygon": null,
+      "circle": {
+        "lat": 26.04559445415896,
+        "lon": 83.06970857739338,
+        "radius_km": 105.85
+      },
+      "verified_release": false,
+      "downstream_evidence": false,
+      "is_simulated": false
+    },
+    {
+      "alert_id": "1798273656176020",
+      "source": "Gujarat SDMA",
+      "source_link": "https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier=1798273656176020",
+      "hazard_type": "weather_advisory",
+      "title": "Cold Wave (Possible)",
+      "reason": "Cold Wave is possible to occur at isolated places over Kachchh, Porbandar, Rajkot in next 24 hours.",
+      "affected_area": "Kachchh,Porbandar,Rajkot districts of Gujarat",
+      "issue_time": "2026-12-26T13:55:00+05:30",
+      "expiry_time": "2026-12-27T13:55:00+05:30",
+      "polygon": null,
+      "circle": {
+        "lat": 23.641140249832883,
+        "lon": 69.94680102388097,
+        "radius_km": 137.51
+      },
+      "verified_release": false,
+      "downstream_evidence": false,
+      "is_simulated": false
+    },
+    {
+      "alert_id": "1798270977758036",
+      "source": "Punjab SDMA",
+      "source_link": "https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier=1798270977758036",
+      "hazard_type": "heavy_rain",
+      "title": "Hailstorm, Lightning, and Thunderstorm (Possible)",
+      "reason": "Thunder with Hailstorm, Lightning is possible to occur  at isolated places over Amritsar, Faridkot, Fatehgarh Sahib, Ferozepur, Gurdaspur, Hoshiarpur, Jalandhar, Kapurthala, Ludhiana, Moga, Pathankot, Patiala, Rupnagar, SBS Nagar, Tarn Taran in next 24 hours.If any emergency call 112.Punjab-SDMA",
+      "affected_area": "16 districts of Punjab",
+      "issue_time": "2026-12-26T12:57:00+05:30",
+      "expiry_time": "2026-12-27T12:57:00+05:30",
+      "polygon": null,
+      "circle": {
+        "lat": 30.677119236080518,
+        "lon": 76.73817919645525,
+        "radius_km": 104.44
+      },
+      "verified_release": false,
+      "downstream_evidence": false,
+      "is_simulated": false
+    },
+    {
+      "alert_id": "1798270979044036",
+      "source": "Punjab SDMA",
+      "source_link": "https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier=1798270979044036",
+      "hazard_type": "heavy_rain",
+      "title": "Lightning, Thunderstorm (Possible)",
+      "reason": "Thunderstorm with Lightning is possible to occur at isolated places over Barnala, Bathinda, Fazilka, Malerkotla, Mansa, Sangrur, Sri Muktsar Sahib in next 24 hours.If any emergency call 112.Punjab-SDMA",
+      "affected_area": "7 districts of Punjab",
+      "issue_time": "2026-12-26T12:57:00+05:30",
+      "expiry_time": "2026-12-27T12:57:00+05:30",
+      "polygon": null,
+      "circle": {
+        "lat": 30.265364451176698,
+        "lon": 74.16379579868288,
+        "radius_km": 71.44
+      },
+      "verified_release": false,
+      "downstream_evidence": false,
+      "is_simulated": false
+    },
+    {
+      "alert_id": "1798259754141040",
+      "source": "Ladakh SDMA",
+      "source_link": "https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier=1798259754141040",
+      "hazard_type": "weather_advisory",
+      "title": "Heavy Snow (Likely)",
+      "reason": "Heavy to very heavy snowfall most likely to continue for next 2days in DRASS KARGIL SANKOO ZANSKAR district.Moderate to heavy snowfall most likely at most places of SHAM  LEH  CHANGTHONG NUBRA. Risk of avalanche is very high in DRASS KARGIL SANKOO ZANSKAR district and Siachen area. STAY ALERT",
+      "affected_area": "Kargil,Leh Ladakh districts of Ladakh",
+      "issue_time": "2026-12-26T10:00:00+05:30",
+      "expiry_time": "2026-12-27T10:00:00+05:30",
+      "polygon": null,
+      "circle": {
+        "lat": 35.04107423429882,
+        "lon": 76.79463303295869,
+        "radius_km": 250.0
+      },
+      "verified_release": false,
+      "downstream_evidence": false,
+      "is_simulated": false
+    },
+    {
+      "alert_id": "1798030308632011",
+      "source": "Jammu and Kashmir SDMA",
+      "source_link": "https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier=1798030308632011",
+      "hazard_type": "heavy_rain",
+      "title": "Snow (Observed)",
+      "reason": "Heavy rainfall/Snowfall/Gusty winds are observed to occur over 5 districts of Jammu and Kashmir. Please follow SDMA guidelines.",
+      "affected_area": "5 districts of Jammu and Kashmir",
+      "issue_time": "2026-12-26T00:00:00+05:30",
+      "expiry_time": "2026-12-27T08:33:00+05:30",
+      "polygon": null,
+      "circle": {
+        "lat": 33.234262873527854,
+        "lon": 74.82480037586534,
+        "radius_km": 54.49
+      },
+      "verified_release": false,
+      "downstream_evidence": false,
+      "is_simulated": false
+    },
+    {
+      "alert_id": "1798191331652039",
+      "source": "IMD Chandigarh",
+      "source_link": "https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier=1798191331652039",
+      "hazard_type": "heavy_rain",
+      "title": "Thunderstorms with Hail (Possible)",
+      "reason": "Thunderstorms with Hail is possible to occur at a few places over Chandigarh, Ambala, Fatehabad, Hisar, Jind, Kaithal, Kurukshetra, Panchkula, Sirsa in next 48 hours.",
+      "affected_area": "Chandigarh",
+      "issue_time": "2026-12-25T23:30:00+05:30",
+      "expiry_time": "2026-12-27T08:00:00+05:30",
+      "polygon": null,
+      "circle": {
+        "lat": 30.72992164260244,
+        "lon": 76.78356847372186,
+        "radius_km": 10.0
+      },
+      "verified_release": false,
+      "downstream_evidence": false,
+      "is_simulated": false
+    },
+    {
+      "alert_id": "1798191332682024",
+      "source": "Haryana SDMA",
+      "source_link": "https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier=1798191332682024",
+      "hazard_type": "heavy_rain",
+      "title": "Thunderstorms with Hail (Possible)",
+      "reason": "Thunderstorms with Hail is possible to occur at a few places over Chandigarh, Ambala, Fatehabad, Hisar, Jind, Kaithal, Kurukshetra, Panchkula, Sirsa in next 48 hours.",
+      "affected_area": "8 districts of Haryana",
+      "issue_time": "2026-12-25T23:30:00+05:30",
+      "expiry_time": "2026-12-27T08:00:00+05:30",
+      "polygon": null,
+      "circle": {
+        "lat": 29.211728139642183,
+        "lon": 75.82589245056018,
+        "radius_km": 92.23
+      },
+      "verified_release": false,
+      "downstream_evidence": false,
+      "is_simulated": false
+    },
+    {
+      "alert_id": "1798209213371029",
+      "source": "Maharashtra SDMA",
+      "source_link": "https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier=1798209213371029",
+      "hazard_type": "weather_advisory",
+      "title": "Festival/Fair/Temple Stampedes (Possible)",
+      "reason": "\u0928\u093e\u0924\u093e\u0933 \u0938\u0923\u093e\u0926\u0930\u092e\u094d\u092f\u093e\u0928 \u0938\u0941\u0930\u0915\u094d\u0937\u093f\u0924\u0924\u0947\u0938\u093e\u0920\u0940 \u0917\u0930\u094d\u0926\u0940, \u0930\u0938\u094d\u0924\u093e \u0935 \u091c\u0932\u0938\u0941\u0930\u0915\u094d\u0937\u0947\u091a\u0947 \u0928\u093f\u092f\u092e \u092a\u093e\u0933\u093e \u0906\u0923\u093f \u0905\u092b\u0935\u093e \u091f\u093e\u0933\u093e. \u0938\u094d\u0925\u093e\u0928\u093f\u0915 \u092a\u094d\u0930\u0936\u093e\u0938\u0928\u093e\u091a\u094d\u092f\u093e \u0938\u0942\u091a\u0928\u093e\u0902\u091a\u0947 \u092a\u093e\u0932\u0928 \u0915\u0930\u093e. \u0938\u0902\u092a\u0930\u094d\u0915: 1916 (BMC)  \u0967\u0967\u0968  SEOC, \u092e\u0939\u093e\u0930\u093e\u0937\u094d\u091f\u094d\u0930.",
+      "affected_area": "Mumbai City , Mumbai Sub, Thane",
+      "issue_time": "2026-12-25T20:02:00+05:30",
+      "expiry_time": "2026-12-27T01:30:00+05:30",
+      "polygon": null,
+      "circle": {
+        "lat": 19.22775469062736,
+        "lon": 72.84826139090697,
+        "radius_km": 11.61
+      },
+      "verified_release": false,
+      "downstream_evidence": false,
+      "is_simulated": false
+    },
+    {
+      "alert_id": "1798129831078011",
+      "source": "Jammu and Kashmir SDMA",
+      "source_link": "https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier=1798129831078011",
+      "hazard_type": "heavy_rain",
+      "title": "Heavy Snow (Possible)",
+      "reason": "IMD Warning:Heavy to very heavy Rain/Snow is expected to occur at many places with gusty winds at few places over Doda,Kishtwar,Kulgam,Ramban,Shopian and Udhampur during 25 night-27 night.Possibility of landslides/avalanches at few vulnerable places.Stay away from loose strutures,electric wires etc.",
+      "affected_area": "6 districts of Jammu and Kashmir",
+      "issue_time": "2026-12-25T20:00:00+05:30",
+      "expiry_time": "2026-12-27T22:00:00+05:30",
+      "polygon": null,
+      "circle": {
+        "lat": 32.88494172355876,
+        "lon": 75.29365050051044,
+        "radius_km": 84.07
+      },
+      "verified_release": false,
+      "downstream_evidence": false,
+      "is_simulated": false
+    },
+    {
+      "alert_id": "1798130803134011",
+      "source": "Jammu and Kashmir SDMA",
+      "source_link": "https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier=1798130803134011",
+      "hazard_type": "weather_advisory",
+      "title": "Heavy Snow (Likely)",
+      "reason": "IMD Warning:Hvy Snow/Rain is expected to occur at many places with gusty winds at few places of North KMR,Anantnag,Poonch,Rajouri,Reasi and plains of JMU (Hvy Rain) during 25night-27 night.Possibility of landslides/avalanches at few vulnerable places.Stay away from loose strutures,electric wires/pole etc.",
+      "affected_area": "11 districts of Jammu and Kashmir",
+      "issue_time": "2026-12-25T20:00:00+05:30",
+      "expiry_time": "2026-12-27T22:00:00+05:30",
+      "polygon": null,
+      "circle": {
+        "lat": 34.286336945906676,
+        "lon": 75.01055835730631,
+        "radius_km": 112.27
+      },
+      "verified_release": false,
+      "downstream_evidence": false,
+      "is_simulated": false
+    },
+    {
+      "alert_id": "1798191466753036",
+      "source": "Punjab SDMA",
+      "source_link": "https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier=1798191466753036",
+      "hazard_type": "heavy_rain",
+      "title": "Thunderstorm with Lightning (Possible)",
+      "reason": "Thunderstorm with Lightning is possible to occur at a few places over Barnala, Bathinda, Fazilka, Mansa, Sangrur, Sri Muktsar Sahib in next 48 hours. In case of any emergency, please call 112. Punjab SDMA",
+      "affected_area": "6 districts of Punjab",
+      "issue_time": "2026-12-25T16:05:00+05:30",
+      "expiry_time": "2026-12-27T08:05:00+05:30",
+      "polygon": null,
+      "circle": {
+        "lat": 30.396103690912607,
+        "lon": 75.4865752616345,
+        "radius_km": 69.81
+      },
+      "verified_release": false,
+      "downstream_evidence": false,
+      "is_simulated": false
+    },
+    {
+      "alert_id": "1798191303778036",
+      "source": "Punjab SDMA",
+      "source_link": "https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier=1798191303778036",
+      "hazard_type": "heavy_rain",
+      "title": "Hailstorm, Lightning, and Thunderstorm (Possible)",
+      "reason": "Thunderstorm with Hailstorm, Lightning,  is possible to occur  at a few places over Faridkot, Fatehgarh Sahib, Ferozepur, Ludhiana, Moga, Patiala, SBS Nagar, Tarn Taran in next 24 hours. In case of any emergency, please call 112. Punjab SDMA",
+      "affected_area": "8 districts of Punjab",
+      "issue_time": "2026-12-25T15:02:00+05:30",
+      "expiry_time": "2026-12-27T08:00:00+05:30",
+      "polygon": null,
+      "circle": {
+        "lat": 30.6421548332289,
+        "lon": 76.3738251547746,
+        "radius_km": 75.45
+      },
+      "verified_release": false,
+      "downstream_evidence": false,
+      "is_simulated": false
+    },
+    {
+      "alert_id": "1798190959769036",
+      "source": "Punjab SDMA",
+      "source_link": "https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier=1798190959769036",
+      "hazard_type": "heavy_rain",
+      "title": "Hailstorm, Heavy Rain, Lightning, and Thunderstorm (Possible)",
+      "reason": "Thunderstorm with Hailstorm, Heavy Rain, Lightning, is possible to occur at a few places over Amritsar, Ferozepur, Gurdaspur, Hoshiarpur, Jalandhar, Kapurthala, Pathankot, Rupnagar, SBS Nagar, Tarn Taran in next 48 hours. In case of any emergency, please call 112.Punjab SDMA",
+      "affected_area": "10 districts of Punjab",
+      "issue_time": "2026-12-25T14:53:00+05:30",
+      "expiry_time": "2026-12-27T08:00:00+05:30",
+      "polygon": null,
+      "circle": {
+        "lat": 31.704517058444036,
+        "lon": 74.89622664849088,
+        "radius_km": 82.45
+      },
+      "verified_release": false,
+      "downstream_evidence": false,
+      "is_simulated": false
+    },
+    {
+      "alert_id": "1798111349521026",
+      "source": "Arunachal Pradesh SDMA",
+      "source_link": "https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier=1798111349521026",
+      "hazard_type": "weather_advisory",
+      "title": "Pre Fire (Likely)",
+      "reason": "Very High Forest Fire Risk is likely to occur over forest area near you, in next 7 days.",
+      "affected_area": "Arunachal Pradesh",
+      "issue_time": "2026-12-24T16:51:00+05:30",
+      "expiry_time": "2026-12-31T16:51:00+05:30",
+      "polygon": null,
+      "circle": {
+        "lat": 27.330304292184145,
+        "lon": 92.61612510543569,
+        "radius_km": 12.04
+      },
+      "verified_release": false,
+      "downstream_evidence": false,
+      "is_simulated": false
+    },
+    {
+      "alert_id": "1798111349685029",
+      "source": "FSI",
+      "source_link": "https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier=1798111349685029",
+      "hazard_type": "weather_advisory",
+      "title": "Pre Fire (Likely)",
+      "reason": "Very High Forest Fire Risk is likely to occur over forest area near you, in next 7 days.",
+      "affected_area": "Maharashtra",
+      "issue_time": "2026-12-24T16:51:00+05:30",
+      "expiry_time": "2026-12-31T16:51:00+05:30",
+      "polygon": null,
+      "circle": {
+        "lat": 18.165059270127703,
+        "lon": 73.06356327572092,
+        "radius_km": 10.0
+      },
+      "verified_release": false,
+      "downstream_evidence": false,
+      "is_simulated": false
+    },
+    {
+      "alert_id": "1798111349619020",
+      "source": "FSI",
+      "source_link": "https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier=1798111349619020",
+      "hazard_type": "weather_advisory",
+      "title": "Pre Fire (Likely)",
+      "reason": "Very High Forest Fire Risk is likely to occur over forest area near you, in next 7 days.",
+      "affected_area": "Gujarat",
+      "issue_time": "2026-12-24T16:51:00+05:30",
+      "expiry_time": "2026-12-31T16:51:00+05:30",
+      "polygon": null,
+      "circle": {
+        "lat": 21.10680432726785,
+        "lon": 72.63000401700754,
+        "radius_km": 10.0
+      },
+      "verified_release": false,
+      "downstream_evidence": false,
+      "is_simulated": false
+    }
+  ]
+}

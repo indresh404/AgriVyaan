@@ -1,0 +1,33 @@
+{
+  "note": "Accepted corner coordinates matching KML polygon vertices on full_crop.jpeg (1086x1448)",
+  "points": [
+    {
+      "vertex": 0,
+      "px": [
+        20.0,
+        1437.9
+      ]
+    },
+    {
+      "vertex": 1,
+      "px": [
+        1086.0,
+        1448.0
+      ]
+    },
+    {
+      "vertex": 2,
+      "px": [
+        1086.0,
+        -0.0
+      ]
+    },
+    {
+      "vertex": 3,
+      "px": [
+        -0.0,
+        21.2
+      ]
+    }
+  ]
+}

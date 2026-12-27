@@ -22,7 +22,7 @@ from app.config import get_settings
 from app.db import DB, DatabaseNotConfiguredError
 from app.routers import (
     auth, users, fields, crops, suggestions, soil, requests, scans, findings,
-    reports, memory, risk, advice, agent, voice, ml, internal, explorer,
+    reports, memory, risk, advice, agent, voice, ml, internal, explorer, disease, simulations,
 )
 
 structlog.configure(
@@ -69,7 +69,13 @@ async def lifespan(app: FastAPI):
         env=settings.env,
         supabase_configured=settings.supabase_configured,
         sarvam_configured=settings.sarvam_configured,
+        enable_hf_classifier=settings.enable_hf_classifier,
     )
+    if settings.enable_hf_classifier:
+        from app.services.ml.potato_classifier import get_potato_classifier
+
+        classifier = get_potato_classifier()
+        classifier.load()
     yield
     log.info("shutdown")
 
@@ -293,6 +299,10 @@ def create_app() -> FastAPI:
     app.include_router(ml.router, prefix="/v1")
     app.include_router(internal.router, prefix="/v1")
     app.include_router(explorer.router, prefix="/v1")
+    app.include_router(disease.router, prefix="/v1")
+    app.include_router(disease.router, prefix="/api")
+    app.include_router(simulations.router, prefix="/v1")
+    app.include_router(simulations.router, prefix="/api")
 
     # Static (AI explainer)
     from pathlib import Path

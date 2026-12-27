@@ -59,7 +59,16 @@ def model_status(cfg, entry: Dict[str, Any]) -> Dict[str, Any]:
         reasons.append("metrics file not found")
     elif metrics_data.get("trained") is not True:
         reasons.append("metrics file does not mark a trained model")
-    enabled = bool(entry.get("enabled", False)) and weights_exists and metrics_exists and bool(metrics_data.get("trained") is True)
+    if entry.get("experimental_only") or (isinstance(metrics_data, dict) and metrics_data.get("experimental_only")):
+        reasons.append("experimental only (excluded from decision-making path)")
+    enabled = (
+        bool(entry.get("enabled", False))
+        and weights_exists
+        and metrics_exists
+        and bool(metrics_data.get("trained") is True)
+        and not bool(entry.get("experimental_only"))
+        and not bool(isinstance(metrics_data, dict) and metrics_data.get("experimental_only"))
+    )
     return {
         "name": entry.get("name"),
         "kind": entry.get("kind"),

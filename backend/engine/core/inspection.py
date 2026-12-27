@@ -44,7 +44,7 @@ def _sure_label(area: Dict[str, Any]) -> Tuple[str, str]:
     conf = str(area.get("confidence") or "low")
     sev = float(area.get("severity") or 0.0)
     if conf == "good" and sev >= 0.45:
-        return "strong", "strong: quality gate passed, valid pixels >= 60%, severity >= 0.45"
+        return "clear difference", "clear difference: quality gate passed, valid pixels >= 60%, severity >= 0.45"
     if conf in ("good", "some"):
         return "some", "some: valid pixels >= 35% of cell"
     return "weak", "weak: low valid pixel fraction or quality warning"

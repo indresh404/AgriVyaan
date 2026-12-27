@@ -287,6 +287,27 @@ def make_handler(cfg, broker: Optional[LiveBroker] = None, rerun_fn: Optional[Ca
                 else:
                     self._send(200, b"<!DOCTYPE html><meta charset='utf-8'><title>AgriVyaan engine</title><p>No runs yet. Run: python -m engine.cli analyze</p>", "text/html; charset=utf-8")
                 return
+            if path == "/api/verifications":
+                from ..core import verification as ver_mod
+                from ..core.util import read_json
+
+                run_id = (query.get("run_id") or [""])[0]
+                scan_id = (query.get("scan_id") or [f"scan_{run_id}" if run_id else ""])[0]
+                run_dir = _safe_join(outputs_dir, run_id) if run_id else None
+                spot_ids: List[str] = []
+                closeup_ids: List[str] = []
+                if run_dir and run_dir.is_dir():
+                    insp = read_json(run_dir / "inspection.json", {})
+                    st2 = read_json(run_dir / "stage2.json", {})
+                    spot_ids = [str(s.get("area_id")) for s in (insp.get("spots") or []) if s.get("area_id")]
+                    closeup_ids = [str(c.get("closeup_id")) for c in (st2.get("closeups") or []) if c.get("closeup_id")]
+                conn = local_db.connect(cfg.db_path)
+                try:
+                    summary = ver_mod.verification_summary(conn, scan_id, spot_ids=spot_ids, closeup_ids=closeup_ids)
+                    self._json(200, summary)
+                finally:
+                    conn.close()
+                return
             if path == "/soil-review":
                 self._file(viewer_dir / "soil_review.html")
                 return
@@ -332,6 +353,69 @@ def make_handler(cfg, broker: Optional[LiveBroker] = None, rerun_fn: Optional[Ca
                     self._json(202, {"status": "started"})
                 else:
                     self._json(200, {"status": "no rerun handler attached"})
+                return
+            if parsed.path == "/api/verify":
+                from ..core import audit as audit_mod
+                from ..core import report as report_mod
+                from ..core import verification as ver_mod
+                from ..core.util import read_json, write_json
+
+                try:
+                    length = int(self.headers.get("Content-Length", "0"))
+                    if length <= 0 or length > 500_000:
+                        self._json(400, {"error": "empty or oversized body"})
+                        return
+                    body = json.loads(self.rfile.read(length).decode("utf-8"))
+                    if not isinstance(body, dict):
+                        raise ValueError("body must be an object")
+                    run_id = str(body.get("run_id") or "")
+                    scan_id = str(body.get("scan_id") or (f"scan_{run_id}" if run_id else ""))
+                    target_type = str(body.get("target_type") or "spot")
+                    target_id = str(body.get("target_id") or "")
+                    status = str(body.get("status") or "pending")
+                    reject_reason = body.get("reject_reason")
+                    note = str(body.get("note") or "")
+                    actor_name = str(body.get("actor_name") or "local_operator")
+                    actor_role = str(body.get("actor_role") or "operator")
+                    zone_id = body.get("zone_id")
+
+                    conn = local_db.connect(cfg.db_path)
+                    try:
+                        rec = ver_mod.record_decision(
+                            conn,
+                            scan_id=scan_id,
+                            target_type=target_type,
+                            target_id=target_id,
+                            status=status,
+                            reject_reason=reject_reason,
+                            note=note,
+                            actor_name=actor_name,
+                            actor_role=actor_role,
+                            zone_id=zone_id,
+                        )
+                        run_dir = _safe_join(outputs_dir, run_id) if run_id else None
+                        spot_ids: List[str] = []
+                        closeup_ids: List[str] = []
+                        if run_dir and run_dir.is_dir():
+                            insp = read_json(run_dir / "inspection.json", {})
+                            st2 = read_json(run_dir / "stage2.json", {})
+                            spot_ids = [str(s.get("area_id")) for s in (insp.get("spots") or []) if s.get("area_id")]
+                            closeup_ids = [str(c.get("closeup_id")) for c in (st2.get("closeups") or []) if c.get("closeup_id")]
+                        summary = ver_mod.verification_summary(conn, scan_id, spot_ids=spot_ids, closeup_ids=closeup_ids)
+                        if run_dir and run_dir.is_dir():
+                            write_json(run_dir / "verifications.json", summary)
+                            audit_mod.export_audit_json(conn, run_dir / "audit.json")
+                            if (run_dir / "run.json").is_file():
+                                report_mod.build_report(cfg, run_dir)
+                        self._json(200, {"ok": True, "decision": rec, "summary": summary})
+                    finally:
+                        conn.close()
+                except PermissionError as exc:
+                    self._json(403, {"error": str(exc)})
+                except ValueError as exc:
+                    self._json(400, {"error": str(exc)})
+                except Exception as exc:  # noqa: BLE001
+                    self._json(500, {"error": f"{type(exc).__name__}: {exc}"})
                 return
             if parsed.path != "/api/soil-confirm":
                 self._json(404, {"error": "unknown endpoint"})

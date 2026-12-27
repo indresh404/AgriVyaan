@@ -1,0 +1,299 @@
+{
+  "type": "potato_convnext_evaluation",
+  "model_id": "ixrbhii/potato-disease-convnext",
+  "model_revision": "c14b0e9b3410078e16d9df8a001e8d5caad90f06",
+  "architecture": "convnext_small",
+  "device": "cpu",
+  "author_reported_benchmark": {
+    "source": "ixrbhii/potato-disease-convnext model card",
+    "held_out_test_images": 247,
+    "accuracy": 0.96,
+    "macro_f1": 0.971,
+    "note": "Author benchmark on clean held-out leaf images; NOT AgriVyaan field accuracy."
+  },
+  "closeup_survey_evaluation": {
+    "source": "backend/engine/inputs/closeup_*.png",
+    "count": 3,
+    "results": [
+      {
+        "image": "closeup_1.png",
+        "quality": {
+          "passed": true,
+          "status": "passed",
+          "message": "Image quality checks passed.",
+          "reasons": [],
+          "width_px": 261,
+          "height_px": 472,
+          "file_size_bytes": 345902,
+          "detected_format": "PNG",
+          "blur_score": 7877.91,
+          "mean_brightness": 109.05,
+          "thresholds": {
+            "max_upload_mb": 10,
+            "min_width_px": 128,
+            "min_height_px": 128,
+            "blur_laplacian_min": 60.0,
+            "brightness_min": 35.0,
+            "brightness_max": 225.0
+          },
+          "note": "Image quality checks evaluate technical capture quality only and do not establish crop identity."
+        },
+        "prediction": {
+          "predicted_class": "Late Blight",
+          "model_score": 0.666737,
+          "status": "possible_disease",
+          "requires_verification": true,
+          "is_uncertain": false,
+          "class_scores": [
+            {
+              "label": "Late Blight",
+              "score": 0.666737
+            },
+            {
+              "label": "Early Blight",
+              "score": 0.290847
+            },
+            {
+              "label": "Healthy",
+              "score": 0.042416
+            }
+          ],
+          "inference_time_ms": 1237.42,
+          "model_id": "ixrbhii/potato-disease-convnext",
+          "model_architecture": "convnext_small",
+          "model_revision": "c14b0e9b3410078e16d9df8a001e8d5caad90f06",
+          "device": "cpu",
+          "confidence_threshold": 0.45,
+          "warnings": [
+            "Possible Late Blight pattern detected. Operator verification is required before taking action. Model score is not a measure of disease severity or field accuracy."
+          ]
+        }
+      },
+      {
+        "image": "closeup_2.png",
+        "quality": {
+          "passed": true,
+          "status": "passed",
+          "message": "Image quality checks passed.",
+          "reasons": [],
+          "width_px": 265,
+          "height_px": 462,
+          "file_size_bytes": 346176,
+          "detected_format": "PNG",
+          "blur_score": 8104.06,
+          "mean_brightness": 112.94,
+          "thresholds": {
+            "max_upload_mb": 10,
+            "min_width_px": 128,
+            "min_height_px": 128,
+            "blur_laplacian_min": 60.0,
+            "brightness_min": 35.0,
+            "brightness_max": 225.0
+          },
+          "note": "Image quality checks evaluate technical capture quality only and do not establish crop identity."
+        },
+        "prediction": {
+          "predicted_class": "Late Blight",
+          "model_score": 0.620102,
+          "status": "possible_disease",
+          "requires_verification": true,
+          "is_uncertain": false,
+          "class_scores": [
+            {
+              "label": "Late Blight",
+              "score": 0.620102
+            },
+            {
+              "label": "Early Blight",
+              "score": 0.322662
+            },
+            {
+              "label": "Healthy",
+              "score": 0.057236
+            }
+          ],
+          "inference_time_ms": 2200.16,
+          "model_id": "ixrbhii/potato-disease-convnext",
+          "model_architecture": "convnext_small",
+          "model_revision": "c14b0e9b3410078e16d9df8a001e8d5caad90f06",
+          "device": "cpu",
+          "confidence_threshold": 0.45,
+          "warnings": [
+            "Possible Late Blight pattern detected. Operator verification is required before taking action. Model score is not a measure of disease severity or field accuracy."
+          ]
+        }
+      },
+      {
+        "image": "closeup_3.png",
+        "quality": {
+          "passed": true,
+          "status": "passed",
+          "message": "Image quality checks passed.",
+          "reasons": [],
+          "width_px": 282,
+          "height_px": 386,
+          "file_size_bytes": 309279,
+          "detected_format": "PNG",
+          "blur_score": 8439.66,
+          "mean_brightness": 120.76,
+          "thresholds": {
+            "max_upload_mb": 10,
+            "min_width_px": 128,
+            "min_height_px": 128,
+            "blur_laplacian_min": 60.0,
+            "brightness_min": 35.0,
+            "brightness_max": 225.0
+          },
+          "note": "Image quality checks evaluate technical capture quality only and do not establish crop identity."
+        },
+        "prediction": {
+          "predicted_class": "Late Blight",
+          "model_score": 0.611635,
+          "status": "possible_disease",
+          "requires_verification": true,
+          "is_uncertain": false,
+          "class_scores": [
+            {
+              "label": "Late Blight",
+              "score": 0.611635
+            },
+            {
+              "label": "Early Blight",
+              "score": 0.336635
+            },
+            {
+              "label": "Healthy",
+              "score": 0.05173
+            }
+          ],
+          "inference_time_ms": 523.43,
+          "model_id": "ixrbhii/potato-disease-convnext",
+          "model_architecture": "convnext_small",
+          "model_revision": "c14b0e9b3410078e16d9df8a001e8d5caad90f06",
+          "device": "cpu",
+          "confidence_threshold": 0.45,
+          "warnings": [
+            "Possible Late Blight pattern detected. Operator verification is required before taking action. Model score is not a measure of disease severity or field accuracy."
+          ]
+        }
+      }
+    ]
+  },
+  "uav_field_patch_evaluation": {
+    "source": "backend/dataset/UAV Potato Alternaria Dataset 2022 (0=Healthy/Low, 1=Alternaria/Early Blight)",
+    "note": "Domain-shift check on UAV canopy patches (not clean single-leaf photos).",
+    "mean_inference_time_ms": 532.85,
+    "metrics": {
+      "total_images": 100,
+      "correct": 46,
+      "accuracy": 0.46,
+      "confusion_matrix": {
+        "Healthy": {
+          "Healthy": 0,
+          "Early Blight": 31,
+          "Late Blight": 19
+        },
+        "Early Blight": {
+          "Healthy": 0,
+          "Early Blight": 46,
+          "Late Blight": 4
+        },
+        "Late Blight": {
+          "Healthy": 0,
+          "Early Blight": 0,
+          "Late Blight": 0
+        }
+      },
+      "per_class": {
+        "Healthy": {
+          "support": 50,
+          "tp": 0,
+          "fp": 0,
+          "fn": 50,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "Early Blight": {
+          "support": 50,
+          "tp": 46,
+          "fp": 31,
+          "fn": 4,
+          "precision": 0.5974,
+          "recall": 0.92
+        }
+      }
+    },
+    "sample_predictions": [
+      {
+        "image": "MOD00557.JPG_3-9_0-0.JPG",
+        "true_label": "Healthy",
+        "predicted_class": "Early Blight",
+        "model_score": 0.4729,
+        "inference_time_ms": 1234.7
+      },
+      {
+        "image": "MOD00557.JPG_3-9_0-1.JPG",
+        "true_label": "Healthy",
+        "predicted_class": "Late Blight",
+        "model_score": 0.4453,
+        "inference_time_ms": 618.77
+      },
+      {
+        "image": "MOD00557.JPG_3-9_1-0.JPG",
+        "true_label": "Healthy",
+        "predicted_class": "Late Blight",
+        "model_score": 0.5349,
+        "inference_time_ms": 998.94
+      },
+      {
+        "image": "MOD00557.JPG_3-9_1-1.JPG",
+        "true_label": "Healthy",
+        "predicted_class": "Early Blight",
+        "model_score": 0.4737,
+        "inference_time_ms": 1972.02
+      },
+      {
+        "image": "MOD00557.JPG_4-8_0-0.JPG",
+        "true_label": "Healthy",
+        "predicted_class": "Late Blight",
+        "model_score": 0.543,
+        "inference_time_ms": 1296.53
+      },
+      {
+        "image": "MOD00557.JPG_4-8_0-1.JPG",
+        "true_label": "Healthy",
+        "predicted_class": "Late Blight",
+        "model_score": 0.5678,
+        "inference_time_ms": 1188.38
+      },
+      {
+        "image": "MOD00557.JPG_4-8_1-0.JPG",
+        "true_label": "Healthy",
+        "predicted_class": "Late Blight",
+        "model_score": 0.4342,
+        "inference_time_ms": 1451.66
+      },
+      {
+        "image": "MOD00557.JPG_4-8_1-1.JPG",
+        "true_label": "Healthy",
+        "predicted_class": "Late Blight",
+        "model_score": 0.4617,
+        "inference_time_ms": 1272.6
+      },
+      {
+        "image": "MOD00557.JPG_5-9_0-0.JPG",
+        "true_label": "Healthy",
+        "predicted_class": "Late Blight",
+        "model_score": 0.4313,
+        "inference_time_ms": 897.55
+      },
+      {
+        "image": "MOD00557.JPG_5-9_0-1.JPG",
+        "true_label": "Healthy",
+        "predicted_class": "Early Blight",
+        "model_score": 0.4434,
+        "inference_time_ms": 2412.15
+      }
+    ]
+  }
+}

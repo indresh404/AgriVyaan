@@ -29,6 +29,7 @@ import {
   Users
 } from 'lucide-react';
 import { SurveyFilmstrip } from '../../features/presentation/components/SurveyFilmstrip';
+import { ImpactSimulatorPresentation } from './ImpactSimulatorPresentation';
 
 interface AboutPageProps {
   onBackToDashboard: () => void;
@@ -47,6 +48,7 @@ const NAV_SECTIONS = [
   { id: 'section-methodology', label: 'Methodology' },
   { id: 'section-business', label: 'Business Model' },
   { id: 'section-impact', label: 'Impact' },
+  { id: 'section-simulator', label: 'Simulator' },
   { id: 'section-sdgs', label: 'SDGs' },
   { id: 'section-resources', label: 'Resources' },
   { id: 'section-future', label: 'Future Scope' }
@@ -1698,6 +1700,12 @@ export const AboutPage: React.FC<AboutPageProps> = ({ onBackToDashboard, onOpenP
               <p className="text-xs text-[#777777] italic text-center">
                 *Illustrative model, not measured field results — validation against real harvest data is part of the roadmap (see Methodology, Stage 8).
               </p>
+            </div>
+          </RevealOnScroll>
+
+          <RevealOnScroll direction="up" delay={120}>
+            <div className="pt-8">
+              <ImpactSimulatorPresentation />
             </div>
           </RevealOnScroll>
         </div>

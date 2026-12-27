@@ -90,7 +90,7 @@ def _status_kind(status: str) -> str:
 # ---------------------------------------------------------------------------
 # header
 # ---------------------------------------------------------------------------
-def header_html(run: Dict[str, Any], stage1: Dict[str, Any], weather: Dict[str, Any], health: Dict[str, Any]) -> str:
+def header_html(run: Dict[str, Any], stage1: Dict[str, Any], weather: Dict[str, Any], health: Dict[str, Any], verifications: Optional[Dict[str, Any]] = None) -> str:
     status = str(run.get("status", "unknown"))
     net = run.get("network") or {}
     online_used = bool(weather.get("status") in ("ok", "partial"))
@@ -99,13 +99,22 @@ def header_html(run: Dict[str, Any], stage1: Dict[str, Any], weather: Dict[str, 
     crop = stage1.get("crop") or {}
     summary = stage1.get("summary") or {}
     fee = health.get("water") or {}
+    ver = verifications or {}
+    checked_n = int(ver.get("checked_spots", 0))
+    total_n = int(ver.get("total_spots", len(stage1.get("areas") or [])))
+    banner_txt = ver.get("banner") or f"Checked by a person: {checked_n} of {total_n} spots"
+    sync = run.get("sync_status") or {}
+    sync_txt = f"Sync: {sync.get('pending', 0)} pending"
     parts: List[str] = []
     parts.append(
         '<section class="card" id="header">'
         f'<h1>AgriVyaan crop check report — run {esc(run.get("run_id"))}</h1>'
         '<div class="chips">'
+        f'<span class="badge {"ok" if checked_n > 0 else "warn"}" id="human-checked-banner" data-total-spots="{total_n}">{esc(banner_txt)}</span>'
         f'{badge("status: " + status, "ok" if status == "complete" else "warn")}'
         f'{badge(mode, mode_kind)}'
+        f'{badge("Scanned by: " + str(run.get("operator_name", "local_operator")) + " (" + str(run.get("operator_role", "operator")) + ")", "info")}'
+        f'{badge(sync_txt, "info")}'
         f'{badge("Possible pattern only", "warn")}'
         f'{badge("Thresholds: STARTING VALUES", "info")}'
         "</div>"
@@ -134,6 +143,14 @@ def header_html(run: Dict[str, Any], stage1: Dict[str, Any], weather: Dict[str, 
     if inputs:
         src = ", ".join(f"{i.get('file', '?')} ({i.get('origin', 'unknown')})" for i in inputs)
         parts.append(f'<p class="small">Inputs used: {esc(src)}. Hashes are in <code>manifest.json</code>.</p>')
+    georef_mode = (stage1.get("georef") or {}).get("mode") or summary.get("georef_mode") or "unknown"
+    if georef_mode != "corner_homography":
+        parts.append(
+            '<div class="flag warn" style="margin-top:8px">'
+            '<b>Approximate corner placement in use.</b> Open <code>engine/tools/pick_corners.html</code> in your browser, '
+            'pick 4 matching corners on the photo and KML polygon, save <code>inputs/corners.json</code>, and re-run <code>python -m engine analyze</code>.'
+            '</div>'
+        )
     if run.get("partial_reasons"):
         pass
     parts.append("</section>")
@@ -158,7 +175,11 @@ def glance_html(run: Dict[str, Any], stage1: Dict[str, Any], stage2: Dict[str, A
         adv = (weather.get("water_advice") or {}).get("action", "unknown")
         w_html = badge(f"water advice: {adv}", "info") + f'<div class="s">{esc(weather.get("label", ""))}</div>'
     soil_html = badge("soil card: not entered", "warn") if not soil else badge("soil card: confirmed baseline", "ok")
-    body = ['<div class="grid cols-4">']
+    body = ['<p class="small"><b>Who scanned:</b> ' + esc(run.get("operator_name", "local_operator"))
+            + f' ({esc(run.get("operator_role", "operator"))}) · <b>Model used:</b> '
+            + esc(", ".join(m.get("name", "") for m in (run.get("models_enabled") or [])) or "rule-based only (leaf model disabled)")
+            + ' · <b>Verified:</b> see human verification banner above. <span class="tiny muted">(Local identities are self-declared until backend login exists.)</span></p>']
+    body.append('<div class="grid cols-4">')
     body.append(stat("Weak areas found", esc(s.get("poor_area_count", 0)), "ranked P1, P2, …"))
     body.append(stat("Weak area size", f'{fmt(s.get("poor_area_total_m2"), 1)} m²', f'{fmt(s.get("poor_area_share_pct"), 2)}% of the crop area'))
     body.append(stat("Green cover", f'{fmt(s.get("green_pct"), 1)}%', "of crop pixels (HSV classes)"))
@@ -167,7 +188,10 @@ def glance_html(run: Dict[str, Any], stage1: Dict[str, Any], stage2: Dict[str, A
     body.append(stat("Position error", f'±{fmt(s.get("position_error_m"), 2)} m', esc(s.get("georef_mode", ""))))
     body.append(stat("Close-up spots", esc(spots), f"{len(closeups)} close-up photo(s)"))
     body.append(stat("Largest visible affected share", f"{fmt(max_aff, 2)}%", "of plant pixels in a close-up, not yield loss"))
-    body.append(stat("Change vs previous scan", esc((change.get("summary") or {}).get("label", "not enough data")), esc(change.get("status", ""))))
+    change_is_measured = (change.get("status") == "ok") and (change.get("previous_origin") == "captured")
+    change_label = (change.get("summary") or {}).get("label", "Fly the same crop again to see change") if change_is_measured else "Fly the same crop again to see change"
+    change_sub = change.get("status", "no_history") if change_is_measured else "entered history excluded"
+    body.append(stat("Change vs previous scan", esc(change_label), esc(change_sub)))
     body.append(stat("Weather", w_html, "cached weather only; never fetched by this report"))
     body.append(stat("Soil card", soil_html, "entered values, baseline only"))
     body.append(stat("Top priority zone", esc((health.get("next_steps") or [{}])[0].get("title", "unknown"))[:60], "fusion ranking, STARTING VALUES weights"))
@@ -440,13 +464,30 @@ def _closeup_card(c: Dict[str, Any], stage1: Dict[str, Any]) -> str:
     q = c.get("quality") or {}
     loc = c.get("location") or {}
     imgs = c.get("images") or {}
+    soil_c = c.get("soil_condition") or {}
+    soil_state = str(soil_c.get("state") or soil_c.get("dominant_state") or "not measured")
+    soil_kind = {
+        "likely dry": "warn",
+        "likely wet": "info",
+        "likely wet / shaded": "info",
+        "ok / moderate": "ok",
+        "moderate": "ok",
+    }.get(soil_state, "")
+    soil_vis = soil_c.get("soil_visible_pct")
+    soil_cal = soil_c.get("calibration_label") or "uncalibrated estimate"
+    soil_summary = soil_c.get("summary") or (
+        f"Bare soil visible: {float(soil_vis):.1f}% of frame ({soil_cal})."
+        if soil_vis is not None
+        else "Bare-soil surface cue not available."
+    )
     sure = str(ev.get("sure", "weak"))
-    sure_kind = {"weak": "", "some": "warn", "strong": "bad"}.get(sure, "")
+    sure_kind = {"weak": "", "some": "warn", "clear difference": "bad", "strong": "bad"}.get(sure, "")
     rows: List[str] = []
     rows.append(f'<div class="closeup-head"><b>{esc(c.get("closeup_id"))}</b> · <code>{esc(c.get("image"))}</code> '
                 f'{badge("origin: " + str(c.get("origin", "captured")), "ok")} '
                 f'{badge("quality " + str(q.get("label", "unknown")), "ok" if q.get("passed") else "bad")} '
-                f'{badge("sure: " + sure, sure_kind)} {badge("how much: " + str(ev.get("how_much", "none")), "info")}</div>')
+                f'{badge("sure: " + sure, sure_kind)} {badge("how much: " + str(ev.get("how_much", "none")), "info")} '
+                f'{badge("soil: " + soil_state, soil_kind)}</div>')
     rows.append('<div class="closeup-body"><div>')
     figs = []
     for key, cap in (("original", "Close-up as captured"), ("annotated", "Brown / dark spot candidates outlined"), ("classes", "HSV classes"), ("plant_mask", "Plant mask (ExG threshold)")):
@@ -458,6 +499,7 @@ def _closeup_card(c: Dict[str, Any], stage1: Dict[str, Any]) -> str:
            f'<dt>Sureness</dt><dd><b>{esc(sure)}</b> — {esc(ev.get("sure_rule", ""))}</dd>',
            f'<dt>How much</dt><dd><b>{esc(ev.get("how_much", "none"))}</b>; visible affected area {fmt(ev.get("affected_share_pct"), 3)}% of plant pixels '
            f'(brown or dark spot areas inside the plant mask; this is visible affected area, not yield loss)</dd>',
+           f'<dt>Soil surface</dt><dd><b>{esc(soil_state)}</b> — {esc(soil_summary)} <span class="tiny">{esc(soil_c.get("note") or soil_c.get("reason") or "")}</span></dd>',
            f'<dt>Next</dt><dd><b>{esc(ev.get("needs", "needs an operator or expert check"))}</b>. {esc(DISCLAIMER)}</dd>',
            '</dl>']
     causes = ev.get("possible_causes") or []
@@ -475,6 +517,7 @@ def _closeup_card(c: Dict[str, Any], stage1: Dict[str, Any]) -> str:
         ["Spot areas (px)", esc(", ".join(str(s.get("area_px")) for s in (c.get("spots") or [])[:20])) or "none"],
         ["Visible affected share", f'{fmt(c.get("affected_share_pct"), 3)}% of plant pixels'],
         ["Classes of plant pixels", f'green {fmt((c.get("classes_pct_of_plant") or {}).get("green_pct"), 1)}%, yellow/dry {fmt((c.get("classes_pct_of_plant") or {}).get("yellow_dry_pct"), 1)}%, brown {fmt((c.get("classes_pct_of_plant") or {}).get("brown_pct"), 1)}%'],
+        ["Soil surface condition", f'{esc(soil_state)} (exposed {fmt(soil_c.get("soil_share_pct"), 1)}%, LAB L {fmt(soil_c.get("median_lab_l"), 1) if soil_c.get("median_lab_l") is not None else "N/A"}, cracks {fmt(soil_c.get("crack_pct"), 2)}%)'],
         ["Quality (blur / brightness / glare)", f'{fmt(q.get("blur_score"), 1)} / {fmt(q.get("mean_brightness"), 1)} / {fmt(q.get("glare_pct"), 4)}'],
         ["Size (px)", f'{esc(q.get("width_px"))}×{esc(q.get("height_px"))}'],
     ]))
@@ -493,13 +536,16 @@ def _closeup_card(c: Dict[str, Any], stage1: Dict[str, Any]) -> str:
                     f'{esc(loc.get("rule", ""))} (STARTING VALUES).</div>')
     model = c.get("model")
     if model:
-        rows.append(f'<p class="small"><b>Leaf model used:</b> {esc(model.get("model", "leaf_classifier"))} — probabilities {esc(model.get("mean_probabilities"))}; '
-                    f'positive tile share {fmt(model.get("positive_share"), 3)}. Trained on leaf-level public data; not validated on this survey.</p>')
+        dis_badge = ' <span class="badge warn">needs a person to check</span>' if ev.get("hint_disagreement") else ""
+        rows.append(f'<p class="small"><b>Leaf model hint:</b> {esc(model.get("model", "leaf_classifier"))} — probabilities {esc(model.get("mean_probabilities"))}; '
+                    f'positive tile share {fmt(model.get("positive_share"), 3)}. <b>model hint, public leaf data, not validated on this survey</b> (no accuracy claimed).{dis_badge}</p>')
     else:
         note = "leaf_classifier is disabled: weights and a metrics file with trained=true are required (see Models section)."
         if c.get("model_error"):
             note += " Model error: " + str(c.get("model_error"))
         rows.append(f'<p class="small"><b>Leaf model:</b> not used. {esc(note)} The card above uses rule-based colour and spot evidence only.</p>')
+    from .report_sections import verification_controls_html
+    rows.append(verification_controls_html("closeup", str(c.get("closeup_id") or ""), str(loc.get("zone_id") or ""), c.get("_verification")))
     rows.append("</div></div>")
     return f'<div class="closeup" id="card-{esc(c.get("closeup_id"))}">' + "".join(rows) + "</div>"
 
@@ -522,3 +568,273 @@ def stage2_html(stage2: Dict[str, Any], stage1: Dict[str, Any]) -> str:
         parts.append('<div class="flag warn"><b>Stage 2 limits.</b><ul class="clean">' + "".join(f"<li>{esc(x)}</li>" for x in lim) + "</ul></div>")
     parts.append('<p class="small">All close-up cards: <b>' + esc(DISCLAIMER) + "</b> " + esc(NO_ACCURACY) + "</p>")
     return section("05", "stage2", "Stage 2 close-up evidence cards", "".join(parts), badge("OFFLINE", "ok"))
+
+
+def ai_leaf_disease_html(
+    stage2: Dict[str, Any],
+    run: Dict[str, Any],
+    eval_data: Optional[Dict[str, Any]] = None,
+    uav_eval: Optional[Dict[str, Any]] = None,
+    uav_charts: Optional[Dict[str, str]] = None,
+    survey_closeup: Optional[Dict[str, Any]] = None,
+) -> str:
+    """Render the AI Leaf Disease Classification section in the HTML report."""
+    closeups = stage2.get("closeups") or []
+    ai_records: List[Dict[str, Any]] = []
+    for c in closeups:
+        m = c.get("ai_classification") or c.get("model")
+        if isinstance(m, dict) and m:
+            ai_records.append({"closeup": c, "model": m})
+
+    parts: List[str] = []
+    parts.append(
+        '<p class="lead">Close-up potato leaf classification using '
+        '<b>ConvNeXt-Small Potato Disease Classifier</b> (<code>ixrbhii/potato-disease-convnext</code>). '
+        'This is an image-level classifier for potato leaves only (Early Blight, Healthy, Late Blight) '
+        'and never replaces operator verification.</p>'
+    )
+
+    if not ai_records:
+        parts.append(
+            '<div class="flag warn"><b>Model inference not performed.</b> '
+            'No close-up AI leaf disease classification was recorded in this run. '
+            'Use <code>POST /api/disease/predict</code> on targeted close-up potato leaf photos.</div>'
+        )
+        parts.append(
+            table(
+                ["Field", "Value"],
+                [
+                    ["Model name", "ConvNeXt-Small Potato Disease Classifier"],
+                    ["Model ID", "<code>ixrbhii/potato-disease-convnext</code>"],
+                    ["Inference status", badge("not_performed", "warn")],
+                    ["Image analysed", "None"],
+                    ["Predicted class", "N/A"],
+                    ["Model score", "N/A"],
+                    ["Class scores", "N/A"],
+                    ["Image quality", "N/A"],
+                    ["AOI association", "N/A"],
+                    ["Verification status", badge("pending", "warn")],
+                ],
+            )
+        )
+    else:
+        for rec in ai_records:
+            c = rec["closeup"]
+            m = rec["model"]
+            q = c.get("quality") or {}
+            loc = c.get("location") or {}
+            inf_status = str(m.get("inference_status") or m.get("status") or "possible_disease")
+            if inf_status == "model_unavailable":
+                parts.append('<div class="flag warn"><b>AI classification unavailable.</b></div>')
+            elif inf_status == "uncertain":
+                parts.append('<div class="flag warn"><b>Insufficient evidence for reliable classification.</b> Capture a clearer potato leaf image.</div>')
+
+            scores = m.get("class_scores") or []
+            if not scores and isinstance(m.get("mean_probabilities"), dict):
+                scores = [
+                    {"label": k, "score": v}
+                    for k, v in sorted(m["mean_probabilities"].items(), key=lambda kv: kv[1], reverse=True)
+                ]
+            scores_txt = ", ".join(
+                f"{esc(s.get('label'))}: {float(s.get('score', 0)) * 100:.1f}%"
+                for s in scores
+            ) or "N/A"
+            aoi_txt = loc.get("zone_id") or loc.get("area_id") or m.get("aoi_id") or "unassigned"
+            ver_status = m.get("verification_status") or "pending"
+            parts.append(
+                table(
+                    ["Field", "Value"],
+                    [
+                        ["Model name", "ConvNeXt-Small Potato Disease Classifier"],
+                        ["Model ID", f'<code>{esc(m.get("model_id", "ixrbhii/potato-disease-convnext"))}</code>'],
+                        ["Inference status", badge(esc(inf_status), "warn" if inf_status in ("uncertain", "model_unavailable") else "info")],
+                        ["Image analysed", f'<code>{esc(c.get("image") or c.get("closeup_id"))}</code>'],
+                        ["Predicted class", f'<b>{esc(m.get("predicted_class") or "N/A")}</b>'],
+                        ["Model score", fmt(m.get("model_score"), 4) if m.get("model_score") is not None else "N/A"],
+                        ["Class scores", scores_txt],
+                        ["Image quality", badge(esc(q.get("label", "unknown")), "ok" if q.get("passed") else "bad")],
+                        ["AOI association", esc(aoi_txt)],
+                        ["Verification status", badge(esc(ver_status), "ok" if ver_status == "verified" else "warn")],
+                    ],
+                )
+            )
+
+    if isinstance(survey_closeup, dict) and survey_closeup:
+        items = survey_closeup.get("items") or ([survey_closeup] if survey_closeup.get("image_id") else [])
+        if items:
+            parts.append("<h3>Survey Close-Up Verification (Survey Images 1, 2 &amp; 3)</h3>")
+            parts.append(
+                '<div class="flag info"><b>Real ConvNeXt-Small inference on survey field photos:</b> '
+                'Scores reflect model predictions, not a confirmed diagnosis or severity. '
+                'All three Survey Images (<code>1.png</code>, <code>2.png</code>, <code>3.png</code>) are multi-plant low-altitude row-crop views rather than single-leaf close-ups; '
+                'capture a closer single-leaf photograph for verification. Provisional screening threshold: '
+                f'{fmt(survey_closeup.get("confidence_threshold", 0.45), 2)} (not a diagnostic cutoff).</div>'
+            )
+            rows_sc = []
+            for item in items:
+                sc_scores = item.get("class_scores") or []
+                sc_scores_txt = ", ".join(
+                    f"{esc(s.get('label'))}: {float(s.get('score', 0)) * 100:.1f}%"
+                    for s in sc_scores
+                ) or "N/A"
+                op = item.get("operator_review") or {}
+                op_status = str(op.get("status") or "pending")
+                rev_lbl = str(op.get("display_label") or "Operator review pending")
+                rev_cls = "ok" if op_status == "healthy_on_inspection" else ("bad" if op_status == "suspected_disease" else "warn")
+                sd = item.get("soil_data") or {}
+                if sd.get("available"):
+                    shc = sd.get("soil_health_card") or {}
+                    soil_txt = (
+                        f"Zone {esc(sd.get('zone_id'))}: {fmt(sd.get('measured_moisture_vwc_pct'), 1)}% VWC; "
+                        f"SHC N {esc(shc.get('nitrogen_kg_ha'))}/P {esc(shc.get('phosphorus_kg_ha'))}/pH {esc(shc.get('ph'))}"
+                    )
+                else:
+                    soil_txt = f"Unavailable ({esc(sd.get('visual_observation') or 'no linked soil reading')})"
+                pc = item.get("priority_calculation") or {}
+                prio_txt = (
+                    f"{fmt(pc.get('base_priority'), 4)} + {fmt(pc.get('operator_adjustment'), 2)} op + "
+                    f"{fmt(pc.get('soil_adjustment'), 2)} soil = <b>{fmt(pc.get('final_priority'), 4)}</b> "
+                    f"({esc(pc.get('final_band'))})"
+                    if pc
+                    else "N/A"
+                )
+                rows_sc.append([
+                    f'<code>{esc(item.get("image_id"))}</code>',
+                    f'<b>{esc(item.get("assessment_label") or item.get("predicted_class") or "N/A")}</b><br><span class="tiny">{sc_scores_txt}</span>',
+                    badge(esc(rev_lbl), rev_cls),
+                    soil_txt,
+                    prio_txt,
+                    "No expert diagnosis yet; closer leaf photo requested",
+                ])
+            parts.append(
+                table(
+                    ["Image", "Model Screening (Unmodified)", "Operator Observation", "Soil Evidence", "Inspection Priority", "Expert Confirmation"],
+                    rows_sc,
+                )
+            )
+
+    if isinstance(eval_data, dict) and eval_data:
+        bench = eval_data.get("author_reported_benchmark") or {}
+        parts.append("<h3>Model Evaluation: Author Benchmark vs. AgriVyaan Measured Results</h3>")
+        parts.append(
+            '<div class="flag info"><b>Author-reported benchmark (NOT AgriVyaan field accuracy):</b> '
+            f'{esc(bench.get("source", "ixrbhii/potato-disease-convnext"))} — '
+            f'Accuracy {fmt(float(bench.get("accuracy", 0.96)) * 100, 1)}%, '
+            f'Macro F1 {fmt(bench.get("macro_f1", 0.971), 3)} on {esc(bench.get("held_out_test_images", 247))} held-out leaf images.</div>'
+        )
+        cu_eval = eval_data.get("closeup_survey_evaluation") or {}
+        cu_rows = []
+        for item in cu_eval.get("results") or []:
+            pred = item.get("prediction") or {}
+            q_item = item.get("quality") or {}
+            scores_s = ", ".join(
+                f"{esc(s.get('label'))}: {float(s.get('score', 0)) * 100:.1f}%"
+                for s in (pred.get("class_scores") or [])
+            ) or "N/A"
+            cu_rows.append([
+                f'<code>{esc(item.get("image"))}</code>',
+                badge(esc(q_item.get("status", "unknown")), "ok" if q_item.get("passed") else "warn"),
+                f'<b>{esc(pred.get("predicted_class") or "N/A")}</b>',
+                fmt(pred.get("model_score"), 4) if pred.get("model_score") is not None else "N/A",
+                scores_s,
+                f'{fmt(pred.get("inference_time_ms"), 1)} ms' if pred.get("inference_time_ms") is not None else "N/A",
+            ])
+        if cu_rows:
+            parts.append(f'<h4>Close-up Survey Image Test ({esc(cu_eval.get("source", ""))})</h4>')
+            parts.append(table(["Image", "Quality", "Predicted Class", "Score", "Class Scores", "Latency"], cu_rows))
+
+        uav = eval_data.get("uav_field_patch_evaluation") or {}
+        uav_m = uav.get("metrics") or {}
+        if uav_m:
+            parts.append(f'<h4>Labelled UAV Field-Patch Evaluation ({esc(uav.get("source", ""))})</h4>')
+            parts.append(f'<p class="small">{esc(uav.get("note", ""))} Mean inference latency: <b>{fmt(uav.get("mean_inference_time_ms"), 2)} ms</b>.</p>')
+            parts.append(
+                table(
+                    ["Metric", "Value"],
+                    [
+                        ["Total images evaluated", esc(uav_m.get("total_images"))],
+                        ["Correct predictions", esc(uav_m.get("correct"))],
+                        ["Measured accuracy", f'{fmt(float(uav_m.get("accuracy", 0)) * 100, 2)}%'],
+                    ],
+                )
+            )
+            pc = uav_m.get("per_class") or {}
+            pc_rows = []
+            for cls, vals in pc.items():
+                p_val = float(vals.get("precision", 0))
+                r_val = float(vals.get("recall", 0))
+                f1_val = (2 * p_val * r_val / (p_val + r_val)) if (p_val + r_val) > 0 else 0.0
+                pc_rows.append([
+                    esc(cls),
+                    esc(vals.get("support")),
+                    esc(vals.get("tp")),
+                    esc(vals.get("fp")),
+                    esc(vals.get("fn")),
+                    f"{p_val * 100:.2f}%",
+                    f"{r_val * 100:.2f}%",
+                    f"{f1_val * 100:.2f}%",
+                ])
+            if pc_rows:
+                parts.append(table(["Class", "Support", "TP", "FP", "FN", "Precision", "Recall", "F1 Score"], pc_rows))
+            cm = uav_m.get("confusion_matrix") or {}
+            if cm:
+                labels_cm = list(cm.keys())
+                cm_rows = [
+                    [f'<b>True: {esc(t)}</b>'] + [esc(cm[t].get(p, 0)) for p in labels_cm]
+                    for t in labels_cm
+                ]
+                parts.append("<h4>Confusion Matrix</h4>")
+                parts.append(table(["Actual \\ Predicted"] + [f"Pred: {l}" for l in labels_cm], cm_rows))
+
+    if isinstance(uav_eval, dict) and uav_eval.get("metrics"):
+        sp = uav_eval.get("split_strategy") or {}
+        um = uav_eval["metrics"]
+        am = um.get("aerial_alternaria_classifier") or {}
+        mb = um.get("majority_baseline") or {}
+        vm = um.get("vegetation_anomaly") or {}
+        cm_u = um.get("combined_pipeline") or {}
+        aoi_nb = (uav_eval.get("aoi_evaluation") or {}).get("no_buffer") or {}
+        parts.append("<h3>Independent UAV Potato Alternaria 2022 Evaluation (Zero Data Leakage)</h3>")
+        parts.append(
+            f'<div class="flag info"><b>Date-grouped split:</b> Train {esc(sp.get("train_dates"))} (n={esc(sp.get("train_count"))}) · '
+            f'Val {esc(sp.get("val_dates"))} (n={esc(sp.get("val_count"))}) · '
+            f'Untouched Test {esc(sp.get("test_dates"))} (n={esc(sp.get("test_count"))}). '
+            f'Model: <code>{esc(uav_eval.get("model_version"))}</code> (frozen val threshold {esc(am.get("frozen_val_threshold"))}).</div>'
+        )
+        parts.append(
+            table(
+                ["Pipeline", "Accuracy", "Precision", "Recall", "F1 Score", "Balanced Acc", "ROC-AUC"],
+                [
+                    ["Majority Baseline (All 0)", f"{float(mb.get('accuracy') or 0)*100:.2f}%", "N/A", "0.00%", "0.00%", "50.00%", "—"],
+                    ["Vegetation Anomaly (ExG/VARI/HSV)", f"{float(vm.get('accuracy') or 0)*100:.2f}%", f"{float(vm.get('precision') or 0)*100:.2f}%", f"{float(vm.get('recall') or 0)*100:.2f}%", f"{float(vm.get('f1_score') or 0)*100:.2f}%", f"{float(vm.get('balanced_accuracy') or 0)*100:.2f}%", "—"],
+                    ["<b>Fine-Tuned Aerial Classifier</b>", f"<b>{float(am.get('accuracy') or 0)*100:.2f}%</b>", f"<b>{float(am.get('precision') or 0)*100:.2f}%</b>", f"<b>{float(am.get('recall') or 0)*100:.2f}%</b>", f"<b>{float(am.get('f1_score') or 0)*100:.2f}%</b>", f"<b>{float(am.get('balanced_accuracy') or 0)*100:.2f}%</b>", esc(am.get("roc_auc"))],
+                    ["Combined (Veg + Aerial)", f"{float(cm_u.get('accuracy') or 0)*100:.2f}%", f"{float(cm_u.get('precision') or 0)*100:.2f}%", f"{float(cm_u.get('recall') or 0)*100:.2f}%", f"{float(cm_u.get('f1_score') or 0)*100:.2f}%", f"{float(cm_u.get('balanced_accuracy') or 0)*100:.2f}%", "—"],
+                ],
+            )
+        )
+        if aoi_nb:
+            parts.append(
+                f'<p class="small"><b>AOI Patch Evaluation:</b> {esc(aoi_nb.get("patches_flagged_pct"))}% patches flagged · '
+                f'{esc(aoi_nb.get("disease_positive_captured"))}/{esc(am.get("support_pos"))} ({esc(aoi_nb.get("disease_positive_captured_pct"))}%) '
+                f'disease-positive patches captured · {esc(aoi_nb.get("patch_inspection_reduction_pct"))}% patch inspection reduction.</p>'
+            )
+        if isinstance(uav_charts, dict) and uav_charts:
+            figs_uav = []
+            for key, cap in [
+                ("confusion_matrix", "UAV Test Confusion Matrix"),
+                ("metrics_comparison", "Model & Pipeline Comparison"),
+                ("roc_pr_curves", "ROC & Precision-Recall Curves"),
+                ("aoi_coverage", "AOI Coverage vs Recall"),
+            ]:
+                if uav_charts.get(key):
+                    figs_uav.append(figure(uav_charts[key], cap, cap))
+            if figs_uav:
+                parts.append('<div class="figures figures-eval">' + "".join(figs_uav) + "</div>")
+
+    parts.append(
+        '<div class="flag info"><b>Limitations:</b> '
+        'Supports potato leaf close-ups only. Does not detect bounding boxes or disease severity. '
+        'Author reported test accuracy (96.0% on 247 held-out images; macro F1 0.971; CC BY 4.0, IXR / agritechixr) '
+        'is not AgriVyaan field accuracy. Operator verification is required.</div>'
+    )
+    return section("05c", "ai-leaf-disease", "AI Leaf Disease Classification", "".join(parts))

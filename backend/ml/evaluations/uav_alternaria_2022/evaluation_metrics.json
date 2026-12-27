@@ -1,0 +1,113 @@
+{
+  "dataset": "UAV Potato Alternaria Dataset 2022",
+  "disease": "Alternaria / early blight (as defined by dataset)",
+  "model_version": "aerial-alternaria-mobilenetv3_large_100-v1",
+  "split_strategy": {
+    "method": "strict_date_grouped_split_no_leakage",
+    "train_dates": [
+      20220704,
+      20220706
+    ],
+    "train_count": 1350,
+    "val_dates": [
+      20220708
+    ],
+    "val_count": 899,
+    "test_dates": [
+      20220712
+    ],
+    "test_count": 908
+  },
+  "metrics": {
+    "majority_baseline": {
+      "support_total": 908,
+      "support_pos": 340,
+      "support_neg": 568,
+      "tp": 0,
+      "tn": 568,
+      "fp": 0,
+      "fn": 340,
+      "accuracy": 0.6256,
+      "precision": null,
+      "recall": 0.0,
+      "f1_score": 0.0,
+      "specificity": 1.0,
+      "balanced_accuracy": 0.5
+    },
+    "vegetation_anomaly": {
+      "support_total": 908,
+      "support_pos": 340,
+      "support_neg": 568,
+      "tp": 252,
+      "tn": 221,
+      "fp": 347,
+      "fn": 88,
+      "accuracy": 0.5209,
+      "precision": 0.4207,
+      "recall": 0.7412,
+      "f1_score": 0.5367,
+      "specificity": 0.3891,
+      "balanced_accuracy": 0.5651,
+      "frozen_val_threshold": 0.3
+    },
+    "aerial_alternaria_classifier": {
+      "support_total": 908,
+      "support_pos": 340,
+      "support_neg": 568,
+      "tp": 303,
+      "tn": 520,
+      "fp": 48,
+      "fn": 37,
+      "accuracy": 0.9064,
+      "precision": 0.8632,
+      "recall": 0.8912,
+      "f1_score": 0.877,
+      "specificity": 0.9155,
+      "balanced_accuracy": 0.9033,
+      "frozen_val_threshold": 0.7,
+      "roc_auc": 0.9652,
+      "pr_auc": 0.9547
+    },
+    "combined_pipeline": {
+      "support_total": 908,
+      "support_pos": 340,
+      "support_neg": 568,
+      "tp": 221,
+      "tn": 540,
+      "fp": 28,
+      "fn": 119,
+      "accuracy": 0.8381,
+      "precision": 0.8876,
+      "recall": 0.65,
+      "f1_score": 0.7504,
+      "specificity": 0.9507,
+      "balanced_accuracy": 0.8004
+    }
+  },
+  "aoi_evaluation": {
+    "no_buffer": {
+      "patches_total": 908,
+      "patches_flagged": 351,
+      "patches_flagged_pct": 38.66,
+      "disease_positive_captured": 303,
+      "disease_positive_captured_pct": 89.12,
+      "disease_positive_missed": 37,
+      "disease_positive_missed_pct": 10.88,
+      "false_positive_inspection_rate_pct": 8.45,
+      "patch_inspection_reduction_pct": 61.34
+    },
+    "one_patch_neighbour_buffer": {
+      "patches_flagged": 483,
+      "patches_flagged_pct": 53.19,
+      "disease_positive_captured": 318,
+      "disease_positive_captured_pct": 93.53,
+      "patch_inspection_reduction_pct": 46.81
+    },
+    "spatial_note": "Patch counts represent uniform 224x224 sub-tiles from 20 m+ UAV frames; reduction is patch-level inspection reduction, not proven pesticide savings."
+  },
+  "limitations": [
+    "Dataset was acquired in Belgium (Lat ~50.986, Lon ~3.773) at 23-74m altitude; may not generalize directly to Indian potato cultivars, soil backgrounds, or camera sensors.",
+    "Label 0 patches are negative/low-symptom UAV patches, not guaranteed to be pure healthy potato foliage.",
+    "Patch-level inspection reduction does not directly equate to physical pesticide savings."
+  ]
+}

@@ -16,6 +16,7 @@ from shapely.geometry import Point, Polygon
 
 from . import quality as quality_mod
 from . import spots as spots_mod
+from . import surface_dryness as dryness_mod
 from . import vegetation as veg
 from .util import ensure_dir, read_json, rnd
 
@@ -43,6 +44,54 @@ def _class_shares_over_plant(labels: np.ndarray, plant: np.ndarray) -> Dict[str,
     }
     out["dry_pct"] = round(out["yellow_dry_pct"] + out["brown_pct"], 2)
     return out
+
+
+def assess_closeup_soil_condition(img_bgr: np.ndarray, plant: np.ndarray, labels: np.ndarray) -> Dict[str, Any]:
+    """Estimate visible bare-soil surface condition in a close-up frame (uncalibrated visual cue)."""
+    total_px = max(1, int(plant.size))
+    # Soil must come from the HSV soil class (with shadow already excluded by classify_hsv).
+    soil_mask = (~plant) & (labels == veg.SOIL)
+    soil_px = int(np.count_nonzero(soil_mask))
+    soil_share_pct = round(float(soil_px / total_px * 100.0), 2)
+
+    if soil_share_pct < 5.0 or soil_px < 100:
+        return {
+            "state": "soil not visible",
+            "soil_share_pct": soil_share_pct,
+            "median_lab_l": None,
+            "crack_pct": 0.0,
+            "summary": f"Minimal bare soil exposed ({soil_share_pct:.1f}% of frame); canopy covers view.",
+            "note": "Uncalibrated visual surface cue only; not a root-zone moisture sensor.",
+        }
+
+    lab = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2LAB)
+    L_chan = lab[:, :, 0].astype(np.float32)
+    hsv = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2HSV)
+    V_chan = hsv[:, :, 2].astype(np.float32)
+
+    median_L = round(float(np.median(L_chan[soil_mask])), 1)
+    median_V = round(float(np.median(V_chan[soil_mask])), 1)
+    crack_mask = dryness_mod.detect_cracks(L_chan, soil_mask)
+    crack_pct = round(float(np.count_nonzero(crack_mask) / max(1, soil_px) * 100.0), 2)
+
+    if crack_pct >= 1.5 or median_L >= 145.0:
+        state = "likely dry"
+        summary = f"Light/pale bare soil (LAB L {median_L:.0f}) or surface cracking ({crack_pct:.1f}% crack px) across {soil_share_pct:.1f}% exposed soil."
+    elif median_L <= 78.0 and median_V <= 85.0:
+        state = "likely wet / shaded"
+        summary = f"Dark bare soil surface (LAB L {median_L:.0f}) across {soil_share_pct:.1f}% exposed soil; may be moist or shaded."
+    else:
+        state = "ok / moderate"
+        summary = f"Moderate bare-soil surface tone (LAB L {median_L:.0f}, cracks {crack_pct:.1f}%) across {soil_share_pct:.1f}% exposed soil."
+
+    return {
+        "state": state,
+        "soil_share_pct": soil_share_pct,
+        "median_lab_l": median_L,
+        "crack_pct": crack_pct,
+        "summary": summary,
+        "note": "Uncalibrated visual surface cue only; verify root-zone moisture by hand or probe.",
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -76,29 +125,29 @@ def build_evidence(cfg, quality: Dict[str, Any], classes_pct: Dict[str, float], 
         model_positive = max(positive_probs, default=0.0) >= model_t or float(model_res.get("positive_share", 0.0)) >= model_t
 
     if affected >= strong_t and quality.get("passed") and model_positive:
-        sure = "strong"
+        sure = "clear difference"
     elif affected >= some_t and quality.get("passed"):
         sure = "some"
     else:
         sure = "weak"
     sure_rule = (
         f"some: quality gate passed and visible affected area >= {some_t}% of plant pixels; "
-        f"strong: also >= {strong_t}% and an enabled model's positive share >= {model_t}; otherwise weak. "
+        f"clear difference: also >= {strong_t}% and an enabled model's positive share >= {model_t}; otherwise weak. "
         f"How much: trace < {trace}%, small < {small}%, medium < {medium}%, large >= {medium}%; none when no spots were found. Pixel shares under {trace}% are trace."
     )
 
     if count > 0:
         what = (
             f"{count} brown or dark region(s) inside the plant area, covering {affected:.2f}% of visible plant pixels. "
-            "This is a possible blight-compatible pattern, not a diagnosis."
+            "Dark spots (not identified), not a diagnosis."
         )
     else:
-        what = "No clear brown or dark spots inside the plant area in this photo. No blight-compatible pattern seen in this frame; this does not rule it out."
+        what = "No clear brown or dark spots inside the plant area in this photo. No dark spots (not identified) seen in this frame; this does not rule it out."
 
     causes: List[Dict[str, str]] = []
     if count > 0 and affected >= trace:
         causes.append({
-            "label": "Possible blight-compatible leaf pattern (not a diagnosis)",
+            "label": "Dark spots (not identified; not a diagnosis)",
             "evidence": f"{count} brown or dark spot(s), {affected:.2f}% of visible plant pixels; brown class {classes_pct.get('brown_pct', 0.0):.1f}% of plant pixels.",
             "what_would_confirm": "Close inspection by an operator or agronomist and a lab test.",
         })
@@ -114,6 +163,10 @@ def build_evidence(cfg, quality: Dict[str, Any], classes_pct: Dict[str, float], 
         "what_would_confirm": "An operator or expert visits the spot and records what they see.",
     })
 
+    spot_rule_positive = (count > 0 and affected >= trace)
+    hint_disagreement = (model_res is not None) and (spot_rule_positive != model_positive)
+    needs_text = "needs a person to check (spot rules and model hint disagree)" if hint_disagreement else "needs an operator or expert check"
+
     return {
         "what_we_saw": what,
         "sure": sure,
@@ -121,7 +174,9 @@ def build_evidence(cfg, quality: Dict[str, Any], classes_pct: Dict[str, float], 
         "how_much": how_much,
         "affected_share_pct": round(affected, 3),
         "possible_causes": causes,
-        "needs": "needs an operator or expert check",
+        "needs": needs_text,
+        "hint_disagreement": hint_disagreement,
+        "model_hint_label": "model hint, public leaf data, not validated on this survey",
         "model_used": model_res is not None,
         "not_validated_on_survey": True,
     }
@@ -343,6 +398,7 @@ def run_stage2(
             labels = veg.classify_hsv(img, _stage2_veg_cfg(cfg))
             classes_pct = _class_shares_over_plant(labels, plant)
             plant_pct = rnd(float(np.count_nonzero(plant) / max(1, ih * iw) * 100.0), 2)
+            soil_cond = assess_closeup_soil_condition(img, plant, labels)
 
             spot_res = spots_mod.detect_spots(img, plant, cfg)
             cand_mask = spot_res.pop("_candidate_mask", None)
@@ -389,6 +445,36 @@ def run_stage2(
                 model_public = {k: v for k, v in model_res.items() if k != "tiles"}
                 model_public["tiles"] = model_res.get("tiles", [])[:200]
 
+            # Real ConvNeXt-Small potato leaf classification (offline cached)
+            ai_classification = None
+            try:
+                from PIL import Image as _PilImage
+                from app.services.ml.potato_classifier import get_potato_classifier
+
+                clf = get_potato_classifier()
+                if not clf.is_loaded:
+                    clf.load()
+                if clf.is_loaded:
+                    rgb_pil = _PilImage.fromarray(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
+                    cls_res = clf.predict(rgb_pil).to_dict()
+                    cls_res["inference_status"] = cls_res.get("status", "possible_disease")
+                    cls_res["verification_status"] = "pending"
+                    cls_res["aoi_id"] = location.get("zone_id") or location.get("area_id") or "unassigned"
+                    ai_classification = cls_res
+                else:
+                    ai_classification = {
+                        "model_id": clf.model_id,
+                        "inference_status": "model_unavailable",
+                        "verification_status": "pending",
+                    }
+            except Exception as _ai_exc:
+                ai_classification = {
+                    "model_id": "ixrbhii/potato-disease-convnext",
+                    "inference_status": "model_unavailable",
+                    "error": str(_ai_exc),
+                    "verification_status": "pending",
+                }
+
             card = {
                 "closeup_id": key,
                 "image": item["file"],
@@ -398,6 +484,7 @@ def run_stage2(
                 "exg_threshold": exg_thr,
                 "plant_pct_of_frame": plant_pct,
                 "classes_pct_of_plant": classes_pct,
+                "soil_condition": soil_cond,
                 "spots": spots,
                 "spot_count": spot_res["spot_count"],
                 "affected_share_pct": spot_res["affected_share_pct"],
@@ -406,6 +493,7 @@ def run_stage2(
                 "location": location,
                 "proof_area_id": location.get("proof_area_id"),
                 "model": model_public,
+                "ai_classification": ai_classification,
                 "model_error": model_error,
                 "images": imgs,
             }

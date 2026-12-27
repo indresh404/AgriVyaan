@@ -202,7 +202,7 @@ def compute_dryness_fusion(
         conf = "weak"
     else:
         conf = dryness.get("confidence", "weak")
-        if conf == "strong" and not dryness.get("calibrated"):
+        if conf == "clear difference" and not dryness.get("calibrated"):
             conf = "some"
 
     # Per-zone water cards + dryness stress score (0..1) for fusion

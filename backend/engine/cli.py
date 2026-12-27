@@ -28,6 +28,8 @@ def cmd_analyze(args) -> int:
         outputs_dir=Path(args.outputs) if args.outputs else None, offline_probe=bool(args.offline_probe),
         anchor_override=args.anchor, write_report=not args.no_report, probe=not args.no_probe,
         mode=getattr(args, "mode", "both"),
+        operator_name=getattr(args, "operator", "local_operator"),
+        operator_role=getattr(args, "role", "operator"),
     )
     run_dir: Path = res["run_dir"]
     if args.json:
@@ -40,6 +42,8 @@ def cmd_analyze(args) -> int:
     print(f"crop: {(res['stage1'].get('crop') or {}).get('name')} · green {s.get('green_pct')}% · weak areas {s.get('poor_area_count')} "
           f"({s.get('poor_area_total_m2')} m2 = {s.get('poor_area_share_pct')}% of crop area) · position error ±{s.get('position_error_m')} m "
           f"({s.get('georef_mode')})")
+    if s.get("georef_mode") != "corner_homography":
+        print("TIP: Approximate placement in use. Open engine/tools/pick_corners.html to pick 4 corners, save inputs/corners.json, and re-run: python -m engine analyze")
     st2 = res["stage2"].get("summary") or {}
     print(f"close-ups: {st2.get('closeup_count', 0)} · with spots {st2.get('closeups_with_spots', 0)} · total spots {st2.get('total_spots', 0)} · "
           f"placed {st2.get('placed_count', 0)}")
@@ -508,6 +512,112 @@ def cmd_run(args) -> int:
         srv.server_close()
 
 
+def cmd_memory(args) -> int:
+    from .store import local_db
+
+    cfg = load_config()
+    conn = local_db.connect(cfg.db_path)
+    try:
+        if args.memory_command == "purge":
+            removed = local_db.memory_purge(conn)
+            print(f"memory purge: removed {removed} expired row(s) (180-day retention)")
+            return 0
+        rows = conn.execute("SELECT * FROM crop_memory ORDER BY event_at DESC").fetchall()
+        out = [dict(r) for r in rows]
+        if args.json:
+            print(json.dumps(out, indent=2, default=str))
+        else:
+            print(f"crop_memory: {len(out)} row(s)")
+            for r in out[:30]:
+                print(f"  [{r.get('origin')}] {r.get('event_type')} zone={r.get('zone_id') or '-'} times={r.get('times_seen') or 1} at={str(r.get('event_at') or '')[:10]} exp={str(r.get('expires_at') or '')[:10]}")
+        return 0
+    finally:
+        conn.close()
+
+
+def cmd_scan(args) -> int:
+    import shutil
+    from .core import pipeline
+
+    cfg = load_config()
+    if args.scan_command == "add":
+        if args.image:
+            src = Path(args.image)
+            if not src.is_file():
+                print(f"image not found: {src}")
+                return 2
+            dst = cfg.inputs_dir / f"full_crop{src.suffix.lower()}"
+            shutil.copy2(src, dst)
+        if args.corners:
+            csrc = Path(args.corners)
+            if csrc.is_file():
+                shutil.copy2(csrc, cfg.inputs_dir / "corners.json")
+        res = pipeline.analyze(
+            cfg,
+            anchor_override=args.survey_date,
+            operator_name=getattr(args, "operator", "local_operator"),
+            operator_role=getattr(args, "role", "operator"),
+        )
+        print(f"scan added: {res['run_id']} (survey_date={args.survey_date or 'from crop.json'})")
+        return 0
+    return 0
+
+
+def cmd_sync(args) -> int:
+    from .core import sync as sync_mod
+    from .store import local_db
+
+    cfg = load_config()
+    if args.import_check:
+        res = sync_mod.validate_sync_package(Path(args.import_check))
+        print(json.dumps(res, indent=2) if args.json else f"sync import-check: valid={res.get('valid')} records={res.get('record_count', 0)} files={res.get('file_count', 0)}")
+        return 0 if res.get("valid") else 2
+    conn = local_db.connect(cfg.db_path)
+    try:
+        if args.dry_run:
+            res = sync_mod.build_sync_package(cfg, conn, export_files=False)
+            m = res["manifest"]
+            print(json.dumps(m, indent=2) if args.json else f"sync dry-run: {m['record_count']} pending record(s), {len(m['files'])} file(s)")
+            return 0
+        res = sync_mod.build_sync_package(cfg, conn, export_files=True)
+        m = res["manifest"]
+        print(json.dumps(res, indent=2) if args.json else f"sync export: {m['record_count']} record(s) -> {res['package_dir']}")
+        return 0
+    finally:
+        conn.close()
+
+
+def cmd_export_labels(args) -> int:
+    from .core import verification as ver_mod
+
+    cfg = load_config()
+    out_dir = Path(args.out) if args.out else None
+    res = ver_mod.export_labels(cfg, out_dir=out_dir)
+    if args.json:
+        print(json.dumps(res, indent=2))
+    else:
+        print(f"labels exported: {res['count']} item(s) -> {res['csv_path']}")
+        print(f"by status: {res['by_status']}")
+    return 0
+
+
+def cmd_audit(args) -> int:
+    from .core import audit as audit_mod
+    from .store import local_db
+
+    cfg = load_config()
+    conn = local_db.connect(cfg.db_path)
+    try:
+        res = audit_mod.verify_chain(conn)
+        if args.json:
+            print(json.dumps(res, indent=2))
+        else:
+            print(f"audit chain: {res['status_label']} ({res['total_events']} event(s)) — {res['reason']}")
+        return 0 if res["intact"] else 2
+    finally:
+        conn.close()
+
+
 def cmd_dryness(args) -> int:
     import cv2
     from .core import calibration as cal_mod
@@ -560,6 +670,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--offline-probe", action="store_true", help="skip the short network probe and mark the run offline")
     p.add_argument("--no-probe", action="store_true", help="do not probe the network at all")
     p.add_argument("--mode", default="both", choices=["offline", "online", "both"], help="run offline, online, or both modes (default: both)")
+    p.add_argument("--operator", default="local_operator", help="self-declared local operator name")
+    p.add_argument("--role", default="operator", choices=["operator", "expert", "admin"], help="self-declared local role")
     p.add_argument("--no-report", action="store_true")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_analyze)
@@ -655,13 +767,46 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--readings", default=None, help="optional ground_readings.json")
     p.add_argument("--out", default=None, help="output folder")
     p.set_defaults(func=cmd_dryness)
+
+    p = sub.add_parser("audit", help="verify tamper-evident audit hash chain in local.db")
+    p.add_argument("--verify", action="store_true", help="verify hash chain integrity")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_audit)
+
+    p = sub.add_parser("export-labels", help="export verified spot & close-up crops to outputs/labels/ for training")
+    p.add_argument("--out", default=None, help="destination folder (default: outputs/labels)")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_export_labels)
+
+    p = sub.add_parser("memory", help="list or purge 180-day crop memory rows in local.db")
+    p.add_argument("memory_command", choices=["list", "purge"])
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_memory)
+
+    p = sub.add_parser("scan", help="add a new measured flight scan for the same crop")
+    p.add_argument("scan_command", choices=["add"])
+    p.add_argument("--image", default=None, help="path to new full_crop image")
+    p.add_argument("--survey-date", default=None, help="survey date YYYY-MM-DD")
+    p.add_argument("--corners", default=None, help="optional corners.json path")
+    p.set_defaults(func=cmd_scan)
+
+    p = sub.add_parser("sync", help="validate or export offline sync packages from outbox")
+    p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--export", action="store_true")
+    p.add_argument("--import-check", default=None, help="path to sync package folder")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_sync)
+
+    # Allow --operator and --role on top-level parser as well as analyze/run
+    ap.add_argument("--operator", default="local_operator", help="self-declared local operator name")
+    ap.add_argument("--role", default="operator", choices=["operator", "expert", "admin"], help="self-declared local role")
     return ap
 
 
 _KNOWN_SUBCOMMANDS = {
     "run", "analyze", "fetch-online", "soil-ocr", "soil-confirm", "report",
     "prepare-records", "models", "train", "status", "serve", "ai-report",
-    "export-web", "doctor", "clean", "dryness",
+    "export-web", "export-labels", "memory", "scan", "sync", "doctor", "clean", "dryness", "audit",
 }
 
 

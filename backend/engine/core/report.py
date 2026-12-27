@@ -108,6 +108,16 @@ def render_report(cfg, run_dir: Path) -> str:
     dfusion = _read(run_dir, "dryness_fusion.json", {})
     calibration = _read(run_dir, "calibration.json", {})
     inspection = _read(run_dir, "inspection.json", {})
+    env_risk_data = _read(run_dir, "env_risk.json", None)
+    if not isinstance(env_risk_data, dict):
+        try:
+            from . import pipeline as _pipe_mod
+            cent = ((stage1.get("kml") or {}).get("centroid_lonlat")) or [82.1837, 25.9517]
+            env_risk_data = _pipe_mod._evaluate_env_risk_from_cache(
+                cfg, weather=weather, lat=float(cent[1]), lon=float(cent[0]), place=weather.get("place") or {},
+            )
+        except Exception:
+            env_risk_data = None
     soil_card = soil.get("soil_card") if isinstance(soil, dict) else None
 
     if not modes:
@@ -143,11 +153,13 @@ def render_report(cfg, run_dir: Path) -> str:
 
     existing_metrics, new_metrics = load_metric_files(cfg)
 
-    header = p1.header_html(run, stage1, weather, health)
+    verifications = read_json(run_dir / "verifications.json", {}) or {}
+    explain_data = read_json(run_dir / "explain.json", {}) or {}
+    header = p1.header_html(run, stage1, weather, health, verifications=verifications)
     glance = p1.glance_html(run, stage1, stage2, weather, health, change, soil_card)
     timeline = p1.timeline_html(run)
     stage1_sec = p1.stage1_html(stage1, stage1.get("images") or {})
-    insp_sec = rsec.inspection_plan_html(inspection, stage1)
+    insp_sec = rsec.inspection_plan_html(inspection, stage1, verifications=verifications, explain=explain_data)
     dryness_sec = rsec.surface_dryness_html(dryness, dfusion, calibration, modes)
     cropmap = p1.crop_map_html(stage1, stage2)
     guide_obj = dict(guide) if isinstance(guide, dict) else {}
@@ -159,15 +171,61 @@ def render_report(cfg, run_dir: Path) -> str:
         ground["data_uri"] = "data:image/png;base64," + _b64.b64encode(gpath.read_bytes()).decode("ascii")
     guide_obj["ground"] = ground
     guide_sec = p2.guide_html(guide_obj, ground)
+    eval_data = read_json(cfg.ml_metrics_dir / "potato_convnext_eval.json", None)
+    survey_closeup_3 = read_json(cfg.ml_metrics_dir.parent / "evaluations" / "survey_closeups_inference.json", None) or read_json(cfg.ml_metrics_dir.parent / "evaluations" / "survey_closeup_3_inference.json", None)
+    if isinstance(survey_closeup_3, dict) and isinstance(survey_closeup_3.get("items"), list):
+        from .fusion import calculate_inspection_priority
+        zone_base_map = {str(z.get("zone_id")): float(z.get("priority") or 0.0) for z in (fusion.get("zones") or [])}
+        esc_at = float(fusion.get("escalate_at") or 0.70)
+        rev_at = float(fusion.get("review_at") or 0.40)
+        for item in survey_closeup_3["items"]:
+            op = item.get("operator_review") or {}
+            zid = op.get("zone_id")
+            base_p = zone_base_map.get(str(zid), 0.0) if zid else 0.0
+            item["priority_calculation"] = calculate_inspection_priority(
+                base_priority=base_p,
+                operator_review_status=str(op.get("status") or "pending"),
+                image_zone_id=zid,
+                soil_data=item.get("soil_data"),
+                escalate_at=esc_at,
+                review_at=rev_at,
+            )
+    uav_eval_dir = cfg.ml_metrics_dir.parent / "evaluations" / "uav_alternaria_2022"
+    uav_eval = read_json(uav_eval_dir / "evaluation_metrics.json", None)
+    uav_charts: Dict[str, str] = {}
+    if uav_eval_dir.is_dir():
+        import base64 as _b64
+        for cname in ("confusion_matrix", "metrics_comparison", "roc_pr_curves", "aoi_coverage"):
+            cpath = uav_eval_dir / f"{cname}.png"
+            if cpath.is_file():
+                uav_charts[cname] = "data:image/png;base64," + _b64.b64encode(cpath.read_bytes()).decode("ascii")
+    ver_items = verifications.get("items") or {}
+    for cu in stage2.get("closeups") or []:
+        cid = str(cu.get("closeup_id") or "")
+        if cid and f"closeup:{cid}" in ver_items:
+            cu["_verification"] = ver_items[f"closeup:{cid}"]
     stage2_sec = p1.stage2_html(stage2, stage1)
+    ai_leaf_sec = p1.ai_leaf_disease_html(
+        stage2,
+        run,
+        eval_data=eval_data,
+        uav_eval=uav_eval,
+        uav_charts=uav_charts,
+        survey_closeup=survey_closeup_3,
+    )
     change_sec = p2.change_html(change, stage1, records)
     weather_sec = p2.weather_html(weather)
     soil_sec = p2.soil_html(soil_card, soil.get("summary") if isinstance(soil, dict) else None)
     causes_sec = p2.causes_html(causes)
     actions_sec = p2.actions_html(health)
     compare_sec = p2.compare_html(modes_compact.get("compare") or {})
-    fusion_sec = p2.fusion_html(fusion, weather, soil_card, change, stage2, modes_compact.get("compare") or {})
+    fusion_sec = p2.fusion_html(fusion, weather, soil_card, change, stage2, modes_compact.get("compare") or {}, env_risk_data=env_risk_data)
+    flight_plan = read_json(run_dir / "flight_plan.json", {}) or {}
+    audit_data = read_json(run_dir / "audit.json", {}) or {}
+    flight_plan_sec = p2.flight_plan_html(flight_plan)
+    audit_sync_sec = p2.audit_and_sync_html(audit_data, run.get("sync_status"))
     ai_sim_sec = p2.ai_simulation_html(run, stage1, stage2, weather, fusion, causes)
+    appendix_biz_sec = p2.appendix_business_html()
     models_sec = p2.models_html(models if isinstance(models, list) else [], existing_metrics, new_metrics)
     sources_sec = p2.sources_html(run, health, weather, stage1, stage2, change, guide if isinstance(guide, dict) else None)
 
@@ -195,6 +253,7 @@ def render_report(cfg, run_dir: Path) -> str:
         "{{CROP_MAP}}": cropmap,
         "{{GUIDE}}": guide_sec,
         "{{STAGE2}}": stage2_sec,
+        "{{AI_LEAF_DISEASE}}": ai_leaf_sec,
         "{{CHANGE}}": change_sec,
         "{{WEATHER}}": weather_sec,
         "{{SOIL}}": soil_sec,
@@ -202,9 +261,12 @@ def render_report(cfg, run_dir: Path) -> str:
         "{{ACTIONS}}": actions_sec,
         "{{COMPARE}}": compare_sec,
         "{{FUSION}}": fusion_sec,
+        "{{FLIGHT_PLAN}}": flight_plan_sec,
         "{{AI_SIM}}": ai_sim_sec,
+        "{{AUDIT_SYNC}}": audit_sync_sec,
         "{{MODELS}}": models_sec,
         "{{SOURCES}}": sources_sec,
+        "{{APPENDIX_BUSINESS}}": appendix_biz_sec,
         "{{FOOT}}": p1.esc(foot),
         "{{MODES_JSON}}": modes_json_str,
     }

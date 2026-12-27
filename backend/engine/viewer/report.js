@@ -104,18 +104,32 @@
     var w = overrideWeights || fusion.weights || { anomaly: 0.25, change: 0.2, weather: 0.15, stage: 0.15, neighbour: 0.15, recency: 0.1 };
     var escAt = Number(fusion.escalate_at || 0.70);
     var revAt = Number(fusion.review_at || 0.40);
-    var rows = fusion.zones.map(function (z) { return computeZonePriorityJS(z, w, escAt, revAt); });
+    var rows = fusion.zones.map(function (z) {
+      if (!overrideWeights && typeof z.priority === "number" && z.contributions) {
+        return { zone_id: z.zone_id, priority: z.priority, band: z.band, components: z.components || {}, contributions: z.contributions };
+      }
+      return computeZonePriorityJS(z, w, escAt, revAt);
+    });
     rows.sort(function (a, b) { return b.priority - a.priority; });
     wrap.innerHTML = rows.slice(0, 12).map(function (r) {
       var c = r.components || {};
-      var segs = [
+      var ct = r.contributions;
+      var parts = ct ? [
+        ["fbar-anom", Number(ct.anomaly || 0), "Anomaly"],
+        ["fbar-chg", Number(ct.change || 0), "Change"],
+        ["fbar-wea", Number(ct.weather || 0), "Weather"],
+        ["fbar-stg", Number(ct.stage || 0) + Number(ct.soil_prior || 0), "Stage & Soil"],
+        ["fbar-ngb", Number(ct.neighbour || 0), "Neighbour"],
+        ["fbar-rec", Number(ct.recency || 0) + Number(ct.dryness || 0), "Recency & Dryness"]
+      ] : [
         ["fbar-anom", (w.anomaly || 0) * clamp01(c.anomaly), "Anomaly"],
         ["fbar-chg", (w.change || 0) * clamp01(c.change), "Change"],
         ["fbar-wea", (w.weather || 0) * clamp01(c.weather_risk), "Weather"],
         ["fbar-stg", (w.stage || 0) * clamp01(c.stage_risk), "Stage"],
         ["fbar-ngb", (w.neighbour || 0) * clamp01(c.neighbour_alert), "Neighbour"],
         ["fbar-rec", (w.recency || 0) * clamp01(c.days_since_checked_norm), "Recency"]
-      ].map(function (s) {
+      ];
+      var segs = parts.map(function (s) {
         return '<div class="fbar-seg ' + s[0] + '" style="width:' + (s[1] * 100).toFixed(1) + '%" title="' + s[2] + ': ' + s[1].toFixed(3) + '"></div>';
       }).join("");
       return '<div class="fbar-row"><strong>' + r.zone_id + '</strong><div class="fbar-track">' + segs + '</div><span>' + r.priority.toFixed(3) + '</span><span class="badge">' + r.band + '</span></div>';
@@ -547,6 +561,96 @@
     });
   }
 
+  function initVerification() {
+    var boxes = document.querySelectorAll("[data-verify-box]");
+    if (!boxes.length) return;
+    var runMatch = window.location.pathname.match(/\/outputs\/(run_[^/]+)/);
+    var runId = runMatch ? runMatch[1] : "";
+    var storageKey = "av-verify-" + (runId || document.title || "standalone");
+    var isHttp = window.location.protocol === "http:" || window.location.protocol === "https:";
+    var queue = {};
+    try { queue = JSON.parse(window.localStorage.getItem(storageKey) || "{}"); } catch (e) { queue = {}; }
+
+    function updateBanner() {
+      var banner = document.getElementById("human-checked-banner");
+      if (!banner) return;
+      var spotBoxes = document.querySelectorAll('[data-verify-box][data-target-type="spot"]');
+      var checked = 0;
+      spotBoxes.forEach(function (b) {
+        var st = b.getAttribute("data-status") || "pending";
+        if (st === "accepted_possible" || st === "expert_confirmed") checked += 1;
+      });
+      var total = spotBoxes.length || Number(banner.getAttribute("data-total-spots") || 0);
+      banner.textContent = "Checked by a person: " + checked + " of " + total + " spots";
+    }
+
+    function applyBoxUI(box, st, reason, note, syncMsg) {
+      box.setAttribute("data-status", st);
+      var b = box.querySelector("[data-verify-badge]");
+      if (b) {
+        b.textContent = "Status: " + st;
+        b.className = "badge " + (st === "accepted_possible" || st === "expert_confirmed" ? "ok" : (st === "rejected" ? "bad" : (st === "needs_expert" ? "warn" : "")));
+      }
+      var sEl = box.querySelector("[data-verify-sync]");
+      if (sEl) sEl.textContent = syncMsg || "";
+      var sel = box.querySelector("[data-verify-reason]");
+      if (sel && reason) sel.value = reason;
+      var inp = box.querySelector("[data-verify-note]");
+      if (inp && typeof note === "string") inp.value = note;
+      updateBanner();
+    }
+
+    boxes.forEach(function (box) {
+      var k = box.getAttribute("data-target-type") + ":" + box.getAttribute("data-target-id");
+      if (queue[k] && queue[k].unsaved) {
+        applyBoxUI(box, queue[k].status, queue[k].reject_reason, queue[k].note, "not saved yet — run: python -m engine serve");
+      }
+      box.querySelectorAll("[data-verify-action]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var action = btn.getAttribute("data-verify-action");
+          var reasonEl = box.querySelector("[data-verify-reason]");
+          var noteEl = box.querySelector("[data-verify-note]");
+          var reason = action === "rejected" ? (reasonEl ? reasonEl.value : "other") : null;
+          var note = noteEl ? noteEl.value : "";
+          var payload = {
+            run_id: runId,
+            target_type: box.getAttribute("data-target-type"),
+            target_id: box.getAttribute("data-target-id"),
+            zone_id: box.getAttribute("data-zone-id"),
+            status: action,
+            reject_reason: reason,
+            note: note
+          };
+          if (!isHttp) {
+            queue[k] = Object.assign({ unsaved: true }, payload);
+            try { window.localStorage.setItem(storageKey, JSON.stringify(queue)); } catch (e) {}
+            applyBoxUI(box, action, reason, note, "not saved yet — run: python -m engine serve");
+            return;
+          }
+          fetch("/api/verify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+            .then(function (res) {
+              if (!res.ok) {
+                applyBoxUI(box, box.getAttribute("data-status"), reason, note, "error: " + (res.d.error || "failed"));
+                return;
+              }
+              delete queue[k];
+              try { window.localStorage.setItem(storageKey, JSON.stringify(queue)); } catch (e) {}
+              applyBoxUI(box, action, reason, note, "saved");
+            }).catch(function () {
+              queue[k] = Object.assign({ unsaved: true }, payload);
+              try { window.localStorage.setItem(storageKey, JSON.stringify(queue)); } catch (e) {}
+              applyBoxUI(box, action, reason, note, "not saved yet — server unreachable; run: python -m engine serve");
+            });
+        });
+      });
+    });
+    updateBanner();
+  }
+
   function boot() {
     initTheme();
     initSliders();
@@ -555,6 +659,7 @@
     initTotop();
     initModesAndFusion();
     initAiSimulation();
+    initVerification();
   }
 
   if (document.readyState === "loading") {

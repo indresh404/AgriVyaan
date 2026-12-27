@@ -216,15 +216,22 @@
 
 .pres-stage-frame {
   position: relative;
-  width: min(100vw, calc(100vh * 16 / 9));
-  height: min(100vh, calc(100vw * 9 / 16));
+  width: min(100vw, calc(100dvh * 16 / 9));
+  height: min(100dvh, calc(100vw * 9 / 16));
+  max-height: 100dvh;
   margin: auto;
-  padding: clamp(54px, 4.8vw, 68px) clamp(20px, 3.2vw, 52px) clamp(44px, 4vw, 54px);
+  padding: clamp(54px, 6.5vh, 66px) clamp(18px, 2.8vw, 48px) clamp(56px, 7vh, 66px);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  overflow: hidden;
   box-sizing: border-box;
   z-index: 3;
+}
+
+.pres-stage-frame > * {
+  min-height: 0;
+  min-width: 0;
 }
 
 @media (max-width: 640px) {
@@ -298,5 +305,16 @@
     height: auto !important;
     page-break-after: always;
     break-after: page;
+  }
+}
+
+@keyframes fadeSlideIn {
+  from {
+    opacity: 0.45;
+    transform: translateY(4px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }

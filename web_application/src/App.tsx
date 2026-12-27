@@ -45,6 +45,7 @@ const WeatherView = lazy(() => import('./components/views/WeatherView').then(mod
 const LibraryView = lazy(() => import('./components/views/LibraryView').then(module => ({ default: module.LibraryView })));
 const OperatorWorkspaceView = lazy(() => import('./components/views/OperatorWorkspaceView').then(module => ({ default: module.OperatorWorkspaceView })));
 const AboutPage = lazy(() => import('./components/views/AboutPage').then(module => ({ default: module.AboutPage })));
+const SimulationLabView = lazy(() => import('./components/views/SimulationLabView').then(module => ({ default: module.SimulationLabView })));
 const PresentationShell = lazy(() => import('./features/presentation/PresentationShell').then(module => ({ default: module.PresentationShell })));
 const SlideshowPlayer = lazy(() => import('./features/presentation/SlideshowPlayer').then(module => ({ default: module.SlideshowPlayer })));
 
@@ -450,6 +451,8 @@ export function App() {
               onSelectField={handleSelectField}
             />
           )}
+
+          {activeTab === 'simulation-lab' && <SimulationLabView />}
 
           {activeTab === 'requests' && (
             <RequestsView

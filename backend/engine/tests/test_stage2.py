@@ -79,10 +79,10 @@ def test_evidence_card_uses_model_probability_for_strong(synthetic_cfg):
     spot = {"spot_count": 5, "affected_share_pct": 9.0}
     model = {"mean_probabilities": {"healthy": 0.05, "late_blight": 0.90}}
     strong = stage2_mod.build_evidence(cfg, {"passed": True}, {"brown_pct": 10.0, "yellow_dry_pct": 0.0}, spot, model)
-    assert strong["sure"] == "strong"
+    assert strong["sure"] == "clear difference"
     assert strong["how_much"] == "large"
     assert strong["model_used"] is True
-    # Without an enabled model the same photo cannot reach "strong".
+    # Without an enabled model the same photo cannot reach "clear difference".
     no_model = stage2_mod.build_evidence(cfg, {"passed": True}, {"brown_pct": 10.0, "yellow_dry_pct": 0.0}, spot, None)
     assert no_model["sure"] == "some"
     assert no_model["model_used"] is False

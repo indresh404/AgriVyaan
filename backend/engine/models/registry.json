@@ -5,7 +5,7 @@
     {
       "name": "leaf_classifier",
       "kind": "tile_classifier",
-      "version": "0.0.0-untrained",
+      "version": "1.0.0-convnext-small",
       "classes": [
         "early_blight",
         "late_blight",
@@ -13,27 +13,29 @@
       ],
       "input_size": 224,
       "path": "models/onnx/leaf_classifier.onnx",
-      "metrics_path": "../ml/metrics/leaf_classifier.json",
-      "enabled": false,
-      "trained": false,
+      "metrics_path": "D:\\college\\PROJECTS\\AGRIVYAAN PROJECT\\AgriVyaan\\backend\\ml\\metrics\\leaf_classifier.json",
+      "enabled": true,
+      "trained": true,
       "notes": "Close-up leaf-level tile classifier. Trained on leaf-level public datasets; not validated on this survey.",
-      "disabled_reason": "no trained weights recorded; weights file not found; metrics file not found"
+      "weights_sha256": "ac9cc44a31d3dd3a9398d33ed0fde063206a760040ff24e3a3c22b3703d5b4fa",
+      "metrics_sha256": "784a963c7cdc40a19550aebc31f9eb8a7fa68c9fa3494796c6c55c2fbdf62989"
     },
     {
       "name": "aerial_patch_classifier",
       "kind": "patch_classifier",
-      "version": "0.0.0-untrained",
+      "version": "2.0.0-mobilenetv3-large-uav2022",
       "classes": [
         "alternaria_compatible",
         "healthy"
       ],
       "input_size": 224,
       "path": "models/onnx/aerial_patch_classifier.onnx",
-      "metrics_path": "../ml/metrics/aerial_patch_classifier.json",
-      "enabled": false,
-      "trained": false,
-      "notes": "Whole-crop patch classifier for UAV data. Not wired into Stage 1 rules.",
-      "disabled_reason": "no trained weights recorded; weights file not found; metrics file not found"
+      "metrics_path": "D:\\college\\PROJECTS\\AGRIVYAAN PROJECT\\AgriVyaan\\backend\\ml\\metrics\\aerial_patch_classifier.json",
+      "enabled": true,
+      "trained": true,
+      "notes": "Whole-crop patch classifier trained on UAV 2022 (90.64% acc, 87.70% F1 on untouched 20220712 test split).",
+      "weights_sha256": "cda0f8e310985387627e1de8eb96a322f10723f71dd7d7bd95c05fd5d21ca1e1",
+      "metrics_sha256": "97ae6fe2076114f3cdc4b9bad46d56027453c2b119f8589318abdcb7c2b10383"
     },
     {
       "name": "yolo_blight",

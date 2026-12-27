@@ -57,10 +57,37 @@ class Settings(BaseSettings):
     google_api_key: str = Field(default="", alias="GOOGLE_API_KEY")
     gemini_model: str = Field(default="gemini-flash-lite-latest", alias="GEMINI_MODEL")
     hf_token: str = Field(default="", alias="HF_TOKEN")
-    enable_hf_classifier: bool = Field(default=False, alias="ENABLE_HF_CLASSIFIER")
+    enable_hf_classifier: bool = Field(default=True, alias="ENABLE_HF_CLASSIFIER")
+    hf_potato_model_id: str = Field(
+        default="ixrbhii/potato-disease-convnext",
+        alias="HF_POTATO_MODEL_ID",
+    )
+    hf_potato_model_revision: str = Field(
+        default="c14b0e9b3410078e16d9df8a001e8d5caad90f06",
+        alias="HF_POTATO_MODEL_REVISION",
+    )
+    hf_local_model_dir: str = Field(default="", alias="HF_LOCAL_MODEL_DIR")
+    hf_cache_dir: str = Field(default="", alias="HF_CACHE_DIR")
+    hf_offline_only: bool = Field(default=False, alias="HF_OFFLINE_ONLY")
+    disease_confidence_threshold: float = Field(default=0.45, alias="DISEASE_CONFIDENCE_THRESHOLD")
+    disease_max_upload_mb: int = Field(default=10, alias="DISEASE_MAX_UPLOAD_MB")
+    disease_min_width_px: int = Field(default=128, alias="DISEASE_MIN_WIDTH_PX")
+    disease_min_height_px: int = Field(default=128, alias="DISEASE_MIN_HEIGHT_PX")
+    disease_blur_threshold: float = Field(default=60.0, alias="DISEASE_BLUR_THRESHOLD")
+    disease_dark_mean: float = Field(default=35.0, alias="DISEASE_DARK_MEAN")
+    disease_bright_mean: float = Field(default=225.0, alias="DISEASE_BRIGHT_MEAN")
+    disease_inference_timeout_s: float = Field(default=15.0, alias="DISEASE_INFERENCE_TIMEOUT_S")
+    disease_max_concurrency: int = Field(default=2, alias="DISEASE_MAX_CONCURRENCY")
 
     # --- Data / models ---
     data_gov_api_key: str = Field(default="", alias="DATA_GOV_API_KEY")
+    sachet_rss_url: str = Field(
+        default="https://sachet.ndma.gov.in/cap_public_website/rss/rss_india.xml",
+        alias="SACHET_RSS_URL",
+    )
+    sachet_api_key: str = Field(default="", alias="SACHET_API_KEY")
+    sachet_cache_ttl_minutes: int = Field(default=60, alias="SACHET_CACHE_TTL_MINUTES")
+    heavy_rain_threshold_mm: float = Field(default=30.0, alias="HEAVY_RAIN_THRESHOLD_MM")
     model_bucket: str = Field(default="models", alias="MODEL_BUCKET")
     active_model_name: str = Field(default="yolo11n_blight_v1", alias="ACTIVE_MODEL_NAME")
     cron_secret: str = Field(default="", alias="CRON_SECRET")
