@@ -34,18 +34,18 @@ const STAGES = [
 // Stage 1: Detect & AOI Reduction (+ Optional Saved Eval Charts Toggle)
 // ---------------------------------------------------------------------------
 const DETECT_VIEWS = [
-  { label: 'Original', src: '/assets/ai/stage1_original.png' },
-  { label: 'Patch Grid', src: '/assets/ai/stage1_cell_grid.png' },
-  { label: 'ExG Heat', src: '/assets/ai/stage1_exg_heat.png' },
-  { label: 'Before AOI', src: '/assets/ai/stage1_before.png' },
-  { label: 'Flagged AOIs', src: '/assets/ai/stage1_after.png' },
+  { label: 'Original', src: '/presentation/survey/stage1_original-1280.webp' },
+  { label: 'Patch Grid', src: '/presentation/assets/stage1_cell_grid.webp' },
+  { label: 'ExG Heat', src: '/presentation/survey/stage1_exg_heat-1280.webp' },
+  { label: 'Before AOI', src: '/presentation/survey/stage1_before-1280.webp' },
+  { label: 'Flagged AOIs', src: '/presentation/survey/stage1_after-1280.webp' },
 ];
 
 const EVAL_CHARTS = [
-  { label: 'Confusion Matrix', src: '/assets/ai/confusion_matrix.png' },
-  { label: 'ROC & PR Curves', src: '/assets/ai/roc_pr_curves.png' },
-  { label: 'AOI vs Recall', src: '/assets/ai/aoi_coverage.png' },
-  { label: 'Comparison', src: '/assets/ai/metrics_comparison.png' },
+  { label: 'Confusion Matrix', src: '/presentation/assets/confusion_matrix.webp' },
+  { label: 'ROC & PR Curves', src: '/presentation/assets/roc_pr_curves.webp' },
+  { label: 'AOI vs Recall', src: '/presentation/assets/aoi_coverage.webp' },
+  { label: 'Comparison', src: '/presentation/assets/metrics_comparison.webp' },
 ];
 
 function Stage1Detect({ onExpand }: { onExpand: (src: string, title: string) => void }) {
@@ -186,7 +186,7 @@ interface CloseupAssessment {
 const CLOSEUPS: CloseupAssessment[] = [
   {
     id: '3.png',
-    src: '/assets/ai/survey_image_3.png',
+    src: '/presentation/assets/survey_image_3.webp',
     predictedTopClass: 'Late Blight',
     earlyBlightPct: 20.6,
     lateBlightPct: 77.2,
@@ -203,7 +203,7 @@ const CLOSEUPS: CloseupAssessment[] = [
   },
   {
     id: '1.png',
-    src: '/assets/ai/survey_image_1.png',
+    src: '/presentation/assets/survey_image_1.webp',
     predictedTopClass: 'Late Blight',
     earlyBlightPct: 29.1,
     lateBlightPct: 66.7,
@@ -220,7 +220,7 @@ const CLOSEUPS: CloseupAssessment[] = [
   },
   {
     id: '2.png',
-    src: '/assets/ai/survey_image_2.png',
+    src: '/presentation/assets/survey_image_2.webp',
     predictedTopClass: 'Late Blight',
     earlyBlightPct: 32.3,
     lateBlightPct: 62.0,
@@ -564,10 +564,10 @@ function Stage3FusionB4({ onExpand }: { onExpand: (src: string, title: string) =
 
       {/* Right: Zone Heatmap */}
       <div
-        onClick={() => onExpand('/assets/ai/stage1_zone_heatmap.png', 'Zone Heatmap — Zone B4')}
+        onClick={() => onExpand('/presentation/assets/stage1_zone_heatmap.webp', 'Zone Heatmap — Zone B4')}
         style={{ position: 'relative', borderRadius: 12, overflow: 'hidden', background: '#07110b', border: '1.5px solid var(--border-strong)', cursor: 'zoom-in' }}
       >
-        <img src="/assets/ai/stage1_zone_heatmap.png" alt="Zone heatmap highlighting Zone B4" style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
+        <img src="/presentation/assets/stage1_zone_heatmap.webp" alt="Zone heatmap highlighting Zone B4" style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
         <span style={{ position: 'absolute', left: 10, bottom: 10, padding: '4px 10px', borderRadius: 999, background: 'rgba(7,17,11,0.86)', border: '1px solid var(--warn)', color: 'var(--warn)', fontSize: '0.72rem', fontWeight: 800 }}>
           Zone B4 · Priority: Review
         </span>

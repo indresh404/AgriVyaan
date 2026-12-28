@@ -15,8 +15,8 @@ interface SlideshowReelProps {
 }
 
 const SURVEY_ROLL = [
-  { key: 'map_1', stage: 'Location Map', title: 'Survey Area Overview', src: '/assets/survey/map_1.png', alt: 'Wide satellite map view of the surveyed agricultural area in Pratapgarh' },
-  { key: 'map_2', stage: 'Location Map', title: 'Surveyed Plot Close-Up', src: '/assets/survey/map_2.png', alt: 'Close-up satellite map view of the surveyed 0.16-acre potato plot' },
+  { key: 'map_1', stage: 'Location Map', title: 'Survey Area Overview', src: '/presentation/assets/map_1.webp', alt: 'Wide satellite map view of the surveyed agricultural area in Pratapgarh' },
+  { key: 'map_2', stage: 'Location Map', title: 'Surveyed Plot Close-Up', src: '/presentation/assets/map_2.webp', alt: 'Close-up satellite map view of the surveyed 0.16-acre potato plot' },
   { key: 'full_crop', stage: 'Stage 1 Aerial', title: 'Full-Crop Aerial', src: manifestRaw.assets.full_crop.src, alt: manifestRaw.assets.full_crop.alt },
   { key: 'full_field1', stage: 'Field Capture', title: 'Full Field Capture 1', src: '/assets/survey/full_field1.jpeg', alt: 'Ground-level view across the surveyed potato crop rows' },
   { key: 'full_field2', stage: 'Field Capture', title: 'Full Field Capture 2', src: '/assets/survey/full_field2.jpeg', alt: 'Wide view along the edge of the surveyed crop' },

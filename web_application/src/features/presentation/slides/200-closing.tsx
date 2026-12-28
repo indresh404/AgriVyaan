@@ -25,9 +25,9 @@ const WORKFLOW_STEPS = [
 
 const SLIDESHOW_IMAGES = [
   { src: '/presentation/survey/full_crop-1280.webp', caption: 'Whole-crop aerial survey' },
-  { src: '/assets/ai/stage1_after.png', caption: 'Stage 1 weak-area AOIs' },
-  { src: '/assets/ai/stage1_exg_heat.png', caption: 'ExG vegetation heatmap' },
-  { src: '/assets/ai/stage1_zone_heatmap.png', caption: '6×6 zone triage grid' },
+  { src: '/presentation/survey/stage1_after-640.webp', caption: 'Stage 1 weak-area AOIs' },
+  { src: '/presentation/survey/stage1_exg_heat-640.webp', caption: 'ExG vegetation heatmap' },
+  { src: '/presentation/assets/stage1_zone_heatmap.webp', caption: '6×6 zone triage grid' },
   { src: '/presentation/survey/closeup_1-640.webp', caption: 'Close-up 1 inspection' },
   { src: '/presentation/survey/closeup_2-640.webp', caption: 'Close-up 2 inspection' },
   { src: '/presentation/survey/closeup_3-640.webp', caption: 'Close-up 3 inspection' },

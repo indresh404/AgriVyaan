@@ -204,7 +204,7 @@ function Step61Intro({ active, reducedMotion }: { active: boolean; reducedMotion
           }}
         >
           <img
-            src="/assets/about/Drone.png"
+            src="/presentation/assets/drone.webp"
             alt="AgriVyaan scouting drone"
             style={{ height: 112, width: 'auto', objectFit: 'contain' }}
           />
@@ -1168,7 +1168,7 @@ function Step63OperatorDashboard({ active, reducedMotion }: { active: boolean; r
         >
           <div style={{ flex: 1, minHeight: 0, position: 'relative', background: '#07110b' }}>
             <img
-              src="/assets/web1.png"
+              src="/presentation/assets/web1.webp"
               alt="AgriVyaan Operator Web Dashboard showing registered field map, mission planning, and AOI review"
               style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
             />

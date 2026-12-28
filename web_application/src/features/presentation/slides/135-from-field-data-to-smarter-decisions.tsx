@@ -18,7 +18,7 @@ const WORKFLOW = [
     num: '01',
     title: 'DETECT',
     desc: 'Identify suspicious crop patterns from aerial imagery.',
-    img: '/assets/ai/stage1_after.png',
+    img: '/presentation/survey/stage1_after-640.webp',
     Icon: ScanSearch,
     color: '#65D995',
   },
@@ -34,7 +34,7 @@ const WORKFLOW = [
     num: '03',
     title: 'UNDERSTAND',
     desc: 'Combine crop imagery, soil, weather and field history.',
-    img: '/assets/ai/stage1_exg_heat.png',
+    img: '/presentation/survey/stage1_exg_heat-640.webp',
     Icon: Layers,
     color: '#f0b342',
   },
@@ -42,7 +42,7 @@ const WORKFLOW = [
     num: '04',
     title: 'PRIORITISE',
     desc: 'Rank areas that need attention and human inspection.',
-    img: '/assets/ai/stage1_zone_heatmap.png',
+    img: '/presentation/assets/stage1_zone_heatmap.webp',
     Icon: Crosshair,
     color: '#f06d5b',
   },
@@ -135,7 +135,7 @@ export default function FromFieldDataToSmarterDecisionsSlide({ active, reducedMo
         })}
       </div>
 
-      {/* Exact closing statement */}
+      {/* Exact closing statement + Compare Farming Approaches CTA */}
       <div
         className="pres-glass"
         style={{
@@ -147,7 +147,7 @@ export default function FromFieldDataToSmarterDecisionsSlide({ active, reducedMo
           gap: 16,
           flexWrap: 'wrap',
           borderColor: 'var(--ok)',
-          background: 'linear-gradient(90deg, rgba(101, 217, 149, 0.12), rgba(16, 33, 23, 0.45))',
+          background: 'color-mix(in srgb, var(--ok) 10%, var(--surface))',
         }}
       >
         <div style={{ fontSize: '0.88rem', lineHeight: 1.45 }}>
@@ -156,9 +156,26 @@ export default function FromFieldDataToSmarterDecisionsSlide({ active, reducedMo
             We help farmers know where to look, what to verify, and where to act.
           </span>
         </div>
-        <span className="pres-pill" style={{ fontWeight: 800, fontSize: '0.76rem' }}>
-          AgriVyaan · Detect → Verify → Act
-        </span>
+        <button
+          type="button"
+          className="pres-no-print"
+          onClick={() => window.dispatchEvent(new CustomEvent('agrivyaan:open-compare'))}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            padding: '7px 14px',
+            borderRadius: 999,
+            border: '1px solid var(--warn)',
+            background: 'var(--warn)',
+            color: '#07110b',
+            fontWeight: 800,
+            fontSize: '0.78rem',
+            cursor: 'pointer',
+          }}
+        >
+          Compare Farming Approaches
+        </button>
       </div>
 
       <SourceFooter
