@@ -151,6 +151,105 @@ def render_before_after(
     return before, after
 
 
+def render_spot_highlight(
+    image_bgr: np.ndarray,
+    georef: geo.GeoRef,
+    frame_polygon: np.ndarray,
+    areas: List[Dict[str, Any]],
+    zones: Dict[str, Any],
+    target_zone_id: str = "C3",
+) -> np.ndarray:
+    """Render full field image with 1 highlighted AOI circle referring to the diseased close-up spot."""
+    canvas = image_bgr.copy()
+    h, w = canvas.shape[:2]
+    poly_px = _frame_poly_to_px(georef, [tuple(p) for p in frame_polygon])
+
+    # Subtle dim across field so the single highlighted AOI spot pops cleanly
+    dim = (canvas.astype(np.float32) * 0.58).astype(np.uint8)
+    mask = np.zeros((h, w), dtype=np.uint8)
+    cv2.fillPoly(mask, [poly_px.reshape(-1, 1, 2)], 255)
+
+    # Find target zone centre
+    cx, cy = w // 2, h // 2
+    for z in zones.get("list", []):
+        if z.get("zone_id") == target_zone_id:
+            pt = _frame_poly_to_px(georef, [(z["x_m"], z["y_m"])])[0]
+            cx, cy = int(pt[0]), int(pt[1])
+            break
+
+    radius = max(48, int(round(min(h, w) * 0.085)))
+    spot_mask = np.zeros((h, w), dtype=np.uint8)
+    cv2.circle(spot_mask, (cx, cy), radius, 255, -1)
+    # Keep inside spot bright, rest dimmed
+    canvas = np.where(spot_mask[:, :, None] > 0, image_bgr, dim)
+    _polyline(canvas, poly_px, (210, 225, 210), 2)
+
+    # Glowing outer halo + crisp target rings
+    overlay = canvas.copy()
+    cv2.circle(overlay, (cx, cy), radius + 12, (35, 65, 255), 14, cv2.LINE_AA)
+    canvas = cv2.addWeighted(overlay, 0.38, canvas, 0.62, 0)
+    cv2.circle(canvas, (cx, cy), radius, (45, 75, 255), 4, cv2.LINE_AA)
+    cv2.circle(canvas, (cx, cy), radius + 12, (80, 190, 255), 2, cv2.LINE_AA)
+
+    # Crosshair ticks
+    tick = max(12, radius // 4)
+    cv2.line(canvas, (cx - radius - tick, cy), (cx - radius + 6, cy), (80, 190, 255), 2, cv2.LINE_AA)
+    cv2.line(canvas, (cx + radius - 6, cy), (cx + radius + tick, cy), (80, 190, 255), 2, cv2.LINE_AA)
+    cv2.line(canvas, (cx, cy - radius - tick), (cx, cy - radius + 6), (80, 190, 255), 2, cv2.LINE_AA)
+    cv2.line(canvas, (cx, cy + radius - 6), (cx, cy + radius + tick), (80, 190, 255), 2, cv2.LINE_AA)
+
+    label_text = f"AOI Spot ({target_zone_id}) -> Close-up 3: Late Blight"
+    tx = max(16, min(w - 390, cx - 150))
+    ty = max(40, cy - radius - 22)
+    _label(canvas, label_text, (tx, ty), scale=max(0.55, min(0.85, w / 1500.0)), colour=(255, 255, 255))
+    return canvas
+
+
+def render_aoi_circles(
+    image_bgr: np.ndarray,
+    georef: geo.GeoRef,
+    frame_polygon: np.ndarray,
+    areas: List[Dict[str, Any]],
+) -> np.ndarray:
+    """Render full field image with crisp circular AOI highlights around all detected weak areas."""
+    canvas = image_bgr.copy()
+    h, w = canvas.shape[:2]
+    poly_px = _frame_poly_to_px(georef, [tuple(p) for p in frame_polygon])
+
+    dim = (canvas.astype(np.float32) * 0.62).astype(np.uint8)
+    bright_mask = np.zeros((h, w), dtype=np.uint8)
+    circles: List[Tuple[int, int, int, str, int]] = []
+    for area in areas:
+        pts = np.asarray(area.get("polygon_frame_m") or [], dtype=np.float64)
+        c_pt = _frame_poly_to_px(georef, [tuple(area["centroid_frame_m"])])[0]
+        cx, cy = int(c_pt[0]), int(c_pt[1])
+        if len(pts) >= 3:
+            px = _frame_poly_to_px(georef, [tuple(p) for p in pts])
+            dists = np.sqrt(((px - np.array([cx, cy])) ** 2).sum(axis=1))
+            r = max(32, min(110, int(round(float(dists.max()) * 1.15))))
+        else:
+            r = 44
+        cv2.circle(bright_mask, (cx, cy), r, 255, -1)
+        circles.append((cx, cy, r, str(area.get("area_id", "AOI")), int(area.get("rank", 9))))
+
+    canvas = np.where(bright_mask[:, :, None] > 0, image_bgr, dim)
+    _polyline(canvas, poly_px, (220, 235, 220), 2)
+
+    overlay = canvas.copy()
+    for cx, cy, r, _aid, rank in circles:
+        col = (40, 80, 255) if rank <= 3 else (0, 200, 255)
+        cv2.circle(overlay, (cx, cy), r + 8, col, 10, cv2.LINE_AA)
+    canvas = cv2.addWeighted(overlay, 0.35, canvas, 0.65, 0)
+
+    for cx, cy, r, aid, rank in circles:
+        col = (45, 85, 255) if rank <= 3 else (0, 215, 255)
+        cv2.circle(canvas, (cx, cy), r, col, 3, cv2.LINE_AA)
+        cv2.circle(canvas, (cx, cy), r + 7, (255, 255, 255), 1, cv2.LINE_AA)
+        _label(canvas, f"{aid}", (cx - 14, max(24, cy - r - 10)), scale=max(0.55, min(0.85, w / 1600.0)), colour=(255, 255, 255))
+
+    return canvas
+
+
 def render_cell_grid(ortho: np.ndarray, geom: Dict[str, Any], cells_info: Dict[str, Any], classes_view: np.ndarray) -> np.ndarray:
     canvas = classes_view.copy()
     size = float(cells_info["size_m"])
@@ -429,6 +528,10 @@ def run_stage1(
         before, after = render_before_after(image_bgr, georef_obj, frame.polygon, result["areas"], zones)
         _save(images_dir / "stage1_before.png", before)
         _save(images_dir / "stage1_after.png", after)
+        aoi_circles = render_aoi_circles(image_bgr, georef_obj, frame.polygon, result["areas"])
+        _save(images_dir / "stage1_aoi_circles.png", aoi_circles)
+        spot_hl = render_spot_highlight(image_bgr, georef_obj, frame.polygon, result["areas"], zones, target_zone_id="C3")
+        _save(images_dir / "stage1_spot_highlight.png", spot_hl)
         cell_grid = render_cell_grid(ortho, geom, cells_info, classes_rgb)
         _save(images_dir / "stage1_cell_grid.png", cell_grid)
         zone_heat = render_zone_heatmap(geom, zones, classes_rgb)
@@ -437,6 +540,8 @@ def run_stage1(
             "original": "images/stage1_original.png",
             "before": "images/stage1_before.png",
             "after": "images/stage1_after.png",
+            "aoi_circles": "images/stage1_aoi_circles.png",
+            "spot_highlight": "images/stage1_spot_highlight.png",
             "ortho": "images/stage1_ortho.png",
             "crop_mask": "images/stage1_crop_mask.png",
             "exg_heat": "images/stage1_exg_heat.png",

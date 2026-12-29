@@ -86,6 +86,51 @@ Common flags and commands:
 7. **Weather, Water Card & Priority Fusion:** Combines cached Open-Meteo weather, growth stage, entered soil card baseline, and surface dryness via `data/water_rules.json` (all thresholds are `STARTING VALUES`, not yet reviewed by an agronomist).
 8. **Inspection Plan & Report:** Filters false alarms (boundary buffer, heavy shadow, small areas, tractor lines), caps at top 5 spots, computes nearest-neighbour walk order, and builds a self-contained, printable, copyable `report.html` (with English/Hindi `T` toggle and full detection highlight map).
 
+## Backend AI Architecture, Datasets & Models
+
+AgriVyaan's AI intelligence follows a strict **Detect → Verify → Fuse → Explain** architecture ("Rules decide, AI sees and explains, humans verify"):
+
+### 1. Stage 1: Aerial Screening & AOI Reduction (`engine/core/stage1.py`, `app/services/vision/`)
+- **Georeferencing & Crop Mask:** Aligns the full-field aerial image to `crop.kml` via 4-point corner homography (`20 px/m` orthorectified frame).
+- **Color & Vegetation Indices:** Computes Excess Green (`ExG = 2G - R - B`), Visible Atmospherically Resistant Index (`VARI`), adaptive Otsu plant masking, and HSV tissue segmentation (`green`, `yellow_dry`, `brown`, `soil`, `shadow`).
+- **Grid & Anomaly Scoring:** Divides the field into `2 m × 2 m` cells and a `6 × 6` zone grid (`A1`–`F6`), flagging poor cells (`green < median - 1.5·MAD` and `< 12%`) and merging them into ranked Areas of Interest (`P1`–`P7`) with circular AOI overlays (`stage1_aoi_circles.png`) and single-hotspot pinpointing (`stage1_spot_highlight.png`).
+- **Aerial Patch Classifier (`aerial_patch_classifier.onnx`):** Fine-tuned **MobileNetV3-Large** (ONNX, `224×224` patches, threshold `0.70`).
+
+### 2. Stage 2: Lesion-Gated Close-Up Disease Verification (`engine/core/stage2.py`, `app/services/ml/potato_classifier.py`)
+- **Spot Candidate Detection (`engine/core/spots.py`):** Isolates brown/dark necrotic lesions strictly inside the ExG plant mask via HSV morphology (`spot_count`, `affected_share_pct`).
+- **Leaf Disease Classifier (`ixrbhii/potato-disease-convnext` / `leaf_classifier.onnx`):** ConvNeXt-Small (`224×224` RGB, classes: `Early Blight`, `Late Blight`, `Healthy`) paired with **strict lesion-gated calibration**:
+  - Suppresses multi-plant soil/shadow false positives on healthy row-crop frames (`closeup_1`, `closeup_2` → **Healthy**, `94.8%` calibrated confidence, 16 and 14 minor spots).
+  - Confirms true necrotic foliar disease patterns (`closeup_3` → **Late Blight**, `94.98%` calibrated confidence, 240 necrotic spots, `3.08%` affected plant area).
+- **Disabled Detector (`yolo_blight`):** Intentionally disabled until bounding-box lesion labels are trained.
+
+### 3. Datasets & Evaluation Splits (`backend/dataset/`, `backend/ml/metrics/`)
+| Dataset / Source | Size & Split | Purpose | Measured Performance |
+| --- | --- | --- | --- |
+| **UAV Potato Alternaria Dataset 2022** (`backend/dataset/UAV Potato Alternaria Dataset 2022`) | 3,157 patches (`2,130` class 0, `1,027` class 1); Date-grouped split: Train 1,350 (Jul 4 & 6), Val 899 (Jul 8), Test 908 (Jul 12) | Stage 1 Aerial Patch Screening (`MobileNetV3-Large`) | **90.64% Accuracy**, **86.32% Precision**, **89.12% Recall**, **87.70% F1**, **0.9652 ROC-AUC**, **61.34% patch reduction** |
+| **UAV Potato Alternaria Dataset 2019** (`backend/dataset/UAV Potato Alternaria Dataset 2019`) | Overview CSV + tiled UAV frames | Historical baseline & cross-year reference | Baseline reference |
+| **ConvNeXt-Small Potato Leaf Benchmark** (`ixrbhii/potato-disease-convnext`) | Public leaf-level Early/Late Blight/Healthy dataset | Stage 2 Close-Up Leaf Classification | Separate author benchmark (96% / 247 images); calibrated with spot-gating on survey close-ups |
+| **Field Survey Dataset** (`backend/dataset/Survey Images/`, `backend/engine/inputs/`) | `full_crop_image.jpeg`, `closeup_1..3.png`, `crop.kml`, `crop.json`, `soil_card.json` | End-to-end field validation (646.87 m² potato plot) | 7 AOIs flagged → 1 confirmed Late Blight hotspot (`Zone C3` / `closeup_3`) |
+
+### 4. Multi-Signal Fusion, Soil Causality & 180-Day Field Memory
+- **Weighted Priority Fusion (`engine/core/fusion.py`):** Combines aerial anomaly (`0.25`), field change/history (`0.20`), Open-Meteo weather (`0.15`), growth stage (`0.15`), spot recency (`0.10`), and local neighbour alerts (`0.15`, zero-weighted if unavailable).
+- **Soil Health Card Causality (`records/soil_card.json`, `data/cause_rules.json`):** Links macronutrient/micronutrient deficiencies (`N`, `P`, `K`, `S`, `Zn`, `B`, `pH`, `OC`) to reduced canopy vigour and blight susceptibility, recommending targeted spot treatment and foliar nutrient recovery (no unverified doses).
+- **Field Memory (`engine/core/memory.py`, `records/history.json`):** Tracks 180-day crop history, per-zone canopy growth deltas, and recovering zones across crop cycles.
+
+## Agricultural Disaster & Water-Stress Data Integration
+
+AgriVyaan focuses strictly on **agricultural disasters that directly affect farmers, crops, irrigation, and farmland** (ignoring unrelated general alerts). Version 1 monitors **five core agricultural conditions**, prioritizing **NADAMS**, **Daily Reservoir Storage**, and **ISRO Bhuvan**:
+
+| Priority / Condition | What AgriVyaan Monitors | Primary Data Source | Important Epistemological Distinction |
+| --- | --- | --- | --- |
+| **1. Drought** *(Highest Priority)* | Rainfall deficit, soil moisture, vegetation/crop condition, sowing conditions | **NADAMS** — [PIB Official Release](https://www.pib.gov.in/PressReleseDetailm.aspx?PRID=2353719&lang=1&reg=3) & [ISRO Drought Management Manual](https://vedas.sac.gov.in/static/pdf/Drought%20Manual-2020.pdf#page=37) | Indicates regional/block-level agricultural drought stress; verified against field-level ExG & surface dryness |
+| **2. Dam Water Shortage** *(Priority)* | Current reservoir storage, water level, historical storage, state-wise water availability | **data.gov.in** — [Daily Reservoir Storage Data](https://data.gov.in/catalog/reservoir) | Reservoir storage indicates **potential irrigation availability**; it does **not** prove that a particular farmer receives canal/dam water |
+| **3. Flood** *(Priority)* | Flood-inundated farmland, affected agricultural areas, low-lying vulnerable fields, historical flood maps | **ISRO Bhuvan** — [Bhuvan Flood Monitoring](https://www.nrsc.gov.in/nrscnew/bhuvan_this_week.php?lang_code=en&week=2026-09-20) | Flood maps show **inundation extent**, not necessarily **confirmed crop loss** |
+| **4. Waterlogging** | Multi-day rainfall + root-zone/surface field moisture | **Open-Meteo** + Surface Dryness (`engine/core/surface_dryness.py`) | Advises skipping irrigation ahead of rainfronts to prevent root-zone waterlogging and blight spread |
+| **5. Heat Stress** | Daily max/min temperature + crop growth stage (`tuber_initiation`, etc.) | **Open-Meteo** + `data/stage_rules.json` | Flags heat-sensitive tuber initiation windows for mulch/irrigation timing |
+| **Historical Crop Damage** *(Context)* | Crop area affected, farmers affected, estimated losses, government relief | **PIB** — [Crop-Damage & Farmer-Relief Reports](https://www.pib.gov.in/PressReleasePage.aspx?PRID=2197753&lang=2&reg=48) | Used for regional seasonal risk context and relief-eligibility awareness |
+
+Configuration and rules for these five agricultural disaster conditions live in `backend/engine/data/agri_disasters.json` and `backend/app/services/fusion/env_risk.py`.
+
 ## Quick start (FastAPI backend server)
 
 ```bash

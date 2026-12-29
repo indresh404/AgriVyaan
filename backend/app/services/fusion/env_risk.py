@@ -496,9 +496,12 @@ def evaluate_environmental_risk_fusion(
     else:
         overall_status = "LOW"
 
+    agri_disasters = assess_agricultural_disasters(rain=rain, matched_alerts=matched)
+
     return {
         "overall_environmental_risk": overall_status,
         "rainfall_forecast": rain,
+        "agricultural_disasters": agri_disasters,
         "sachet_feed": {
             "data_status": sachet_status,
             "is_stale": bool(sachet_result.get("is_stale", True)),
@@ -512,6 +515,65 @@ def evaluate_environmental_risk_fusion(
         "advisories": advisories,
         "disclaimer": (
             "Deterministic rules only. Cached alerts are marked stale and never presented as live. "
-            "No flood arrival times or automated irrigation actions are generated."
+            "Reservoir storage indicates potential irrigation availability (not guaranteed farm delivery), "
+            "and flood maps show inundation (not confirmed crop loss)."
         ),
+    }
+
+
+def assess_agricultural_disasters(
+    *,
+    rain: Dict[str, Any],
+    matched_alerts: List[Dict[str, Any]],
+    nadams_deficit_pct: Optional[float] = None,
+    reservoir_storage_pct: Optional[float] = None,
+    bhuvan_inundated: Optional[bool] = None,
+    max_temp_c: Optional[float] = None,
+    crop_stage: str = "tuber_initiation",
+) -> Dict[str, Any]:
+    """Evaluate the 5 farmer-specific agricultural disaster conditions.
+
+    Priority sources: NADAMS (drought), data.gov.in Reservoir Storage (dam water
+    shortage), ISRO Bhuvan (flood inundation), plus rainfall/moisture waterlogging
+    and temperature/stage heat stress.
+    """
+    flood_alert = any(a.get("hazard_type") == "flood" for a in matched_alerts)
+    rain_24h = float(rain.get("next_24h_rain_mm") or 0.0) if rain.get("available") else 0.0
+
+    conditions = {
+        "drought": {
+            "source": "NADAMS & ISRO Drought Management Manual",
+            "status": "watch" if (nadams_deficit_pct is not None and nadams_deficit_pct >= 20.0) else "normal",
+            "indicators": {"rainfall_deficit_pct": nadams_deficit_pct},
+            "note": "Regional agricultural drought indicator; verify against field ExG & surface dryness.",
+        },
+        "dam_water_shortage": {
+            "source": "data.gov.in Daily Reservoir Storage",
+            "status": "low_storage" if (reservoir_storage_pct is not None and reservoir_storage_pct < 35.0) else "available",
+            "indicators": {"reservoir_storage_pct": reservoir_storage_pct},
+            "note": "Indicates potential irrigation availability only; does not prove water reaches a specific farm.",
+        },
+        "flood": {
+            "source": "ISRO Bhuvan Flood Monitoring",
+            "status": "inundation_watch" if (bhuvan_inundated or flood_alert) else "clear",
+            "indicators": {"bhuvan_inundated": bool(bhuvan_inundated or flood_alert)},
+            "note": "Flood maps show inundation extent, not necessarily confirmed crop loss.",
+        },
+        "waterlogging": {
+            "source": "Open-Meteo Rainfall + Field Moisture",
+            "status": "elevated" if rain_24h >= 12.0 else "low",
+            "indicators": {"next_24h_rain_mm": rain_24h},
+            "note": "Skip irrigation ahead of rainfronts to prevent root-zone waterlogging and blight spread.",
+        },
+        "heat_stress": {
+            "source": "Open-Meteo Temperature + Crop Stage",
+            "status": "elevated" if (max_temp_c is not None and max_temp_c >= 32.0) else "normal",
+            "indicators": {"max_temp_c": max_temp_c, "crop_stage": crop_stage},
+            "note": "Evaluates temperature stress relative to potato growth stage.",
+        },
+    }
+    return {
+        "scope": "agricultural_disasters_only",
+        "priority_sources": ["NADAMS", "data.gov.in Reservoir Storage", "ISRO Bhuvan"],
+        "conditions": conditions,
     }

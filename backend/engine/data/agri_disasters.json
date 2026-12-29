@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "scope": "Agricultural disasters directly affecting farmers, crops, irrigation, and farmland (excludes non-agricultural general alerts).",
+  "priority_sources": ["NADAMS", "Daily Reservoir Storage (data.gov.in)", "ISRO Bhuvan"],
+  "conditions": [
+    {
+      "id": "drought",
+      "priority": 1,
+      "label": "Agricultural Drought",
+      "source": "NADAMS (National Agricultural Drought Assessment and Monitoring System) & ISRO Drought Management Manual",
+      "source_urls": [
+        "https://www.pib.gov.in/PressReleseDetailm.aspx?PRID=2353719&lang=1&reg=3",
+        "https://vedas.sac.gov.in/static/pdf/Drought%20Manual-2020.pdf#page=37"
+      ],
+      "indicators": ["rainfall_deficit", "soil_moisture", "vegetation_crop_condition", "sowing_conditions", "dry_spell_duration", "groundwater_levels"],
+      "caveat": "Regional drought indicators must be cross-checked with field-level ExG and surface dryness."
+    },
+    {
+      "id": "dam_water_shortage",
+      "priority": 2,
+      "label": "Dam & Reservoir Water Shortage",
+      "source": "data.gov.in Daily Reservoir Storage Data",
+      "source_urls": [
+        "https://data.gov.in/catalog/reservoir"
+      ],
+      "indicators": ["current_reservoir_storage", "water_level", "historical_storage", "state_wise_water_availability"],
+      "caveat": "Reservoir storage indicates potential irrigation availability; it does not prove that a particular farmer receives water."
+    },
+    {
+      "id": "flood",
+      "priority": 3,
+      "label": "Farmland Flood Inundation",
+      "source": "ISRO Bhuvan Flood Monitoring",
+      "source_urls": [
+        "https://www.nrsc.gov.in/nrscnew/bhuvan_this_week.php?lang_code=en&week=2026-09-20"
+      ],
+      "indicators": ["flood_inundated_farmland", "affected_agricultural_areas", "low_lying_vulnerable_fields", "historical_flood_maps"],
+      "caveat": "Flood maps show inundation, not necessarily confirmed crop loss."
+    },
+    {
+      "id": "waterlogging",
+      "priority": 4,
+      "label": "Field Waterlogging",
+      "source": "Open-Meteo Rainfall + Surface Dryness",
+      "source_urls": [],
+      "indicators": ["rainfall_forecast_mm", "field_moisture", "surface_dryness"],
+      "caveat": "Skips irrigation before rainfronts to avoid root-zone waterlogging and blight spread."
+    },
+    {
+      "id": "heat_stress",
+      "priority": 5,
+      "label": "Crop Heat Stress",
+      "source": "Open-Meteo Temperature + Growth Stage Rules",
+      "source_urls": [],
+      "indicators": ["daily_max_temp_c", "crop_stage"],
+      "caveat": "Evaluates temperature thresholds relative to tuber initiation and bulking sensitivity."
+    }
+  ],
+  "historical_context": {
+    "label": "Historical Crop Damage & Relief",
+    "source": "Government Crop-Damage and Farmer-Relief Reports (PIB)",
+    "source_url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2197753&lang=2&reg=48",
+    "indicators": ["crop_area_affected", "farmers_affected", "estimated_crop_losses", "government_relief_info"]
+  }
+}
