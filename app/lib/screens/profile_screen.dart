@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../models/models.dart';
 import '../models/soil_health_card.dart';
 import '../services/app_state.dart';
+import '../services/localization.dart';
 import 'soil_health_card_detail_screen.dart';
 import 'soil_health_card_upload_screen.dart';
 
@@ -49,6 +50,10 @@ class ProfileScreen extends StatelessWidget {
             const SizedBox(height: 16),
 
             _buildRecentSoilCard(context, appState, recentCard),
+            const SizedBox(height: 16),
+
+            // Language Selector Card
+            _buildLanguageCard(appState),
             const SizedBox(height: 16),
 
             // Logout Button
@@ -317,16 +322,95 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
+  Widget _buildLanguageCard(AppState appState) {
+    const languages = [
+      {'code': 'en', 'label': 'English'},
+      {'code': 'hi', 'label': 'हिन्दी (Hindi)'},
+      {'code': 'mr', 'label': 'मराठी (Marathi)'},
+      {'code': 'gu', 'label': 'ગુજરાતી (Gujarati)'},
+      {'code': 'pa', 'label': 'ਪੰਜਾਬੀ (Punjabi)'},
+      {'code': 'ta', 'label': 'தமிழ் (Tamil)'},
+      {'code': 'te', 'label': 'తెలుగు (Telugu)'},
+      {'code': 'kn', 'label': 'ಕನ್ನಡ (Kannada)'},
+    ];
+    final currentCode = AppLocalizations.normalizeLanguageCode(
+      appState.currentLanguage,
+    );
+
+    return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: Colors.grey.shade200),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.translate_rounded, color: Colors.blue, size: 22),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    appState.translate('choose_language'),
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String>(
+              initialValue: languages.any((l) => l['code'] == currentCode)
+                  ? currentCode
+                  : 'en',
+              isExpanded: true,
+              decoration: InputDecoration(
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+              ),
+              items: languages
+                  .map(
+                    (lang) => DropdownMenuItem<String>(
+                      value: lang['code'],
+                      child: Text(
+                        lang['label']!,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (code) {
+                if (code != null) {
+                  appState.setLanguage(code);
+                }
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   // Logout Button
-  Widget _buildLogoutButton(dynamic appState) {
+  Widget _buildLogoutButton(AppState appState) {
     return SizedBox(
       width: double.infinity,
       height: 50,
       child: OutlinedButton.icon(
         icon: const Icon(Icons.logout, size: 20),
-        label: const Text(
-          'Logout Session',
-          style: TextStyle(fontWeight: FontWeight.w600),
+        label: Text(
+          appState.translate('logout_session'),
+          style: const TextStyle(fontWeight: FontWeight.w600),
         ),
         onPressed: appState.logout,
         style: OutlinedButton.styleFrom(

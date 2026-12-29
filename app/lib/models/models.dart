@@ -1,3 +1,5 @@
+import 'package:intl/intl.dart';
+
 class FarmerProfile {
   final String name;
   final String phone;
@@ -272,6 +274,25 @@ class DroneScan {
       healthScore: healthScore ?? this.healthScore,
       aiReportData: aiReportData ?? this.aiReportData,
     );
+  }
+
+  String get formattedBookedAt {
+    final booked = createdAt?.toLocal();
+    if (booked == null) return 'Booked time unavailable';
+    return DateFormat('dd MMM yyyy, hh:mm a').format(booked);
+  }
+
+  String get formattedScheduledFor {
+    final parsedDate = bookingDatetime?.toLocal() ?? DateTime.tryParse(date);
+    final dateLabel = parsedDate != null
+        ? DateFormat('dd MMM yyyy').format(parsedDate)
+        : (date.trim().isNotEmpty ? date.trim() : 'Date not set');
+    final timeLabel = time.trim().isNotEmpty
+        ? time.trim()
+        : (bookingDatetime != null
+            ? DateFormat('hh:mm a').format(bookingDatetime!.toLocal())
+            : '');
+    return timeLabel.isNotEmpty ? '$dateLabel · $timeLabel' : dateLabel;
   }
 
   bool canCancelAt(DateTime now) {

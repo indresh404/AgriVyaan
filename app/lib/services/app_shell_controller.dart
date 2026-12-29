@@ -20,6 +20,22 @@ class AppShellController {
   );
   static final ValueNotifier<String?> pendingAutoExplainMessage =
       ValueNotifier<String?>(null);
+  static final ValueNotifier<bool> pendingOpenDroneBookingModal =
+      ValueNotifier<bool>(false);
+  static final ValueNotifier<String?> pendingDroneBookingFieldId =
+      ValueNotifier<String?>(null);
+  static final ValueNotifier<String?> selectedCropFieldId =
+      ValueNotifier<String?>(null);
+
+  static void requestOpenDroneBooking({String? fieldId}) {
+    debugPrint('[NAV] Drone booking requested -> fieldId=$fieldId');
+    pendingDroneBookingFieldId.value = fieldId;
+    pendingOpenDroneBookingModal.value = true;
+  }
+
+  static void selectCropField(String fieldId) {
+    selectedCropFieldId.value = fieldId;
+  }
 
   static void requestPostNavExplain(int tab, {String? message}) {
     debugPrint('[NAV] Navigation requested -> tab=$tab');
@@ -58,10 +74,16 @@ class AppShellController {
     switch (route.trim().toLowerCase()) {
       case 'home':
       case 'dashboard':
+      case 'book_drone':
+      case 'book drone':
+      case 'drone':
+      case 'booking':
         return 0;
       case 'fields':
       case 'field':
       case 'my fields':
+      case 'add_crop':
+      case 'add crop':
         return 1;
       case 'stores':
       case 'store':

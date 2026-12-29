@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/config/app_config.dart';
 import '../models/models.dart';
+import 'localization.dart';
 
 class SarvamApiException implements Exception {
   final String message;
@@ -44,15 +45,28 @@ class SarvamService {
   String get _backendBaseUrl =>
       _backendBaseUrls.isEmpty ? '' : _backendBaseUrls.first;
 
+  static DateTime? _backendCooldownUntil;
+
+  static bool get isTemporarilyUnavailable =>
+      _backendCooldownUntil != null &&
+      DateTime.now().isBefore(_backendCooldownUntil!);
+
+  static void resetCooldown() {
+    _backendCooldownUntil = null;
+  }
+
   Future<http.Response> _postWithFallback(
     String path, {
     required Map<String, String> headers,
     required Object body,
-    Duration timeout = const Duration(seconds: 20),
+    Duration timeout = const Duration(seconds: 6),
   }) async {
     final bases = _backendBaseUrls;
     if (bases.isEmpty) {
       throw const SarvamApiException('Backend URL is not configured.');
+    }
+    if (isTemporarilyUnavailable) {
+      throw const SarvamApiException('Backend temporarily unavailable.');
     }
     Object? lastError;
     for (var i = 0; i < bases.length; i++) {
@@ -66,12 +80,14 @@ class SarvamService {
           lastError = SarvamApiException('HTTP ${res.statusCode}');
           continue;
         }
+        _backendCooldownUntil = null;
         return res;
       } catch (e) {
         lastError = e;
         if (i == bases.length - 1) break;
       }
     }
+    _backendCooldownUntil = DateTime.now().add(const Duration(seconds: 30));
     throw lastError ?? const SarvamApiException('Backend request failed.');
   }
 
@@ -174,7 +190,7 @@ class SarvamService {
         'language_code': sarvamLang,
         'speaker': speaker,
       }),
-      timeout: const Duration(seconds: 25),
+      timeout: const Duration(seconds: 4),
     );
 
     if (response.statusCode != 200) throw _apiError(response);
@@ -208,7 +224,7 @@ class SarvamService {
         'source_language_code': src,
         'target_language_code': tgt,
       }),
-      timeout: const Duration(seconds: 20),
+      timeout: const Duration(seconds: 10),
     );
     if (response.statusCode != 200) throw _apiError(response);
     final decoded = jsonDecode(utf8.decode(response.bodyBytes));
@@ -278,7 +294,7 @@ class SarvamService {
           'language': languageCode,
           'farm_context': _farmContext(profile, fields),
         }),
-        timeout: const Duration(seconds: 22),
+        timeout: const Duration(seconds: 8),
       );
       if (response.statusCode != 200) return null;
       final decoded = jsonDecode(utf8.decode(response.bodyBytes));
@@ -775,7 +791,8 @@ I can help you with specific farming advice. Here are topics I specialize in:
 Try asking: "How do I increase my cotton yield?" or "What pesticide for leaf spot?"''';
     }
 
-    if (languageCode == 'en') {
+    final normalizedLang = AppLocalizations.normalizeLanguageCode(languageCode);
+    if (normalizedLang == 'en') {
       return baseEnglishResponse;
     }
 
@@ -784,7 +801,7 @@ Try asking: "How do I increase my cotton yield?" or "What pesticide for leaf spo
       final translated = await translateText(
         text: baseEnglishResponse,
         sourceLang: 'en',
-        targetLang: languageCode,
+        targetLang: normalizedLang,
       );
       return translated;
     } catch (_) {

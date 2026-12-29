@@ -2,9 +2,11 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 
 import '../models/drone_type.dart';
 import '../models/models.dart';
+import '../services/app_shell_controller.dart';
 import '../services/app_state.dart';
 import '../widgets/dashboard/drone_3d_showcase.dart';
 import '../widgets/dashboard/drone_info_card.dart';
@@ -32,6 +34,43 @@ class _DroneDashboardScreenState extends State<DroneDashboardScreen> {
   DroneCategory _selectedCategory = DroneCategory.survey;
   int _slideDirection = 1;
   String? _selectedSoilFieldId;
+
+  @override
+  void initState() {
+    super.initState();
+    AppShellController.pendingOpenDroneBookingModal.addListener(
+      _onPendingDroneBooking,
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _onPendingDroneBooking();
+    });
+  }
+
+  @override
+  void dispose() {
+    AppShellController.pendingOpenDroneBookingModal.removeListener(
+      _onPendingDroneBooking,
+    );
+    super.dispose();
+  }
+
+  void _onPendingDroneBooking() {
+    if (!mounted || !AppShellController.pendingOpenDroneBookingModal.value) {
+      return;
+    }
+    AppShellController.pendingOpenDroneBookingModal.value = false;
+    final fieldId = AppShellController.pendingDroneBookingFieldId.value;
+    AppShellController.pendingDroneBookingFieldId.value = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final appState = AppStateProvider.of(context);
+      ScansScreen.showRequestScanModal(
+        context,
+        appState,
+        initialFieldId: fieldId,
+      );
+    });
+  }
 
   // Harmonized palette tuned for sky-blue -> white atmospheric backgrounds
   static const _inkPrimary = Color(0xFF0B1F3A); // Crisp deep navy
@@ -577,11 +616,20 @@ class _DroneBookingProgressCard extends StatelessWidget {
         break;
     }
 
+    final scheduledText = scan == null
+        ? ''
+        : [scan.date, scan.time]
+              .where((s) => s.trim().isNotEmpty)
+              .join(' at ');
+    final bookedOnText = scan?.createdAt != null
+        ? DateFormat('dd MMM yyyy, hh:mm a').format(scan!.createdAt!.toLocal())
+        : null;
+
     final phases = <_BookingPhaseInfo>[
       _BookingPhaseInfo(
         title: 'Request Confirmed',
         subtitle: scan != null
-            ? 'Scan request received for ${scan.scanType}'
+            ? '${scan.scanType}${scheduledText.isNotEmpty ? ' • For $scheduledText' : ''}'
             : 'Waiting for a drone booking',
         icon: Icons.check_circle_rounded,
         state: stateOf(done: requestDone, active: false),
@@ -687,16 +735,40 @@ class _DroneBookingProgressCard extends StatelessWidget {
                       cancelled
                           ? 'Latest booking was cancelled'
                           : (scan != null
-                                ? '${scan.fieldName ?? 'Field'} â€¢ ${scan.date}${scan.time.isNotEmpty ? ' â€¢ ${scan.time}' : ''}'
+                                ? (scan.fieldName ?? 'Field')
                                 : 'Book a drone service to start tracking'),
-                      maxLines: 2,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 12,
                         color: _inkSecondary,
-                        fontWeight: FontWeight.w500,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
+                    if (!cancelled && scan != null) ...[
+                      if (bookedOnText != null)
+                        Text(
+                          'Booked on: $bookedOnText',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: _inkSecondary,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      if (scheduledText.isNotEmpty)
+                        Text(
+                          'For: $scheduledText',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: _brandBlue,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                    ],
                   ],
                 ),
               ),

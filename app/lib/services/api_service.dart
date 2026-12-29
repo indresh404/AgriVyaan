@@ -638,7 +638,11 @@ class ApiService {
       if (context != null) 'context': context,
       if (sessionId != null) 'session_id': sessionId,
     };
-    final data = await post('/agent/message', body);
+    final data = await post(
+      '/agent/message',
+      body,
+      timeout: const Duration(seconds: 8),
+    );
     return asMap(unwrap(data));
   }
 
@@ -708,7 +712,7 @@ class ApiService {
 
   // ---------- Requests / bookings ----------
   static Future<dynamic> createRequest(Map<String, dynamic> payload) =>
-      post('/requests', payload);
+      post('/requests', payload, timeout: const Duration(seconds: 15));
   static Future<dynamic> getRequests() => get('/requests');
 
   // ---------- Environmental Risk Fusion (Open-Meteo + NDMA SACHET) ----------

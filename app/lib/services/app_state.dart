@@ -37,6 +37,7 @@ class AppState extends ChangeNotifier {
 
   // ---------- Language & role ----------
   String _currentLanguage = 'en';
+  bool _hasExplicitLanguageSelection = false;
   String get currentLanguage => _currentLanguage;
 
   String _currentRole = 'FARMER';
@@ -143,7 +144,8 @@ class AppState extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       final savedLang = prefs.getString('app_preferred_language');
       if (savedLang != null && savedLang.isNotEmpty) {
-        _currentLanguage = savedLang;
+        _currentLanguage = AppLocalizations.normalizeLanguageCode(savedLang);
+        _hasExplicitLanguageSelection = true;
       }
       final token = await ApiService.getAccessToken();
       if (token != null && token.isNotEmpty) {
@@ -175,19 +177,25 @@ class AppState extends ChangeNotifier {
         .where((e) => e != null && e.toString().trim().isNotEmpty)
         .map((e) => e.toString().trim())
         .join(', ');
-    final lang = (user['language'] ?? _currentLanguage).toString();
+    final rawLang = user['language']?.toString().trim() ?? '';
+    final normalizedBackendLang = rawLang.isNotEmpty
+        ? AppLocalizations.normalizeLanguageCode(rawLang)
+        : _currentLanguage;
+    final effectiveLang = _hasExplicitLanguageSelection
+        ? _currentLanguage
+        : normalizedBackendLang;
     _currentProfile = FarmerProfile(
       name: (user['name'] ?? 'Farmer').toString(),
       phone: (user['phone_no'] ?? '').toString(),
       email: '',
-      preferredLanguage: lang,
+      preferredLanguage: effectiveLang,
       location: location,
       farmArea: 0,
       areaUnit: 'hectares',
       mainCrop: '',
       fid: user['fid']?.toString(),
     );
-    if (lang.isNotEmpty) _currentLanguage = lang;
+    _currentLanguage = effectiveLang;
     final role = (user['role'] ?? 'farmer').toString().toLowerCase();
     _currentRole = role == 'admin'
         ? 'ADMIN'
@@ -821,13 +829,29 @@ class AppState extends ChangeNotifier {
           'cancelled' => DroneScanStatus.cancelled,
           _ => DroneScanStatus.requested,
         };
+        final fidStr = (m['fieldid'] ?? '').toString();
+        String? resolvedFieldName = m['field_name']?.toString();
+        if (resolvedFieldName == null || resolvedFieldName.trim().isEmpty) {
+          for (final f in _fields) {
+            if (f.id == fidStr) {
+              resolvedFieldName = f.name;
+              break;
+            }
+          }
+        }
+        final preferredDate =
+            (m['preferred_date'] ?? m['booking_datetime'] ?? '').toString();
+        final parsedBookingDt = DateTime.tryParse(
+          (m['booking_datetime'] ?? m['preferred_date'] ?? '').toString(),
+        )?.toLocal();
         return DroneScan(
           id: (m['booking_id'] ?? '').toString(),
-          fieldId: (m['fieldid'] ?? '').toString(),
-          fieldName: m['field_name']?.toString(),
-          createdAt: DateTime.tryParse(m['created_at']?.toString() ?? ''),
+          fieldId: fidStr,
+          fieldName: resolvedFieldName,
+          bookingDatetime: parsedBookingDt,
+          createdAt: DateTime.tryParse(m['created_at']?.toString() ?? '')?.toLocal(),
           scanType: (m['service_type'] ?? 'Crop Health Scan').toString(),
-          date: (m['preferred_date'] ?? '').toString(),
+          date: preferredDate,
           time: (m['preferred_time_slot'] ?? '').toString(),
           operatorName: '-',
           status: status,
@@ -939,12 +963,19 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> updateLanguage(String langCode) async {
-    _currentLanguage = langCode;
+    final normalized = AppLocalizations.normalizeLanguageCode(langCode);
+    _currentLanguage = normalized;
+    _hasExplicitLanguageSelection = true;
+    if (_currentProfile != null) {
+      _currentProfile = _currentProfile!.copyWith(
+        preferredLanguage: normalized,
+      );
+    }
     notifyListeners();
-    await _persistLanguage(langCode);
+    await _persistLanguage(normalized);
     if (_isLoggedIn && !_isLocalDemo) {
       try {
-        final updated = await ApiService.updateMe({'language': langCode});
+        final updated = await ApiService.updateMe({'language': normalized});
         if (updated.isNotEmpty) _applyUser(updated);
       } catch (e) {
         debugPrint('Language sync failed: $e');
@@ -1336,28 +1367,15 @@ class AppState extends ChangeNotifier {
       );
     }
     if (id != null && !_isLocalDemo) {
-      try {
-        await ApiService.createRequest({
-          'fieldid': id,
-          'preferred_date': date,
-          'preferred_time_slot': time,
-          'service_type': scanType,
-        });
-        await _loadRequests();
-        notifyListeners();
-        return;
-      } on ApiException catch (e) {
-        final canFallback =
-            e.isNetwork ||
-            e.statusCode == null ||
-            e.statusCode == 404 ||
-            e.statusCode == 405 ||
-            (e.statusCode ?? 0) >= 500;
-        if (!canFallback) rethrow;
-        debugPrint('Booking save failed, keeping it on this device: $e');
-      } catch (e) {
-        debugPrint('Booking save failed, keeping it on this device: $e');
-      }
+      await ApiService.createRequest({
+        'fieldid': id,
+        'preferred_date': date,
+        'preferred_time_slot': time,
+        'service_type': scanType,
+      });
+      await _loadRequests();
+      notifyListeners();
+      return;
     }
     String? fieldName;
     for (final f in _fields) {

@@ -139,7 +139,11 @@ class _AiInsightsScreenState extends State<AiInsightsScreen> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [Expanded(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600))), Text('$shown$suffix', style: const TextStyle(color: Color(0xFF5E7266)))]),
+        Row(children: [
+          Expanded(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600), overflow: TextOverflow.ellipsis)),
+          const SizedBox(width: 8),
+          Text('$shown$suffix', style: const TextStyle(color: Color(0xFF5E7266))),
+        ]),
         const SizedBox(height: 5),
         ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: pct, minHeight: 10, color: color, backgroundColor: const Color(0xFFE6EEE4))),
       ]),

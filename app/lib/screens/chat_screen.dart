@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui';
@@ -13,7 +13,9 @@ import '../models/models.dart';
 import '../services/api_service.dart';
 import '../services/app_shell_controller.dart';
 import '../services/app_state.dart';
+import '../services/localization.dart';
 import '../services/sarvam_service.dart';
+import 'soil_health_card_screen.dart';
 
 class LanguageOption {
   final String name;
@@ -97,7 +99,12 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
   String _bookingFieldId = '';
   String _bookingFieldName = '';
   String _bookingDate = '';
+  DateTime? _bookingDateValue;
   String _bookingTime = '';
+  int _bookingHour = 10;
+  int _bookingMinute = 0;
+
+  String _cropNavStep = 'idle';
 
   String _addFieldStep = 'idle';
   String _newFieldName = '';
@@ -218,8 +225,11 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final appState = AppStateProvider.of(context);
+      final normalizedCode = AppLocalizations.normalizeLanguageCode(
+        appState.currentLanguage,
+      );
       final language = _languages.firstWhere(
-        (option) => option.code == appState.currentLanguage,
+        (option) => option.code == normalizedCode,
         orElse: () => _languages.first,
       );
       setState(() => _selectedLanguage = language.name);
@@ -289,9 +299,12 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
         await _audioPlayer.stop();
         await _screenChannel.invokeMethod<void>('stopSpeaking').catchError((_) {});
       } catch (_) {}
+      if (SarvamService.isTemporarilyUnavailable) {
+        throw const SarvamApiException('Sarvam TTS cooldown active.');
+      }
       final audio = await _sarvamService
           .textToSpeech(text: trimmedText, languageCode: languageCode)
-          .timeout(const Duration(seconds: 15));
+          .timeout(const Duration(seconds: 4));
       if (!mounted || requestId != _speechRequestId) return;
       if (audio == null || audio.isEmpty) {
         throw const SarvamApiException('Sarvam returned no speech audio.');
@@ -329,11 +342,14 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
         if (nativeOk) {
           debugPrint('[TTS] Native Android TTS started');
           if (mounted && requestId == _speechRequestId) {
-            setState(() => _isAiSpeaking = true);
+            setState(() {
+              _isLoadingSpeech = false;
+              _isAiSpeaking = true;
+            });
           }
-          final ms = (trimmedText.split(RegExp(r'\s+')).length * 360).clamp(
-            1800,
-            15000,
+          final ms = (trimmedText.split(RegExp(r'\s+')).length * 320).clamp(
+            1200,
+            10000,
           );
           await Future<void>.delayed(Duration(milliseconds: ms));
           if (mounted && requestId == _speechRequestId) {
@@ -342,12 +358,6 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
           debugPrint('[TTS] Native Android TTS completed');
         } else if (mounted) {
           debugPrint('[TTS] Native Android TTS unavailable');
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Voice playback unavailable on this device.'),
-              duration: Duration(seconds: 3),
-            ),
-          );
         }
       }
     } finally {
@@ -436,7 +446,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     _scheduleNextListen(delayMs: 300);
   }
 
-  Future<void> _handleClose() async {
+  Future<void> _handleClose({bool popToRoot = false}) async {
     if (_isClosing) return;
     _isClosing = true;
     _handsFree = false;
@@ -454,7 +464,11 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     } catch (_) {}
     await _setKeepScreenOn(false);
     if (mounted) {
-      Navigator.of(context).pop();
+      if (popToRoot) {
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      } else {
+        Navigator.of(context).pop();
+      }
     }
   }
 
@@ -659,6 +673,9 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
             }
           }
         } catch (_) {}
+        matchedLocale ??= language.code == 'en'
+            ? 'en_IN'
+            : '${language.code}_IN';
       }
 
       if (!mounted ||
@@ -926,14 +943,17 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     if (_isStopVoiceCommand(normalized)) {
       _handsFree = false;
       await _cancelListeningSilently();
-      await _speakEnglish(
-        'Voice assistant paused. Tap the mic when you want to talk again.',
-        language,
-      );
+      await _playSpeech(_voicePhrase('paused', language.code), language.code);
       return;
     }
     if (_isCloseVoiceCommand(normalized)) {
       await _handleClose();
+      return;
+    }
+
+    // Continue an active drone booking flow before other local handlers.
+    if (_bookingStep != 'idle' &&
+        await _handleLocalDroneBookingVoice(spokenText, appState, language)) {
       return;
     }
 
@@ -943,9 +963,25 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       return;
     }
 
+    // Handle drone booking locally: ask field (if missing), date, time,
+    // then confirm before booking and navigating to Home booking progress.
+    if (await _handleLocalDroneBookingVoice(spokenText, appState, language)) {
+      return;
+    }
+
+    // Handle "mujhe crop pe le chalo" / "go to crop page": ask which field
+    // listing all fields, then open Crop Health for that specific field.
+    if (await _handleLocalCropNavVoice(spokenText, appState, language)) {
+      return;
+    }
+
+    // Handle Soil Health Card navigation locally.
+    if (await _handleLocalSoilHealthCardNav(spokenText, appState, language)) {
+      return;
+    }
+
     final localNav = _detectLocalNavigation(spokenText);
     if (localNav != null) {
-      await _speakEnglish('Opening ${localNav.label}.', language);
       await _navigateToTab(localNav.tab, message: 'Opening ${localNav.label}');
       return;
     }
@@ -1023,7 +1059,10 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     if (lower.isEmpty) return false;
     if (lower.contains('crop health') ||
         lower.contains('my crop') ||
-        lower.contains('water map')) {
+        lower.contains('water map') ||
+        lower.contains('page') ||
+        lower.contains('screen') ||
+        lower.contains('tab')) {
       return false;
     }
     if (lower.contains('field') ||
@@ -1387,33 +1426,689 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
         s.contains('बंद कर');
   }
 
+  bool _isQuestionPhrase(String s) {
+    return s.endsWith('?') ||
+        RegExp(
+          r'^(?:what|how|why|when|explain|tell me about|kya|kaise)\b',
+        ).hasMatch(s);
+  }
+
+  bool _isYesPhrase(String s) {
+    return RegExp(
+          r'\b(?:yes|yeah|yep|confirm|ok|okay|sure|proceed|save|book|haan|han|ji|theek|thik|bilkul|sahi)\b',
+        ).hasMatch(s) ||
+        s.contains('हाँ') ||
+        s.contains('हां') ||
+        s.contains('जी') ||
+        s.contains('ठीक') ||
+        s.contains('होय') ||
+        s.contains('बरोबर') ||
+        s.contains('હા') ||
+        s.contains('ஆம்');
+  }
+
+  bool _isCancelOrNoPhrase(String s) {
+    return RegExp(
+          r'\b(?:no|nope|cancel|stop|abort|nahi|nahin|mat|rehne do)\b',
+        ).hasMatch(s) ||
+        s.contains('नहीं') ||
+        s.contains('नही') ||
+        s.contains('रद्द') ||
+        s.contains('कैंसिल') ||
+        s.contains('नाही') ||
+        s.contains('नको');
+  }
+
+  (String, DateTime) _parseVoiceBookingDate(String text) {
+    final lower = text.toLowerCase().trim();
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+
+    if (lower.contains('day after tomorrow') ||
+        lower.contains('parso') ||
+        lower.contains('परसों') ||
+        lower.contains('परसो')) {
+      final d = today.add(const Duration(days: 2));
+      return (d.toIso8601String().split('T').first, d);
+    }
+    if (lower.contains('tomorrow') ||
+        lower.contains('kal') ||
+        lower.contains('कल')) {
+      final d = today.add(const Duration(days: 1));
+      return (d.toIso8601String().split('T').first, d);
+    }
+    if (lower.contains('today') ||
+        lower.contains('aaj') ||
+        lower.contains('आज')) {
+      return (today.toIso8601String().split('T').first, today);
+    }
+
+    // YYYY-MM-DD
+    final isoMatch = RegExp(
+      r'\b(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})\b',
+    ).firstMatch(lower);
+    if (isoMatch != null) {
+      final y = int.tryParse(isoMatch.group(1)!) ?? today.year;
+      final m = int.tryParse(isoMatch.group(2)!) ?? today.month;
+      final day = int.tryParse(isoMatch.group(3)!) ?? today.day;
+      try {
+        final d = DateTime(y, m, day);
+        return (d.toIso8601String().split('T').first, d);
+      } catch (_) {}
+    }
+
+    // DD-MM-YYYY or DD/MM/YYYY
+    final dmyMatch = RegExp(
+      r'\b(\d{1,2})[-/.](\d{1,2})(?:[-/.](\d{2,4}))?\b',
+    ).firstMatch(lower);
+    if (dmyMatch != null) {
+      final day = int.tryParse(dmyMatch.group(1)!) ?? today.day;
+      final m = int.tryParse(dmyMatch.group(2)!) ?? today.month;
+      var y = dmyMatch.group(3) != null
+          ? (int.tryParse(dmyMatch.group(3)!) ?? today.year)
+          : today.year;
+      if (y < 100) y += 2000;
+      try {
+        final d = DateTime(y, m, day);
+        return (d.toIso8601String().split('T').first, d);
+      } catch (_) {}
+    }
+
+    // Month name e.g. "30 December" / "Dec 30"
+    const months = {
+      'jan': 1, 'january': 1, 'feb': 2, 'february': 2, 'mar': 3, 'march': 3,
+      'apr': 4, 'april': 4, 'may': 5, 'jun': 6, 'june': 6, 'jul': 7, 'july': 7,
+      'aug': 8, 'august': 8, 'sep': 9, 'sept': 9, 'september': 9,
+      'oct': 10, 'october': 10, 'nov': 11, 'november': 11,
+      'dec': 12, 'december': 12,
+    };
+    final dMon = RegExp(
+      r'\b(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]+)(?:\s+(\d{4}))?\b',
+    ).firstMatch(lower);
+    if (dMon != null && months.containsKey(dMon.group(2))) {
+      final day = int.tryParse(dMon.group(1)!) ?? today.day;
+      final m = months[dMon.group(2)!]!;
+      final y = dMon.group(3) != null
+          ? (int.tryParse(dMon.group(3)!) ?? today.year)
+          : today.year;
+      try {
+        final d = DateTime(y, m, day);
+        return (d.toIso8601String().split('T').first, d);
+      } catch (_) {}
+    }
+    final monD = RegExp(
+      r'\b([a-z]+)\s+(\d{1,2})(?:st|nd|rd|th)?(?:\s+(\d{4}))?\b',
+    ).firstMatch(lower);
+    if (monD != null && months.containsKey(monD.group(1))) {
+      final m = months[monD.group(1)!]!;
+      final day = int.tryParse(monD.group(2)!) ?? today.day;
+      final y = monD.group(3) != null
+          ? (int.tryParse(monD.group(3)!) ?? today.year)
+          : today.year;
+      try {
+        final d = DateTime(y, m, day);
+        return (d.toIso8601String().split('T').first, d);
+      } catch (_) {}
+    }
+
+    final fallback = today.add(const Duration(days: 1));
+    return (text.trim(), fallback);
+  }
+
+  (String, int, int) _parseVoiceBookingTime(String text) {
+    final lower = text.toLowerCase().trim();
+    final timeMatch = RegExp(
+      r'\b(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?\b',
+    ).firstMatch(lower);
+    if (timeMatch != null) {
+      var h = int.tryParse(timeMatch.group(1)!) ?? 10;
+      final m = int.tryParse(timeMatch.group(2) ?? '0') ?? 0;
+      final mer = (timeMatch.group(3) ?? '').replaceAll('.', '');
+      if (mer == 'pm' && h < 12) h += 12;
+      if (mer == 'am' && h == 12) h = 0;
+      if (mer.isEmpty &&
+          (lower.contains('evening') ||
+              lower.contains('afternoon') ||
+              lower.contains('शाम') ||
+              lower.contains('दोपहर')) &&
+          h < 12) {
+        h += 12;
+      }
+      h = h.clamp(0, 23);
+      final clampedMin = m.clamp(0, 59);
+      final period = h >= 12 ? 'PM' : 'AM';
+      final h12 = h % 12 == 0 ? 12 : h % 12;
+      final formatted =
+          '${h12.toString().padLeft(2, '0')}:${clampedMin.toString().padLeft(2, '0')} $period';
+      return (formatted, h, clampedMin);
+    }
+    if (lower.contains('morning') || lower.contains('सुबह')) {
+      return ('09:00 AM', 9, 0);
+    }
+    if (lower.contains('afternoon') || lower.contains('दोपहर')) {
+      return ('02:00 PM', 14, 0);
+    }
+    if (lower.contains('evening') || lower.contains('शाम')) {
+      return ('05:00 PM', 17, 0);
+    }
+    return (text.trim().isEmpty ? '10:00 AM' : text.trim(), 10, 0);
+  }
+
+  Future<bool> _handleLocalDroneBookingVoice(
+    String spokenText,
+    AppState appState,
+    LanguageOption language,
+  ) async {
+    final s = spokenText.toLowerCase().trim();
+
+    if (_bookingStep == 'ask_field') {
+      if (_isCancelOrNoPhrase(s)) {
+        _bookingStep = 'idle';
+        await _playSpeech(
+          _voicePhrase('booking_cancelled', language.code),
+          language.code,
+        );
+        return true;
+      }
+      final matched = _matchField(spokenText, appState.fields) ??
+          (appState.fields.length == 1 && _mentionsGenericField(s)
+              ? appState.fields.first
+              : null);
+      if (matched != null) {
+        _bookingFieldId = matched.id;
+        _bookingFieldName = matched.name;
+        _bookingStep = 'ask_date';
+        await _playSpeech(
+          _voicePhrase('got_field_ask_date', language.code, {
+            'field': matched.name,
+          }),
+          language.code,
+        );
+        return true;
+      }
+      final fieldNames = appState.fields.map((f) => f.name).join(', ');
+      await _playSpeech(
+        _voicePhrase('cant_match_field', language.code, {
+          'fields': fieldNames,
+        }),
+        language.code,
+      );
+      return true;
+    }
+
+    if (_bookingStep == 'ask_date') {
+      if (_isCancelOrNoPhrase(s)) {
+        _bookingStep = 'idle';
+        await _playSpeech(
+          _voicePhrase('booking_cancelled', language.code),
+          language.code,
+        );
+        return true;
+      }
+      final (dateStr, dateVal) = _parseVoiceBookingDate(spokenText);
+      _bookingDate = dateStr;
+      _bookingDateValue = dateVal;
+      _bookingStep = 'ask_time';
+      await _playSpeech(
+        _voicePhrase('ask_time', language.code, {'date': _bookingDate}),
+        language.code,
+      );
+      return true;
+    }
+
+    if (_bookingStep == 'ask_time') {
+      if (_isCancelOrNoPhrase(s)) {
+        _bookingStep = 'idle';
+        await _playSpeech(
+          _voicePhrase('booking_cancelled', language.code),
+          language.code,
+        );
+        return true;
+      }
+      final (timeStr, hour, minute) = _parseVoiceBookingTime(spokenText);
+      _bookingTime = timeStr;
+      _bookingHour = hour;
+      _bookingMinute = minute;
+      _bookingStep = 'confirm';
+      await _playSpeech(
+        _voicePhrase('confirm_booking', language.code, {
+          'field': _bookingFieldName,
+          'date': _bookingDate,
+          'time': _bookingTime,
+        }),
+        language.code,
+      );
+      return true;
+    }
+
+    if (_bookingStep == 'confirm') {
+      if (_isYesPhrase(s)) {
+        await _finalizeDroneBookingAndNavigate(appState, language);
+        return true;
+      }
+      if (_isCancelOrNoPhrase(s)) {
+        _bookingStep = 'idle';
+        await _playSpeech(
+          _voicePhrase('booking_cancelled', language.code),
+          language.code,
+        );
+        return true;
+      }
+      await _playSpeech(
+        _voicePhrase('say_yes_or_no', language.code, {
+          'field': _bookingFieldName,
+          'date': _bookingDate,
+          'time': _bookingTime,
+        }),
+        language.code,
+      );
+      return true;
+    }
+
+    if (_addCropStep != 'idle' ||
+        _addFieldStep != 'idle' ||
+        _cropNavStep != 'idle') {
+      return false;
+    }
+
+    final hasBookingIntent =
+        RegExp(
+          r'\b(?:book|booking|booked|buk|schedule|request|order|reserve|send|need|want|karna|karo|kardo|chahiye|bhejo|mangana|mangao)\b',
+        ).hasMatch(s) ||
+        s.contains('have to book') ||
+        s.contains('want to book') ||
+        s.contains('need to book') ||
+        s.contains('बुक') ||
+        s.contains('बुकिंग') ||
+        s.contains('बूक') ||
+        s.contains('चाहिए') ||
+        s.contains('भेजो') ||
+        s.contains('मंगा') ||
+        s.contains('लगाना') ||
+        s.contains('बुक करा') ||
+        s.contains('बुक कर');
+    final hasDroneWord =
+        RegExp(
+          r'\b(?:drone|dron|drawn|drown|droan|throne|scan|flight|service|spray)\b',
+        ).hasMatch(s) ||
+        s.contains('ड्रोन') ||
+        s.contains('ड्रोण') ||
+        s.contains('दरोन') ||
+        s.contains('डरोन') ||
+        s.contains('द्रोन') ||
+        s.contains('स्कैन') ||
+        s.contains('स्प्रे') ||
+        s.contains('छिड़काव');
+    final directDroneNav =
+        s == 'drone' ||
+        s == 'drone booking' ||
+        s == 'book drone' ||
+        s.contains('drone page') ||
+        s.contains('drone screen') ||
+        s.contains('book drone');
+    final matchedInitial =
+        hasDroneWord ? _matchField(spokenText, appState.fields) : null;
+    final hasForFieldCue =
+        s.contains('for ') ||
+        s.contains('ke liye') ||
+        s.contains('के लिए') ||
+        s.contains('साठी') ||
+        _mentionsGenericField(s);
+
+    if (!((hasBookingIntent && hasDroneWord) ||
+        directDroneNav ||
+        (hasDroneWord && (matchedInitial != null || hasForFieldCue)))) {
+      return false;
+    }
+    _agentContext = null;
+
+    if (appState.fields.isEmpty) {
+      await _playSpeech(
+        _voicePhrase('no_fields', language.code),
+        language.code,
+      );
+      return true;
+    }
+
+    final matchedField = matchedInitial ??
+        _matchField(spokenText, appState.fields) ??
+        (appState.fields.length == 1 ? appState.fields.first : null);
+    if (matchedField != null) {
+      _bookingFieldId = matchedField.id;
+      _bookingFieldName = matchedField.name;
+      _bookingStep = 'ask_date';
+      await _playSpeech(
+        _voicePhrase('got_field_ask_date', language.code, {
+          'field': matchedField.name,
+        }),
+        language.code,
+      );
+      return true;
+    }
+
+    _bookingStep = 'ask_field';
+    if (mounted) setState(() {});
+    final fieldNames = appState.fields.map((f) => f.name).join(', ');
+    await _playSpeech(
+      _voicePhrase('ask_field', language.code, {'fields': fieldNames}),
+      language.code,
+    );
+    return true;
+  }
+
+  Future<void> _finalizeDroneBookingAndNavigate(
+    AppState appState,
+    LanguageOption language,
+  ) async {
+    final baseDate =
+        _bookingDateValue ?? DateTime.now().add(const Duration(days: 1));
+    final bookingDt = DateTime(
+      baseDate.year,
+      baseDate.month,
+      baseDate.day,
+      _bookingHour,
+      _bookingMinute,
+    );
+
+    if (mounted) {
+      setState(() {
+        _isAgentThinking = true;
+        _showTranscriptText('Booking drone for $_bookingFieldName...');
+      });
+    }
+
+    try {
+      await appState.requestDroneScan(
+        fieldId: _bookingFieldId.isNotEmpty
+            ? _bookingFieldId
+            : appState.fields.first.id,
+        scanType: 'Crop Health Scan',
+        date: _bookingDate,
+        time: _bookingTime,
+        bookingDatetime: bookingDt,
+      );
+    } catch (e) {
+      debugPrint('[BOOKING] Drone booking error: $e');
+      if (mounted) setState(() => _isAgentThinking = false);
+      _bookingStep = 'idle';
+      _bookingDateValue = null;
+      final errMsg =
+          'Could not book the drone. ${e.toString().replaceFirst("Exception: ", "")}';
+      if (mounted) {
+        ScaffoldMessenger.maybeOf(context)
+          ?..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(errMsg),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+      }
+      await _speakEnglish(
+        'Sorry, I could not book the drone right now. Please try again.',
+        language,
+      );
+      return;
+    } finally {
+      if (mounted) setState(() => _isAgentThinking = false);
+    }
+
+    final fieldName = _bookingFieldName;
+    final dateStr = _bookingDate;
+    final timeStr = _bookingTime;
+    _bookingStep = 'idle';
+    _bookingDateValue = null;
+
+    final confirmMsg = _voicePhrase('booked_confirm', language.code, {
+      'field': fieldName,
+      'date': dateStr,
+      'time': timeStr,
+    });
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    await _navigateToTab(
+      0,
+      message: confirmMsg,
+      speakCue: confirmMsg,
+    );
+    messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('$confirmMsg.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
+  Future<bool> _handleLocalCropNavVoice(
+    String spokenText,
+    AppState appState,
+    LanguageOption language,
+  ) async {
+    final s = spokenText.toLowerCase().trim();
+
+    if (_cropNavStep == 'ask_field') {
+      if (_isCancelOrNoPhrase(s)) {
+        _cropNavStep = 'idle';
+        await _speakEnglish('Cancelled.', language);
+        return true;
+      }
+      final matched = _matchField(spokenText, appState.fields);
+      if (matched != null) {
+        _cropNavStep = 'idle';
+        AppShellController.selectCropField(matched.id);
+        await _navigateToTab(
+          2,
+          message: 'Opening ${matched.name}',
+          speakCue: 'Opening Crop Health for ${matched.name}.',
+        );
+        return true;
+      }
+      final fieldNames = appState.fields.map((f) => f.name).join(', ');
+      await _speakEnglish(
+        'I could not match that field. Your fields are: $fieldNames. Which field would you like to open?',
+        language,
+      );
+      return true;
+    }
+
+    if (_bookingStep != 'idle' ||
+        _addCropStep != 'idle' ||
+        _addFieldStep != 'idle') {
+      return false;
+    }
+    if (_isQuestionPhrase(s)) return false;
+
+    final isAddCrop = RegExp(
+      r'\b(?:add|create|new|register|sow|sowed|sown|plant|planted)\b',
+    ).hasMatch(s) ||
+        s.contains('जोड़') ||
+        s.contains('बना') ||
+        s.contains('नया') ||
+        s.contains('लगा') ||
+        s.contains('बो');
+    if (isAddCrop) return false;
+
+    final wantsCropPage =
+        s.contains('crop') ||
+        s.contains('fasal') ||
+        s.contains('fasl') ||
+        s.contains('फसल') ||
+        s.contains('पीक') ||
+        s.contains('क्रॉप');
+    final hasNavCue =
+        s.contains('go to') ||
+        s.contains('goto') ||
+        s.contains('open') ||
+        s.contains('show') ||
+        s.contains('take me') ||
+        s.contains('bring me') ||
+        s.contains('navigate') ||
+        s.contains('page') ||
+        s.contains('screen') ||
+        s.contains('le chalo') ||
+        s.contains('lejao') ||
+        s.contains('le jao') ||
+        s.contains('chalo') ||
+        s.contains('jao') ||
+        s.contains('dikhao') ||
+        s.contains('kholo') ||
+        s.contains('ले चलो') ||
+        s.contains('ले जाओ') ||
+        s.contains('खोलो') ||
+        s.contains('दिखाओ');
+
+    if (!wantsCropPage || !hasNavCue) return false;
+
+    if (appState.fields.isEmpty) {
+      await _navigateToTab(2, message: 'Opening Crop');
+      return true;
+    }
+
+    final matched = _matchField(spokenText, appState.fields);
+    if (matched != null) {
+      AppShellController.selectCropField(matched.id);
+      await _navigateToTab(
+        2,
+        message: 'Opening ${matched.name}',
+        speakCue: 'Opening Crop Health for ${matched.name}.',
+      );
+      return true;
+    }
+
+    _cropNavStep = 'ask_field';
+    final fieldNames = appState.fields.map((f) => f.name).join(', ');
+    await _speakEnglish(
+      'Which field would you like to open? Your fields are: $fieldNames.',
+      language,
+    );
+    return true;
+  }
+
+  Future<bool> _handleLocalSoilHealthCardNav(
+    String spokenText,
+    AppState appState,
+    LanguageOption language,
+  ) async {
+    final s = spokenText.toLowerCase().trim();
+    if (_isQuestionPhrase(s)) return false;
+    final mentionsSoilCard =
+        s.contains('soil health card') ||
+        s.contains('soil card') ||
+        s.contains('soil health') ||
+        s.contains('soil report') ||
+        RegExp(r'\bshc\b').hasMatch(s) ||
+        s.contains('मृदा') ||
+        s.contains('मिट्टी कार्ड') ||
+        s.contains('मिट्टी रिपोर्ट');
+    if (!mentionsSoilCard) return false;
+
+    CropField? targetField = _matchField(spokenText, appState.fields);
+    if (targetField == null && appState.fields.isNotEmpty) {
+      for (final f in appState.fields) {
+        if (appState.getCardsForField(f.id).isNotEmpty) {
+          targetField = f;
+          break;
+        }
+      }
+      targetField ??= appState.fields.first;
+    }
+
+    final fieldId = targetField?.id ?? 'default';
+    final fieldName = targetField?.name ?? 'My Farm';
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final langCode = language.code;
+
+    _speechRequestId++;
+    await _handleClose(popToRoot: true);
+    navigator.push(
+      MaterialPageRoute(
+        builder: (_) => SoilHealthCardScreen(
+          fieldId: fieldId,
+          fieldName: fieldName,
+        ),
+      ),
+    );
+    messenger?.hideCurrentSnackBar();
+    unawaited(
+      Future<void>.delayed(const Duration(milliseconds: 220), () async {
+        try {
+          await _screenChannel.invokeMethod<bool>('speakText', {
+            'text': 'Opening Soil Health Card for $fieldName.',
+            'language': langCode,
+          });
+        } catch (_) {}
+      }),
+    );
+    return true;
+  }
+
   _LocalNav? _detectLocalNavigation(String text) {
     final s = text.toLowerCase().trim();
     bool hasAny(List<String> words) => words.any((w) => s.contains(w));
+    if (_isQuestionPhrase(s)) return null;
+
     final isNav = hasAny([
       'open',
       'go to',
+      'goto',
       'show',
       'take me',
+      'bring me',
       'navigate',
+      'switch to',
+      'move to',
+      'page',
+      'screen',
+      'tab',
       'खोल',
       'दिखा',
       'जा',
+      'ले चल',
       'खुले',
     ]);
     final direct = hasAny([
       'home',
       'dashboard',
       'profile',
+      'account',
       'my fields',
+      'add crop',
       'crop health',
       'my crop',
+      'my crops',
+      'crops',
+      'crop',
       'water map',
+      'suggestions',
     ]);
     if (!isNav && !direct) return null;
     if (hasAny([
+      'add crop page',
+      'add crop screen',
+      'add crop tab',
+      'my field',
+      'fields page',
+      'field page',
+      'fields',
+      'field',
+      'खेत',
+      'शेत',
+    ])) {
+      if (hasAny(['create', 'new', 'register', 'जोड़', 'बना', 'नया']) ||
+          (s.contains('add field'))) {
+        return null;
+      }
+      return const _LocalNav(1, 'Add Crop');
+    }
+    if (hasAny([
       'crop health',
       'my crop',
+      'my crops',
+      'crop page',
+      'crop screen',
+      'crops',
       'crop',
       'suggestion',
       'water map',
@@ -1431,20 +2126,15 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
         'नया',
         'लगा',
         'बो',
-      ]))
+      ])) {
         return null;
-      return const _LocalNav(2, 'Crop Health');
-    }
-    if (hasAny(['my field', 'fields', 'field', 'खेत', 'शेत'])) {
-      // avoid catching "add field" as navigation
-      if (hasAny(['add', 'create', 'new', 'register', 'जोड़', 'बना', 'नया']))
-        return null;
-      return const _LocalNav(1, 'Add Crop');
+      }
+      return const _LocalNav(2, 'Crop');
     }
     if (hasAny(['profile', 'account', 'setting', 'प्रोफाइल'])) {
       return const _LocalNav(3, 'Profile');
     }
-    if (hasAny(['home', 'dashboard', 'होम'])) {
+    if (hasAny(['home', 'dashboard', 'main page', 'होम', 'मुख्य'])) {
       return const _LocalNav(0, 'Home');
     }
     return null;
@@ -1472,7 +2162,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       case 1:
         return 'Add Crop';
       case 2:
-        return 'Crop Health';
+        return 'Crop';
       case 3:
         return 'Profile';
       default:
@@ -1480,18 +2170,29 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     }
   }
 
-  Future<void> _navigateToTab(int tab, {String? message}) async {
+  Future<void> _navigateToTab(
+    int tab, {
+    String? message,
+    String? speakCue,
+    bool openDroneBooking = false,
+  }) async {
     debugPrint('[NAV] Command recognized -> tab=$tab (${_labelForTab(tab)})');
     _speechRequestId++;
     await _audioPlayer.stop();
     if (!mounted) return;
-    AppShellController.requestPostNavExplain(tab, message: message);
+    AppShellController.requestPostNavExplain(
+      tab,
+      message: speakCue ?? message,
+    );
     AppShellController.showAiOverlay(
       message: message ?? 'Showing ${_labelForTab(tab)}',
       target: _highlightTargetForTab(tab),
     );
-    await _handleClose();
+    await _handleClose(popToRoot: true);
     AppShellController.tabIndex.value = tab;
+    if (openDroneBooking) {
+      AppShellController.requestOpenDroneBooking();
+    }
   }
 
   Future<bool> _navigateFromAgent(List<Map<String, dynamic>> commands) async {
@@ -1508,7 +2209,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
         message: 'Showing ${_labelForTab(tab)}',
         target: _highlightTargetForTab(tab),
       );
-      await _handleClose();
+      await _handleClose(popToRoot: true);
       AppShellController.tabIndex.value = tab;
       return true;
     }
@@ -1518,12 +2219,15 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
   Future<String> _translateReply(String text, String languageCode) async {
     final code = languageCode.trim().toLowerCase();
     if (code == 'en' || code.startsWith('en-')) return text;
+    if (SarvamService.isTemporarilyUnavailable) return text;
     try {
-      final translated = await _sarvamService.translateText(
-        text: text,
-        sourceLang: 'en',
-        targetLang: languageCode,
-      );
+      final translated = await _sarvamService
+          .translateText(
+            text: text,
+            sourceLang: 'en',
+            targetLang: languageCode,
+          )
+          .timeout(const Duration(seconds: 10));
       if (translated.trim().isNotEmpty) return translated;
     } catch (_) {}
     return text;
@@ -1809,12 +2513,47 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
   }
 
   Widget _buildQuickActions() {
+    final appState = AppStateProvider.of(context);
+    if (_bookingStep == 'ask_field' || _cropNavStep == 'ask_field') {
+      if (appState.fields.isEmpty) return const SizedBox.shrink();
+      return Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 10,
+        runSpacing: 10,
+        children: [
+          for (final field in appState.fields)
+            _glassQuickAction(
+              icon: Icons.landscape_rounded,
+              label: field.crop.isNotEmpty
+                  ? '${field.name} (${field.crop})'
+                  : field.name,
+              onTap: () async {
+                HapticFeedback.selectionClick();
+                await _cancelListeningSilently();
+                await _handleUserVoiceInput(field.name);
+              },
+            ),
+        ],
+      );
+    }
     if (!_showQuickActions) return const SizedBox.shrink();
-    final items = const [
-      ('Crop Health', 'open crop health', Icons.spa_rounded),
-      ('Add Crop', 'add crop', Icons.add_circle_outline_rounded),
-      ('Book Drone', 'book drone', Icons.flight_takeoff_rounded),
-      ('Profile', 'open profile', Icons.person_outline_rounded),
+    final items = [
+      (appState.translate('crop'), 'open crop health', Icons.spa_rounded),
+      (
+        appState.translate('add_crop'),
+        'add crop',
+        Icons.add_circle_outline_rounded,
+      ),
+      (
+        appState.translate('book_drone_scan'),
+        'book drone',
+        Icons.flight_takeoff_rounded,
+      ),
+      (
+        appState.translate('profile'),
+        'open profile',
+        Icons.person_outline_rounded,
+      ),
     ];
     return Wrap(
       alignment: WrapAlignment.center,
@@ -1899,36 +2638,568 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     );
   }
 
+  bool _mentionsGenericField(String s) {
+    return s.contains('field') ||
+        s.contains('plot') ||
+        s.contains('farm') ||
+        s.contains('khet') ||
+        s.contains('खेत') ||
+        s.contains('फील्ड') ||
+        s.contains('शेत');
+  }
+
+  String _voicePhrase(
+    String key,
+    String langCode, [
+    Map<String, String> params = const {},
+  ]) {
+    final code = AppLocalizations.normalizeLanguageCode(langCode);
+    const phrases = <String, Map<String, String>>{
+      'en': {
+        'paused':
+            'Voice assistant paused. Tap the mic when you want to talk again.',
+        'booking_cancelled': 'Drone booking cancelled.',
+        'got_field_ask_date':
+            'Got it, {field}. What date would you like to book the drone for?',
+        'cant_match_field':
+            'I could not match that field. Your fields are: {fields}. Which field would you like to book?',
+        'ask_time':
+            'What time would you like for {date}? For example, 9 AM or 4 PM.',
+        'confirm_booking':
+            'Please confirm your drone booking for {field} on {date} at {time}. Say yes to confirm or no to cancel.',
+        'say_yes_or_no':
+            'Please say yes to confirm your drone booking for {field} on {date} at {time}, or say no to cancel.',
+        'no_fields':
+            'You have no fields added yet. Please add a field first in Add Crop.',
+        'ask_field':
+            'Which field would you like to book the drone for? Your fields are: {fields}.',
+        'booked_confirm':
+            'Drone booked for {field} on {date} at {time}.',
+      },
+      'hi': {
+        'paused':
+            'वॉइस असिस्टेंट रुक गया है। दोबारा बात करने के लिए माइक दबाएँ।',
+        'booking_cancelled': 'ड्रोन बुकिंग रद्द कर दी गई है।',
+        'got_field_ask_date':
+            'ठीक है, {field}। आप किस तारीख के लिए ड्रोन बुक करना चाहते हैं?',
+        'cant_match_field':
+            'यह खेत नहीं मिला। आपके खेत हैं: {fields}। आप किस खेत के लिए बुक करना चाहते हैं?',
+        'ask_time':
+            '{date} के लिए कौन सा समय चाहिए? जैसे सुबह 9 बजे या शाम 4 बजे।',
+        'confirm_booking':
+            'कृपया {field} के लिए {date} को {time} पर ड्रोन बुकिंग की पुष्टि करें। पुष्टि के लिए हाँ या रद्द करने के लिए नहीं बोलें।',
+        'say_yes_or_no':
+            'कृपया {field} के लिए {date} को {time} की बुकिंग के लिए हाँ बोलें, या रद्द करने के लिए नहीं बोलें।',
+        'no_fields':
+            'अभी कोई खेत नहीं जुड़ा है। कृपया पहले फसल जोड़ें में जाकर खेत जोड़ें।',
+        'ask_field':
+            'आप किस खेत के लिए ड्रोन बुक करना चाहते हैं? आपके खेत हैं: {fields}।',
+        'booked_confirm':
+            '{field} के लिए {date} को {time} पर ड्रोन बुक हो गया है।',
+      },
+      'mr': {
+        'paused':
+            'व्हॉइस असिस्टंट थांबला आहे. पुन्हा बोलण्यासाठी माइक दाबा.',
+        'booking_cancelled': 'ड्रोन बुकिंग रद्द केली आहे.',
+        'got_field_ask_date':
+            'ठीक आहे, {field}. तुम्हाला कोणत्या तारखेसाठी ड्रोन बुक करायचा आहे?',
+        'cant_match_field':
+            'हे शेत सापडले नाही. तुमची शेते आहेत: {fields}. कोणत्या शेतासाठी बुक करायचे?',
+        'ask_time':
+            '{date} साठी कोणती वेळ हवी आहे? उदाहरणार्थ सकाळी 9 किंवा दुपारी 4.',
+        'confirm_booking':
+            'कृपया {field} साठी {date} रोजी {time} वाजता ड्रोन बुकिंगची पुष्टी करा. हो किंवा नाही बोला.',
+        'say_yes_or_no':
+            'कृपया {field} साठी {date} रोजी {time} च्या बुकिंगसाठी हो बोला किंवा रद्द करण्यासाठी नाही बोला.',
+        'no_fields':
+            'अद्याप कोणतेही शेत जोडलेले नाही. कृपया आधी पीक जोडा मध्ये शेत जोडा.',
+        'ask_field':
+            'कोणत्या शेतासाठी ड्रोन बुक करायचा आहे? तुमची शेते आहेत: {fields}.',
+        'booked_confirm':
+            '{field} साठी {date} रोजी {time} वाजता ड्रोन बुक झाला आहे.',
+      },
+      'gu': {
+        'paused':
+            'વોઇસ આસિસ્ટન્ટ બંધ થયું છે. ફરી વાત કરવા માઇક દબાવો.',
+        'booking_cancelled': 'ડ્રોન બુકિંગ રદ કરવામાં આવ્યું છે.',
+        'got_field_ask_date':
+            'બરાબર, {field}. તમે કઈ તારીખ માટે ડ્રોન બુક કરવા માંગો છો?',
+        'cant_match_field':
+            'તે ખેતર મળ્યું નહીં. તમારા ખેતરો છે: {fields}. કયા ખેતર માટે બુક કરવું છે?',
+        'ask_time': '{date} માટે કયો સમય જોઈએ છે? જેમ કે સવારે 9 વાગ્યે.',
+        'confirm_booking':
+            'કૃપા કરીને {field} માટે {date} ના રોજ {time} વાગ્યે ડ્રોન બુકિંગની પુષ્ટિ કરો. હા અથવા ના બોલો.',
+        'say_yes_or_no':
+            'કૃપા કરીને બુકિંગ માટે હા બોલો અથવા રદ કરવા માટે ના બોલો.',
+        'no_fields':
+            'હજી સુધી કોઈ ખેતર ઉમેર્યું નથી. કૃપા કરીને પહેલા પાક ઉમેરોમાં ખેતર ઉમેરો.',
+        'ask_field':
+            'તમે કયા ખેતર માટે ડ્રોન બુક કરવા માંગો છો? તમારા ખેતરો છે: {fields}.',
+        'booked_confirm':
+            '{field} માટે {date} ના રોજ {time} વાગ્યે ડ્રોન બુક થઈ ગયું છે.',
+      },
+      'pa': {
+        'paused':
+            'ਵੌਇਸ ਅਸਿਸਟੈਂਟ ਰੁਕ ਗਿਆ ਹੈ। ਦੁਬਾਰਾ ਗੱਲ ਕਰਨ ਲਈ ਮਾਈਕ ਦਬਾਓ।',
+        'booking_cancelled': 'ਡਰੋਨ ਬੁਕਿੰਗ ਰੱਦ ਕਰ ਦਿੱਤੀ ਗਈ ਹੈ।',
+        'got_field_ask_date':
+            'ਠੀਕ ਹੈ, {field}। ਤੁਸੀਂ ਕਿਸ ਮਿਤੀ ਲਈ ਡਰੋਨ ਬੁੱਕ ਕਰਨਾ ਚਾਹੁੰਦੇ ਹੋ?',
+        'cant_match_field':
+            'ਇਹ ਖੇਤ ਨਹੀਂ ਮਿਲਿਆ। ਤੁਹਾਡੇ ਖੇਤ ਹਨ: {fields}। ਕਿਸ ਖੇਤ ਲਈ ਬੁੱਕ ਕਰਨਾ ਹੈ?',
+        'ask_time': '{date} ਲਈ ਕਿਹੜਾ ਸਮਾਂ ਚਾਹੀਦਾ ਹੈ? ਜਿਵੇਂ ਸਵੇਰੇ 9 ਵਜੇ।',
+        'confirm_booking':
+            'ਕਿਰਪਾ ਕਰਕੇ {field} ਲਈ {date} ਨੂੰ {time} ਵਜੇ ਡਰੋਨ ਬੁਕਿੰਗ ਦੀ ਪੁਸ਼ਟੀ ਕਰੋ। ਹਾਂ ਜਾਂ ਨਹੀਂ ਬੋਲੋ।',
+        'say_yes_or_no':
+            'ਕਿਰਪਾ ਕਰਕੇ ਪੁਸ਼ਟੀ ਲਈ ਹਾਂ ਬੋਲੋ ਜਾਂ ਰੱਦ ਕਰਨ ਲਈ ਨਹੀਂ ਬੋਲੋ।',
+        'no_fields':
+            'ਅਜੇ ਕੋਈ ਖੇਤ ਨਹੀਂ ਜੋੜਿਆ ਗਿਆ। ਕਿਰਪਾ ਕਰਕੇ ਪਹਿਲਾਂ ਫਸਲ ਜੋੜੋ ਵਿੱਚ ਖੇਤ ਜੋੜੋ।',
+        'ask_field':
+            'ਤੁਸੀਂ ਕਿਸ ਖੇਤ ਲਈ ਡਰੋਨ ਬੁੱਕ ਕਰਨਾ ਚਾਹੁੰਦੇ ਹੋ? ਤੁਹਾਡੇ ਖੇਤ ਹਨ: {fields}।',
+        'booked_confirm':
+            '{field} ਲਈ {date} ਨੂੰ {time} ਵਜੇ ਡਰੋਨ ਬੁੱਕ ਹੋ ਗਿਆ ਹੈ।',
+      },
+      'ta': {
+        'paused':
+            'குரல் உதவியாளர் நிறுத்தப்பட்டது. மீண்டும் பேச மைக்கைத் தட்டவும்.',
+        'booking_cancelled': 'ட்ரோன் முன்பதிவு ரத்து செய்யப்பட்டது.',
+        'got_field_ask_date':
+            'சரி, {field}. எந்த தேதிக்கு ட்ரோன் முன்பதிவு செய்ய வேண்டும்?',
+        'cant_match_field':
+            'அந்த வயல் கிடைக்கவில்லை. உங்கள் வயல்கள்: {fields}. எந்த வயலுக்கு முன்பதிவு செய்ய வேண்டும்?',
+        'ask_time': '{date} அன்று எந்த நேரம் வேண்டும்? எ.கா. காலை 9 மணி.',
+        'confirm_booking':
+            '{field} வயலுக்கு {date} அன்று {time} மணிக்கு ட்ரோன் முன்பதிவை உறுதி செய்யவும். ஆம் அல்லது இல்லை எனக் கூறவும்.',
+        'say_yes_or_no':
+            'முன்பதிவை உறுதி செய்ய ஆம் எனக் கூறவும் அல்லது ரத்து செய்ய இல்லை எனக் கூறவும்.',
+        'no_fields':
+            'இன்னும் வயல்கள் சேர்க்கப்படவில்லை. முதலில் பயிர் சேர் பகுதியில் வயலைச் சேர்க்கவும்.',
+        'ask_field':
+            'எந்த வயலுக்கு ட்ரோன் முன்பதிவு செய்ய வேண்டும்? உங்கள் வயல்கள்: {fields}.',
+        'booked_confirm':
+            '{field} வயலுக்கு {date} அன்று {time} மணிக்கு ட்ரோன் முன்பதிவு செய்யப்பட்டது.',
+      },
+      'te': {
+        'paused':
+            'వాయిస్ అసిస్టెంట్ ఆగింది. మళ్లీ మాట్లాడటానికి మైక్ నొక్కండి.',
+        'booking_cancelled': 'డ్రోన్ బుకింగ్ రద్దు చేయబడింది.',
+        'got_field_ask_date':
+            'సరే, {field}. మీరు ఏ తేదీకి డ్రోన్ బుక్ చేయాలనుకుంటున్నారు?',
+        'cant_match_field':
+            'ఆ పొలం కనిపించలేదు. మీ పొలాలు: {fields}. ఏ పొలానికి బుక్ చేయాలి?',
+        'ask_time': '{date} నాడు ఏ సమయం కావాలి? ఉదాహరణకు ఉదయం 9 గంటలకు.',
+        'confirm_booking':
+            '{field} కోసం {date} న {time} కు డ్రోన్ బుకింగ్‌ను నిర్ధారించండి. అవును లేదా కాదు అని చెప్పండి.',
+        'say_yes_or_no':
+            'నిర్ధారించడానికి అవును అని లేదా రద్దు చేయడానికి కాదు అని చెప్పండి.',
+        'no_fields':
+            'ఇంకా పొలాలు జోడించబడలేదు. దయచేసి ముందుగా పంట జోడించండి లో పొలాన్ని జోడించండి.',
+        'ask_field':
+            'మీరు ఏ పొలానికి డ్రోన్ బుక్ చేయాలనుకుంటున్నారు? మీ పొలాలు: {fields}.',
+        'booked_confirm':
+            '{field} కోసం {date} న {time} కు డ్రోన్ బుక్ చేయబడింది.',
+      },
+      'kn': {
+        'paused':
+            'ಧ್ವನಿ ಸಹಾಯಕ ನಿಂತಿದೆ. ಮತ್ತೆ ಮಾತನಾಡಲು ಮೈಕ್ ಒತ್ತಿರಿ.',
+        'booking_cancelled': 'ಡ್ರೋನ್ ಬುಕಿಂಗ್ ರದ್ದುಗೊಳಿಸಲಾಗಿದೆ.',
+        'got_field_ask_date':
+            'ಸರಿ, {field}. ನೀವು ಯಾವ ದಿನಾಂಕಕ್ಕೆ ಡ್ರೋನ್ ಬುಕ್ ಮಾಡಲು ಬಯಸುತ್ತೀರಿ?',
+        'cant_match_field':
+            'ಆ ಜಮೀನು ಕಂಡುಬಂದಿಲ್ಲ. ನಿಮ್ಮ ಜಮೀನುಗಳು: {fields}. ಯಾವ ಜಮೀನಿಗೆ ಬುಕ್ ಮಾಡಬೇಕು?',
+        'ask_time': '{date} ರಂದು ಯಾವ ಸಮಯ ಬೇಕು? ಉದಾಹರಣೆಗೆ ಬೆಳಿಗ್ಗೆ 9 ಗಂಟೆ.',
+        'confirm_booking':
+            '{field} ಗಾಗಿ {date} ರಂದು {time} ಕ್ಕೆ ಡ್ರೋನ್ ಬುಕಿಂಗ್ ದೃಢೀಕರಿಸಿ. ಹೌದು ಅಥವಾ ಇಲ್ಲ ಎಂದು ಹೇಳಿ.',
+        'say_yes_or_no':
+            'ದೃಢೀಕರಿಸಲು ಹೌದು ಅಥವಾ ರದ್ದುಗೊಳಿಸಲು ಇಲ್ಲ ಎಂದು ಹೇಳಿ.',
+        'no_fields':
+            'ಇನ್ನೂ ಯಾವುದೇ ಜಮೀನು ಸೇರಿಸಿಲ್ಲ. ದಯವಿಟ್ಟು ಮೊದಲು ಬೆಳೆ ಸೇರಿಸಿ ನಲ್ಲಿ ಜಮೀನು ಸೇರಿಸಿ.',
+        'ask_field':
+            'ನೀವು ಯಾವ ಜಮೀನಿಗೆ ಡ್ರೋನ್ ಬುಕ್ ಮಾಡಲು ಬಯಸುತ್ತೀರಿ? ನಿಮ್ಮ ಜಮೀನುಗಳು: {fields}.',
+        'booked_confirm':
+            '{field} ಗಾಗಿ {date} ರಂದು {time} ಕ್ಕೆ ಡ್ರೋನ್ ಬುಕ್ ಆಗಿದೆ.',
+      },
+    };
+    var text = phrases[code]?[key] ?? phrases['en']![key] ?? key;
+    for (final entry in params.entries) {
+      text = text.replaceAll('{${entry.key}}', entry.value);
+    }
+    return text;
+  }
+
+  String _transliterateDevanagariToLatin(String input) {
+    const vowels = {
+      'अ': 'a',
+      'आ': 'aa',
+      'इ': 'i',
+      'ई': 'ee',
+      'उ': 'u',
+      'ऊ': 'oo',
+      'ऋ': 'ri',
+      'ए': 'e',
+      'ऐ': 'ai',
+      'ओ': 'o',
+      'औ': 'au',
+      'ऑ': 'o',
+      'ऍ': 'e',
+    };
+    const matras = {
+      'ा': 'a',
+      'ि': 'i',
+      'ी': 'ee',
+      'ु': 'u',
+      'ू': 'oo',
+      'ृ': 'ri',
+      'े': 'e',
+      'ै': 'ai',
+      'ो': 'o',
+      'ौ': 'au',
+      'ॉ': 'o',
+      'ॅ': 'e',
+    };
+    const nasal = {'ं': 'n', 'ँ': 'n', 'ः': 'h'};
+    const consonants = {
+      'क': 'k',
+      'ख': 'kh',
+      'ग': 'g',
+      'घ': 'gh',
+      'ङ': 'ng',
+      'च': 'ch',
+      'छ': 'chh',
+      'ज': 'j',
+      'झ': 'jh',
+      'ञ': 'ny',
+      'ट': 't',
+      'ठ': 'th',
+      'ड': 'd',
+      'ढ': 'dh',
+      'ण': 'n',
+      'त': 't',
+      'थ': 'th',
+      'द': 'd',
+      'ध': 'dh',
+      'न': 'n',
+      'प': 'p',
+      'फ': 'f',
+      'ब': 'b',
+      'भ': 'bh',
+      'म': 'm',
+      'य': 'y',
+      'र': 'r',
+      'ल': 'l',
+      'व': 'v',
+      'श': 'sh',
+      'ष': 'sh',
+      'स': 's',
+      'ह': 'h',
+      'ळ': 'l',
+      'क़': 'q',
+      'ख़': 'kh',
+      'ग़': 'gh',
+      'ज़': 'z',
+      'ड़': 'r',
+      'ढ़': 'rh',
+      'फ़': 'f',
+    };
+    final out = StringBuffer();
+    final runes = input.runes.toList();
+    for (var i = 0; i < runes.length; i++) {
+      final ch = String.fromCharCode(runes[i]);
+      if (vowels.containsKey(ch)) {
+        out.write(vowels[ch]);
+      } else if (matras.containsKey(ch)) {
+        out.write(matras[ch]);
+      } else if (nasal.containsKey(ch)) {
+        out.write(nasal[ch]);
+      } else if (ch == '्' || ch == '़') {
+        continue;
+      } else if (consonants.containsKey(ch)) {
+        out.write(consonants[ch]);
+        final next = i + 1 < runes.length
+            ? String.fromCharCode(runes[i + 1])
+            : '';
+        final hasMatraOrHalant =
+            matras.containsKey(next) || next == '्' || next == '़';
+        final nextIsConsonantOrVowel =
+            consonants.containsKey(next) || vowels.containsKey(next);
+        if (!hasMatraOrHalant && nextIsConsonantOrVowel) {
+          out.write('a');
+        }
+      } else {
+        out.write(ch);
+      }
+    }
+    return out.toString();
+  }
+
+  String _phoneticKey(String s) {
+    var k = s.toLowerCase().trim();
+    k = k
+        .replaceAll('ph', 'f')
+        .replaceAll('v', 'w')
+        .replaceAll('ee', 'i')
+        .replaceAll('oo', 'u')
+        .replaceAll('aa', 'a')
+        .replaceAll('au', 'o')
+        .replaceAll('ou', 'o')
+        .replaceAll('z', 's')
+        .replaceAll('q', 'k')
+        .replaceAll('c', 'k')
+        .replaceAll(RegExp(r'(.)\1+'), r'$1');
+    if (k.length > 3 && k.endsWith('a')) {
+      k = k.substring(0, k.length - 1);
+    }
+    return k;
+  }
+
+  String _normalizeSpokenForFieldMatch(String text) {
+    var s = text.toLowerCase();
+    const devanagariDigits = {
+      '०': '0',
+      '१': '1',
+      '२': '2',
+      '३': '3',
+      '४': '4',
+      '५': '5',
+      '६': '6',
+      '७': '7',
+      '८': '8',
+      '९': '9',
+    };
+    devanagariDigits.forEach((k, v) => s = s.replaceAll(k, v));
+
+    const replacements = {
+      'प्लॉट': 'plot',
+      'प्लाट': 'plot',
+      'फील्ड': 'field',
+      'फिल्ड': 'field',
+      'खेत': 'field',
+      'शेत': 'field',
+      'फार्म': 'farm',
+      'नॉर्थ': 'north',
+      'उत्तर': 'north',
+      'साउथ': 'south',
+      'दक्षिण': 'south',
+      'ईस्ट': 'east',
+      'पूर्व': 'east',
+      'वेस्ट': 'west',
+      'पश्चिम': 'west',
+      'सेंटर': 'center',
+      'मिडल': 'middle',
+      'आलू': 'potato',
+      'बटाटा': 'potato',
+      'गेहूं': 'wheat',
+      'गेहूँ': 'wheat',
+      'धान': 'rice',
+      'चावल': 'rice',
+      'टमाटर': 'tomato',
+      'मक्का': 'maize',
+      'प्याज': 'onion',
+      'कपास': 'cotton',
+      'गन्ना': 'sugarcane',
+      'सोयाबीन': 'soybean',
+      'पहला': '1',
+      'पहले': '1',
+      'फर्स्ट': '1',
+      'वन': '1',
+      'एक': '1',
+      'दूसरा': '2',
+      'दो': '2',
+      'सेकंड': '2',
+      'टू': '2',
+      'तीसरा': '3',
+      'तीन': '3',
+      'थर्ड': '3',
+      'थ्री': '3',
+      'चौथा': '4',
+      'चार': '4',
+      'फोर': '4',
+      'पांचवा': '5',
+      'पाँचवा': '5',
+      'पांच': '5',
+      'पाँच': '5',
+      'फाइव': '5',
+      'ए': 'a',
+      'बी': 'b',
+      'सी': 'c',
+      'डी': 'd',
+    };
+    replacements.forEach((k, v) {
+      s = s.replaceAll(k, ' $v ');
+    });
+    s = _transliterateDevanagariToLatin(s);
+    return s
+        .replaceAll(RegExp(r'[^\w\s\u0900-\u0D7F]'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+  }
+
+  int _levenshtein(String a, String b) {
+    if (a == b) return 0;
+    if (a.isEmpty) return b.length;
+    if (b.isEmpty) return a.length;
+    var prev = List<int>.generate(b.length + 1, (i) => i);
+    for (var i = 1; i <= a.length; i++) {
+      final curr = List<int>.filled(b.length + 1, 0);
+      curr[0] = i;
+      for (var j = 1; j <= b.length; j++) {
+        final cost = a[i - 1] == b[j - 1] ? 0 : 1;
+        curr[j] = math.min(
+          math.min(curr[j - 1] + 1, prev[j] + 1),
+          prev[j - 1] + cost,
+        );
+      }
+      prev = curr;
+    }
+    return prev[b.length];
+  }
+
   CropField? _matchField(String spokenText, List<CropField> fields) {
     if (fields.isEmpty) return null;
-    final lower = spokenText.toLowerCase().trim();
+    final lower = spokenText
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^\w\s\u0900-\u0D7F]'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    final norm = _normalizeSpokenForFieldMatch(spokenText);
 
-    // 1. Exact full field-name match (longest name first)
+    // 1. Exact & spaceless full field-name match (longest name first)
     final sorted = [...fields]
       ..sort((a, b) => b.name.length.compareTo(a.name.length));
+    final normNoSpace = norm.replaceAll(' ', '');
     for (final f in sorted) {
-      if (lower.contains(f.name.toLowerCase())) {
+      final fname = _normalizeSpokenForFieldMatch(f.name);
+      final fnameNoSpace = fname.replaceAll(' ', '');
+      if (fname.isNotEmpty &&
+          (lower.contains(fname) ||
+              norm.contains(fname) ||
+              (fnameNoSpace.length >= 2 &&
+                  normNoSpace.contains(fnameNoSpace)))) {
         return f;
       }
     }
 
-    // 2. Word-boundary match for field suffix/identifier (e.g. "a", "b", "1", "2")
+    // 2. Word-boundary match for distinctive field tokens (e.g. "a", "b", "1", "north")
+    const generic = {
+      'field',
+      'feild',
+      'plot',
+      'farm',
+      'land',
+      'khet',
+      'my',
+      'the',
+      'new',
+      'crop',
+      'for',
+      'book',
+      'drone',
+    };
     for (final f in sorted) {
-      final tokens = f.name
-          .toLowerCase()
-          .split(RegExp(r'\s+'))
-          .where((t) => t.isNotEmpty && t != 'field' && t != 'feild')
+      final tokens = _normalizeSpokenForFieldMatch(f.name)
+          .split(RegExp(r'[\s_\-]+'))
+          .where((t) => t.isNotEmpty && !generic.contains(t))
           .toList();
       for (final token in tokens) {
         final pattern = RegExp(
           r'(?:^|\s)' + RegExp.escape(token) + r'(?:$|\s)',
         );
-        if (pattern.hasMatch(lower)) {
+        if (pattern.hasMatch(lower) || pattern.hasMatch(norm)) {
           return f;
         }
       }
     }
-    return null;
+
+    // 3. Match by crop name inside the field (e.g. "book drone for potato" / "आलू")
+    for (final f in sorted) {
+      final crop = _normalizeSpokenForFieldMatch(f.crop);
+      if (crop.length >= 2) {
+        final pattern = RegExp(
+          r'(?:^|\s)' + RegExp.escape(crop) + r'(?:$|\s)',
+        );
+        if (pattern.hasMatch(lower) || pattern.hasMatch(norm)) {
+          return f;
+        }
+      }
+    }
+
+    // 4. Match by explicit field number ("field 1", "plot 2", "खेत 1", "1") or ordinals
+    final numMatch = RegExp(
+      r'(?:field|plot|number|#|खेत|फील्ड|प्लॉट)?\s*(\d+)',
+    ).firstMatch(norm);
+    if (numMatch != null) {
+      final num = int.tryParse(numMatch.group(1)!);
+      if (num != null) {
+        for (final f in fields) {
+          if (f.fieldNumber == num || f.id == num.toString()) {
+            return f;
+          }
+        }
+        if (num >= 1 && num <= fields.length) {
+          return fields[num - 1];
+        }
+      }
+    }
+    const ordinals = {
+      'first': 0,
+      '1st': 0,
+      'one': 0,
+      'pahla': 0,
+      'pehle': 0,
+      'second': 1,
+      '2nd': 1,
+      'two': 1,
+      'dusra': 1,
+      'doosra': 1,
+      'third': 2,
+      '3rd': 2,
+      'three': 2,
+      'tisra': 2,
+      'teesra': 2,
+      'fourth': 3,
+      '4th': 3,
+      'four': 3,
+      'fifth': 4,
+      '5th': 4,
+      'five': 4,
+    };
+    for (final entry in ordinals.entries) {
+      if (RegExp(r'\b' + entry.key + r'\b').hasMatch(norm) &&
+          entry.value < fields.length) {
+        return fields[entry.value];
+      }
+    }
+
+    // 5. Phonetic & fuzzy token match for Devanagari transliteration / STT variations
+    final spokenTokens = norm
+        .split(' ')
+        .where((t) => t.length >= 2 && !generic.contains(t))
+        .toList();
+    CropField? bestField;
+    var bestScore = 0.0;
+    for (final f in sorted) {
+      final targetTokens = [
+        ..._normalizeSpokenForFieldMatch(f.name).split(' '),
+        ..._normalizeSpokenForFieldMatch(f.crop).split(' '),
+      ].where((t) => t.length >= 2 && !generic.contains(t));
+      for (final target in targetTokens) {
+        final targetPh = _phoneticKey(target);
+        for (final spoken in spokenTokens) {
+          final spokenPh = _phoneticKey(spoken);
+          if (targetPh.isNotEmpty && targetPh == spokenPh) {
+            return f;
+          }
+          if (target.length < 3 || spoken.length < 3) continue;
+          final maxLen = math.max(targetPh.length, spokenPh.length);
+          final dist = _levenshtein(targetPh, spokenPh);
+          final score = 1.0 - (dist / maxLen);
+          if (score >= 0.70 && score > bestScore) {
+            bestScore = score;
+            bestField = f;
+          }
+        }
+      }
+    }
+    return bestField;
   }
 
   @override

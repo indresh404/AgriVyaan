@@ -30,6 +30,7 @@ class _HomeAiChatbotState extends State<HomeAiChatbot> {
     {'code': 'mr', 'label': 'मराठी'},
     {'code': 'gu', 'label': 'ગુજરાતી'},
     {'code': 'pa', 'label': 'ਪੰਜਾਬੀ'},
+    {'code': 'ta', 'label': 'தமிழ்'},
     {'code': 'kn', 'label': 'ಕನ್ನಡ'},
     {'code': 'te', 'label': 'తెలుగు'},
   ];
@@ -52,7 +53,7 @@ class _HomeAiChatbotState extends State<HomeAiChatbot> {
         appState.addChatMessage({
           'id': 'welcome_msg',
           'isUser': false,
-          'text': 'Welcome to Agrivyaan! I am your AI Farming Assistant. Ask me anything about farming, or say "how to use" to learn about app features. I can reply in Hindi, Marathi, Gujarati, Punjabi, Kannada, or Telugu with Sarvam voice.',
+          'text': appState.translate('welcome_ai'),
           'timestamp': DateTime.now().toIso8601String(),
         });
       }

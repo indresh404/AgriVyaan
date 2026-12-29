@@ -19,7 +19,11 @@ class ScansScreen extends StatefulWidget {
     );
   }
 
-  static void showRequestScanModal(BuildContext context, AppState appState) {
+  static void showRequestScanModal(
+    BuildContext context,
+    AppState appState, {
+    String? initialFieldId,
+  }) {
     if (appState.fields.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please register a field first.')),
@@ -27,7 +31,11 @@ class ScansScreen extends StatefulWidget {
       return;
     }
 
-    String? selectedFieldId = appState.fields.first.id;
+    String? selectedFieldId =
+        (initialFieldId != null &&
+            appState.fields.any((f) => f.id == initialFieldId))
+        ? initialFieldId
+        : appState.fields.first.id;
     String selectedScanType = 'Crop Health Scan';
     DateTime selectedDate = DateTime.now().add(const Duration(days: 1));
     TimeOfDay selectedTime = const TimeOfDay(hour: 10, minute: 0);
@@ -187,20 +195,37 @@ class ScansScreen extends StatefulWidget {
                                     selectedTime.minute,
                                   );
 
-                                  await appState.requestDroneScan(
-                                    fieldId: selectedFieldId!,
-                                    scanType: selectedScanType,
-                                    date: dateStr,
-                                    time: timeStr,
-                                    bookingDatetime: combinedDatetime,
-                                  );
-                                  if (context.mounted) {
-                                    Navigator.pop(context);
-                                    if (appState.scans.isNotEmpty) {
-                                      ScansScreen.showDroneTimelineDialog(
-                                        context,
-                                        appState.scans.first,
-                                      );
+                                  try {
+                                    await appState.requestDroneScan(
+                                      fieldId: selectedFieldId!,
+                                      scanType: selectedScanType,
+                                      date: dateStr,
+                                      time: timeStr,
+                                      bookingDatetime: combinedDatetime,
+                                    );
+                                    if (context.mounted) {
+                                      Navigator.pop(context);
+                                      if (appState.scans.isNotEmpty) {
+                                        ScansScreen.showDroneTimelineDialog(
+                                          context,
+                                          appState.scans.first,
+                                        );
+                                      }
+                                    }
+                                  } catch (e) {
+                                    if (context.mounted) {
+                                      setModalState(() {
+                                        isSaving = false;
+                                      });
+                                      ScaffoldMessenger.of(context)
+                                        ..hideCurrentSnackBar()
+                                        ..showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              'Could not book drone: ${e.toString().replaceFirst("Exception: ", "")}',
+                                            ),
+                                          ),
+                                        );
                                     }
                                   }
                                 },
@@ -506,6 +531,15 @@ class _AnimatedDroneTimelineDialogState
                       fontSize: 12.5,
                       color: Colors.blue.shade50,
                       height: 1.3,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Booked on: ${scan.formattedBookedAt}  •  For: ${scan.formattedScheduledFor}',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.blue.shade100,
                     ),
                   ),
                 ],
@@ -939,54 +973,87 @@ class _ScansScreenState extends State<ScansScreen> {
                                 ],
                               ),
                               const Divider(height: 24),
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Flexible(
-                                    child: Row(
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.grey.shade50,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: Colors.grey.shade200,
+                                  ),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        const Icon(
+                                          Icons.history_rounded,
+                                          size: 14,
+                                          color: Colors.grey,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: Text(
+                                            'Booked on: ${scan.formattedBookedAt}',
+                                            style: TextStyle(
+                                              fontSize: 11.5,
+                                              color: Colors.grey.shade700,
+                                            ),
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 5),
+                                    Row(
+                                      children: [
+                                        Icon(
+                                          Icons.calendar_today_outlined,
+                                          size: 14,
+                                          color: Colors.blue.shade700,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: Text(
+                                            'Scheduled for: ${scan.formattedScheduledFor}',
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                              color: Colors.black87,
+                                            ),
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 5),
+                                    Row(
                                       children: [
                                         const Icon(
                                           Icons.person_outline,
                                           size: 14,
                                           color: Colors.grey,
                                         ),
-                                        const SizedBox(width: 4),
-                                        Flexible(
+                                        const SizedBox(width: 6),
+                                        Expanded(
                                           child: Text(
                                             'Pilot: ${scan.operatorName}',
-                                            style: const TextStyle(
-                                              fontSize: 11,
+                                            style: TextStyle(
+                                              fontSize: 11.5,
+                                              color: Colors.grey.shade700,
                                             ),
                                             overflow: TextOverflow.ellipsis,
                                           ),
                                         ),
                                       ],
                                     ),
-                                  ),
-                                  Flexible(
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        const Icon(
-                                          Icons.calendar_today_outlined,
-                                          size: 14,
-                                          color: Colors.grey,
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Flexible(
-                                          child: Text(
-                                            '${scan.date} @ ${scan.time}',
-                                            style: const TextStyle(
-                                              fontSize: 11,
-                                            ),
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                               const SizedBox(height: 16),
 

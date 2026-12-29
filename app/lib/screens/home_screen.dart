@@ -106,7 +106,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Namaste, ${appState.currentProfile?.name ?? "Farmer"}!',
+                        '${appState.translate('namaste')}, ${appState.currentProfile?.name ?? "Farmer"}!',
                         style: theme.textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
@@ -140,9 +140,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           size: 16,
                         ),
                         const SizedBox(width: 4),
-                        const Text(
-                          'OFFLINE',
-                          style: TextStyle(
+                        Text(
+                          appState.translate('offline'),
+                          style: const TextStyle(
                             color: Colors.red,
                             fontWeight: FontWeight.bold,
                             fontSize: 11,
@@ -169,9 +169,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           size: 16,
                         ),
                         const SizedBox(width: 4),
-                        const Text(
-                          'CONNECTED',
-                          style: TextStyle(
+                        Text(
+                          appState.translate('connected'),
+                          style: const TextStyle(
                             color: Colors.blue,
                             fontWeight: FontWeight.bold,
                             fontSize: 11,
@@ -437,7 +437,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
                       children: [
-                        _buildFarmStatColumn(fieldsCount.toString(), 'Fields'),
+                        _buildFarmStatColumn(
+                          fieldsCount.toString(),
+                          appState.translate('fields'),
+                        ),
                         _buildDivider(),
                         _buildFarmStatColumn(
                           '${totalArea.toStringAsFixed(1)} ac',
@@ -469,8 +472,8 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                             ),
                             const SizedBox(height: 4),
-                            const Text(
-                              'Farm Health',
+                            Text(
+                              appState.translate('health_score'),
                               style: TextStyle(
                                 fontSize: 12,
                                 color: Colors.black54,
@@ -828,9 +831,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   size: 20,
                 ),
                 const SizedBox(width: 6),
-                const Text(
-                  'Drone Scan Tracking',
-                  style: TextStyle(
+                Text(
+                  appState.translate('drone_scan_tracking'),
+                  style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 16,
                     color: Colors.black87,
@@ -846,7 +849,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Row(
                   children: [
                     Text(
-                      'View All (${scans.length})',
+                      '${appState.translate('view_all')} (${scans.length})',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
@@ -984,47 +987,74 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: 14),
 
-                // Scheduled Date & Time
+                // Booked On & Scheduled Date & Time
                 Container(
+                  width: double.infinity,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
-                    vertical: 8,
+                    vertical: 10,
                   ),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: Colors.grey.shade200),
                   ),
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(
-                        Icons.calendar_month,
-                        size: 16,
-                        color: Colors.purple.shade700,
-                      ),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          'Scheduled: ${activeScan.date} at ${activeScan.time}',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.black87,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Text(
-                          'Pilot: ${activeScan.operatorName}',
-                          style: TextStyle(
-                            fontSize: 11,
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.history_rounded,
+                            size: 15,
                             color: Colors.grey.shade600,
                           ),
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.end,
-                        ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              '${appState.translate('booked_on')}: ${activeScan.formattedBookedAt}',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: Colors.grey.shade700,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 5),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.calendar_month,
+                            size: 16,
+                            color: Colors.purple.shade700,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              '${appState.translate('scheduled_for')}: ${activeScan.formattedScheduledFor}',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.black87,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              'Pilot: ${activeScan.operatorName}',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Colors.grey.shade600,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.end,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -1071,9 +1101,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           activeScan,
                         ),
                         icon: const Icon(Icons.timeline, size: 16),
-                        label: const Text(
-                          'Track Live Status',
-                          style: TextStyle(
+                        label: Text(
+                          appState.translate('track_live_status'),
+                          style: const TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 13,
                           ),
@@ -1093,9 +1123,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       onPressed: () =>
                           ScansScreen.showRequestScanModal(context, appState),
                       icon: const Icon(Icons.add, size: 16),
-                      label: const Text(
-                        'New Scan',
-                        style: TextStyle(
+                      label: Text(
+                        appState.translate('new_scan'),
+                        style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.bold,
                         ),
@@ -1119,7 +1149,154 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ),
+        const SizedBox(height: 12),
+        _buildHomeBookingHistoryCard(context, scans),
       ],
+    );
+  }
+
+  Widget _buildHomeBookingHistoryCard(
+    BuildContext context,
+    List<DroneScan> scans,
+  ) {
+    final recentScans = scans.take(5).toList();
+    return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: Colors.grey.shade200),
+      ),
+      color: Colors.white,
+      child: Padding(
+        padding: const EdgeInsets.all(14.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      Icons.receipt_long_rounded,
+                      color: Colors.purple.shade700,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      appState.translate('booking_history'),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                        color: Colors.black87,
+                      ),
+                    ),
+                  ],
+                ),
+                InkWell(
+                  onTap: () => widget.onPushScreen(const ScansScreen()),
+                  borderRadius: BorderRadius.circular(6),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    child: Text(
+                      '${appState.translate('see_all')} (${scans.length})',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.purple.shade700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            ...recentScans.map((scan) {
+              final isCancelled = scan.status == DroneScanStatus.cancelled;
+              final isDone = scan.status == DroneScanStatus.reportReady;
+              final badgeColor = isCancelled
+                  ? Colors.red.shade700
+                  : isDone
+                  ? Colors.green.shade700
+                  : Colors.purple.shade700;
+              return InkWell(
+                onTap: () => ScansScreen.showDroneTimelineDialog(context, scan),
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade50,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.grey.shade200),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${scan.scanType} • ${scan.fieldName ?? 'Farm Field'}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12.5,
+                                color: Colors.black87,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: badgeColor.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              scan.status.displayName,
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: badgeColor,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        '${appState.translate('booked_on')}: ${scan.formattedBookedAt}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Colors.grey.shade700,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${appState.translate('for_date')}: ${scan.formattedScheduledFor}',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.black87,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+          ],
+        ),
+      ),
     );
   }
 

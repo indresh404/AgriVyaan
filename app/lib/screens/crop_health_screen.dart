@@ -1048,7 +1048,20 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
   @override
   void initState() {
     super.initState();
+    final requestedField = AppShellController.selectedCropFieldId.value;
+    if (requestedField != null) {
+      _selectedFieldId = requestedField;
+      AppShellController.selectedCropFieldId.value = null;
+    }
+    AppShellController.selectedCropFieldId.addListener(_onExternalFieldSelected);
     AppShellController.pendingAutoExplainTab.addListener(_onPendingAutoExplain);
+  }
+
+  void _onExternalFieldSelected() {
+    final requested = AppShellController.selectedCropFieldId.value;
+    if (!mounted || requested == null) return;
+    AppShellController.selectedCropFieldId.value = null;
+    setState(() => _selectedFieldId = requested);
   }
 
   void _onPendingAutoExplain() {
@@ -1090,25 +1103,29 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
   Future<void> _speakPlainText(String text, String lang) async {
     debugPrint('[TTS] Speech requested (plain, lang=$lang)');
     try {
-      final spoken = lang == 'en'
-          ? text
-          : await _sarvam.translateText(
-              text: text,
-              sourceLang: 'en',
-              targetLang: lang,
-            );
-      final audio = await _sarvam
-          .textToSpeech(text: spoken, languageCode: lang)
-          .timeout(const Duration(seconds: 15));
-      if (audio != null && audio.isNotEmpty) {
-        await _player.setVolume(1.0);
-        final tempFile = File(
-          '${Directory.systemTemp.path}/agrivyaan_nav_tts.wav',
-        );
-        await tempFile.writeAsBytes(audio, flush: true);
-        await _player.play(DeviceFileSource(tempFile.path));
-        debugPrint('[TTS] Speech started');
-        return;
+      if (!SarvamService.isTemporarilyUnavailable) {
+        final spoken = lang == 'en'
+            ? text
+            : await _sarvam
+                .translateText(
+                  text: text,
+                  sourceLang: 'en',
+                  targetLang: lang,
+                )
+                .timeout(const Duration(seconds: 4));
+        final audio = await _sarvam
+            .textToSpeech(text: spoken, languageCode: lang)
+            .timeout(const Duration(seconds: 4));
+        if (audio != null && audio.isNotEmpty) {
+          await _player.setVolume(1.0);
+          final tempFile = File(
+            '${Directory.systemTemp.path}/agrivyaan_nav_tts.wav',
+          );
+          await tempFile.writeAsBytes(audio, flush: true);
+          await _player.play(DeviceFileSource(tempFile.path));
+          debugPrint('[TTS] Speech started');
+          return;
+        }
       }
     } catch (e) {
       debugPrint('[TTS] Sarvam plain TTS failed ($e), trying native');
@@ -1153,6 +1170,8 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
   @override
   void dispose() {
     _speechGeneration++;
+    AppShellController.selectedCropFieldId
+        .removeListener(_onExternalFieldSelected);
     AppShellController.pendingAutoExplainTab
         .removeListener(_onPendingAutoExplain);
     _aiSheetNotifier.dispose();
@@ -1186,6 +1205,8 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
         elevation: 0,
         title: Text(
           _uiText('crop_health', lang),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
         actions: [
@@ -1208,7 +1229,12 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
                         else
                           const SizedBox(width: 16),
                         const SizedBox(width: 8),
-                        Text(item['label']!),
+                        Flexible(
+                          child: Text(
+                            item['label']!,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -1430,14 +1456,17 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
                   ],
                 ),
               ),
-              _statusChip(
-                healthLabel,
-                healthColor,
-                health >= 75
-                    ? Icons.check_circle
-                    : health >= 50
-                    ? Icons.visibility
-                    : Icons.warning_amber_rounded,
+              const SizedBox(width: 8),
+              Flexible(
+                child: _statusChip(
+                  healthLabel,
+                  healthColor,
+                  health >= 75
+                      ? Icons.check_circle
+                      : health >= 50
+                      ? Icons.visibility
+                      : Icons.warning_amber_rounded,
+                ),
               ),
             ],
           ),
@@ -1766,7 +1795,7 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
           Row(
             children: [
               Expanded(
-                child: OutlinedButton.icon(
+                child: OutlinedButton(
                   onPressed: () {
                     Navigator.of(context).push(
                       MaterialPageRoute<void>(
@@ -1774,32 +1803,68 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
                       ),
                     );
                   },
-                  icon: const Icon(Icons.storefront_outlined, size: 18),
-                  label: Text(_uiText('nearby_stores', lang)),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFF0A66FF),
                     side: const BorderSide(color: Color(0xFFBFDBFE)),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    padding: const EdgeInsets.symmetric(vertical: 11),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 11,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.storefront_outlined, size: 18),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            _uiText('nearby_stores', lang),
+                            maxLines: 1,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: ElevatedButton.icon(
+                child: ElevatedButton(
                   onPressed: () =>
                       _showPrintableReport(context, field, items),
-                  icon: const Icon(Icons.print_rounded, size: 18),
-                  label: Text(_uiText('print_report', lang)),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF0A66FF),
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    padding: const EdgeInsets.symmetric(vertical: 11),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 11,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.print_rounded, size: 18),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            _uiText('print_report', lang),
+                            maxLines: 1,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -1888,12 +1953,14 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
             children: [
               Icon(Icons.flight_takeoff_rounded, color: Color(0xFF0A66FF)),
               SizedBox(width: 8),
-              Text(
-                'Drone Booking History',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF0B1F3A),
+              Expanded(
+                child: Text(
+                  'Drone Booking History',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF0B1F3A),
+                  ),
                 ),
               ),
             ],
@@ -1931,30 +1998,45 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
                               fontWeight: FontWeight.w700,
                               color: Color(0xFF0B1F3A),
                             ),
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        Text(
-                          scan.status.displayName,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF0A66FF),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            scan.status.displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF0A66FF),
+                            ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 6),
                     Text(
-                      'Scheduled: ${scan.date} @ ${scan.time}',
+                      'Booked on: ${scan.formattedBookedAt}',
                       style: const TextStyle(
                         fontSize: 12,
                         color: Color(0xFF5B6B82),
                       ),
                     ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Scheduled for: ${scan.formattedScheduledFor}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF0B1F3A),
+                      ),
+                    ),
                     if (scan.status != DroneScanStatus.cancelled)
                       Align(
                         alignment: Alignment.centerLeft,
-                        child: TextButton.icon(
+                        child: TextButton(
                           onPressed: canCancel
                               ? () => _confirmDroneBookingCancellation(
                                   context,
@@ -1962,17 +2044,27 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
                                   scan,
                                 )
                               : null,
-                          icon: const Icon(Icons.cancel_outlined, size: 18),
-                          label: Text(
-                            canCancel
-                                ? 'Cancel booking'
-                                : canCancelStatus && scan.createdAt != null
-                                ? 'Cancellation window closed (8 hours)'
-                                : 'Cancellation unavailable',
-                          ),
                           style: TextButton.styleFrom(
                             foregroundColor: const Color(0xFFD84315),
                             disabledForegroundColor: const Color(0xFF8290A3),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.cancel_outlined, size: 18),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  canCancel
+                                      ? 'Cancel booking'
+                                      : canCancelStatus && scan.createdAt != null
+                                      ? 'Cancellation window closed (8 hours)'
+                                      : 'Cancellation unavailable',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -2052,12 +2144,16 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
       children: [
         Icon(icon, size: 16, color: color),
         const SizedBox(width: 4),
-        Text(
-          label,
-          style: TextStyle(
-            color: color,
-            fontWeight: FontWeight.w700,
-            fontSize: 12,
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: color,
+              fontWeight: FontWeight.w700,
+              fontSize: 12,
+            ),
           ),
         ),
       ],
@@ -2076,16 +2172,26 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
       children: [
         Icon(icon, size: 15, color: const Color(0xFF0A66FF)),
         const SizedBox(width: 6),
-        Text(
-          '$label: ',
-          style: const TextStyle(fontSize: 12, color: Color(0xFF5B6B82)),
-        ),
-        Text(
-          value,
-          style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: Color(0xFF0B1F3A),
+        Flexible(
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: '$label: ',
+                  style: const TextStyle(fontSize: 12, color: Color(0xFF5B6B82)),
+                ),
+                TextSpan(
+                  text: value,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF0B1F3A),
+                  ),
+                ),
+              ],
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
         ),
       ],
@@ -2606,10 +2712,11 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
               ),
               child: SafeArea(
                 top: false,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                     Row(
                       children: [
                         const CircleAvatar(
@@ -2685,7 +2792,12 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
                                       else
                                         const SizedBox(width: 16),
                                       const SizedBox(width: 8),
-                                      Text(item['label']!),
+                                      Flexible(
+                                        child: Text(
+                                          item['label']!,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
                                     ],
                                   ),
                                 ),
@@ -2737,7 +2849,9 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
                     ),
                     const SizedBox(height: 12),
                     ConstrainedBox(
-                      constraints: const BoxConstraints(maxHeight: 220),
+                      constraints: BoxConstraints(
+                        maxHeight: MediaQuery.sizeOf(context).height * 0.4,
+                      ),
                       child: SingleChildScrollView(
                         child: Text(
                           _explanationText.isEmpty
@@ -2761,7 +2875,7 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
                         if (_aiVoiceState == 'speaking' ||
                             _aiVoiceState == 'paused') ...[
                           Expanded(
-                            child: OutlinedButton.icon(
+                            child: OutlinedButton(
                               onPressed: () async {
                                 if (_aiVoiceState == 'speaking') {
                                   await _player.pause();
@@ -2777,25 +2891,38 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
                                   }
                                 }
                               },
-                              icon: Icon(
-                                _aiVoiceState == 'speaking'
-                                    ? Icons.pause_rounded
-                                    : Icons.play_arrow_rounded,
-                                size: 18,
-                              ),
-                              label: Text(_aiVoiceState == 'speaking'
-                                  ? _assistantUiText('pause', language)
-                                  : _assistantUiText('resume', language)),
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: Colors.white,
                                 side: const BorderSide(color: Colors.white30),
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    _aiVoiceState == 'speaking'
+                                        ? Icons.pause_rounded
+                                        : Icons.play_arrow_rounded,
+                                    size: 18,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Flexible(
+                                    child: Text(
+                                      _aiVoiceState == 'speaking'
+                                          ? _assistantUiText('pause', language)
+                                          : _assistantUiText('resume', language),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
                           const SizedBox(width: 10),
                         ],
                         Expanded(
-                          child: ElevatedButton.icon(
+                          child: ElevatedButton(
                             onPressed: () async {
                               if (_aiVoiceState == 'speaking' ||
                                   _aiVoiceState == 'paused' ||
@@ -2805,30 +2932,44 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
                                 await _explainByVoice(field, appState);
                               }
                             },
-                            icon: Icon(
-                              (_aiVoiceState == 'speaking' ||
-                                      _aiVoiceState == 'paused')
-                                  ? Icons.stop_rounded
-                                  : _aiVoiceState == 'error'
-                                      ? Icons.refresh_rounded
-                                      : Icons.volume_up_rounded,
-                              size: 18,
-                            ),
-                            label: Text((_aiVoiceState == 'speaking' ||
-                                    _aiVoiceState == 'paused')
-                                ? _assistantUiText('stop', language)
-                                : _aiVoiceState == 'error'
-                                    ? _assistantUiText('retry', language)
-                                    : _assistantUiText('explain', language)),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFF0A66FF),
                               foregroundColor: Colors.white,
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  (_aiVoiceState == 'speaking' ||
+                                          _aiVoiceState == 'paused')
+                                      ? Icons.stop_rounded
+                                      : _aiVoiceState == 'error'
+                                          ? Icons.refresh_rounded
+                                          : Icons.volume_up_rounded,
+                                  size: 18,
+                                ),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    (_aiVoiceState == 'speaking' ||
+                                            _aiVoiceState == 'paused')
+                                        ? _assistantUiText('stop', language)
+                                        : _aiVoiceState == 'error'
+                                            ? _assistantUiText('retry', language)
+                                            : _assistantUiText('explain', language),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
                       ],
                     ),
                   ],
+                ),
                 ),
               ),
             );
@@ -2930,11 +3071,14 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
     try {
       final chunks = _splitIntoTtsChunks(spokenText);
       debugPrint('[TTS] Requesting Sarvam TTS (lang=$lang, chunks=${chunks.length})');
+      if (SarvamService.isTemporarilyUnavailable) {
+        throw const SarvamApiException('Sarvam TTS cooldown active.');
+      }
       for (var i = 0; i < chunks.length; i++) {
         if (!mounted || generation != _speechGeneration) return;
         final audio = await _sarvam
             .textToSpeech(text: chunks[i], languageCode: lang)
-            .timeout(const Duration(seconds: 15));
+            .timeout(const Duration(seconds: 4));
         if (!mounted || generation != _speechGeneration) return;
         if (audio == null || audio.isEmpty) {
           throw const SarvamApiException('Empty audio returned.');

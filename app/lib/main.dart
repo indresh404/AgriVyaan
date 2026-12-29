@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 
@@ -327,26 +327,30 @@ class _AppShellState extends State<AppShell> {
     debugPrint('[NAV] Destination ready (tab=$index) -> Speech requested');
     try {
       await _navAudioPlayer.stop();
-      final sarvam = SarvamService();
-      final spoken = lang == 'en'
-          ? text
-          : await sarvam.translateText(
-              text: text,
-              sourceLang: 'en',
-              targetLang: lang,
-            );
-      final audio = await sarvam
-          .textToSpeech(text: spoken, languageCode: lang)
-          .timeout(const Duration(seconds: 15));
-      if (audio != null && audio.isNotEmpty && mounted) {
-        await _navAudioPlayer.setVolume(1.0);
-        final tempFile = File(
-          '${Directory.systemTemp.path}/agrivyaan_shell_tts.wav',
-        );
-        await tempFile.writeAsBytes(audio, flush: true);
-        await _navAudioPlayer.play(DeviceFileSource(tempFile.path));
-        debugPrint('[TTS] Post-nav speech started (tab=$index)');
-        return;
+      if (!SarvamService.isTemporarilyUnavailable) {
+        final sarvam = SarvamService();
+        final spoken = lang == 'en'
+            ? text
+            : await sarvam
+                .translateText(
+                  text: text,
+                  sourceLang: 'en',
+                  targetLang: lang,
+                )
+                .timeout(const Duration(seconds: 4));
+        final audio = await sarvam
+            .textToSpeech(text: spoken, languageCode: lang)
+            .timeout(const Duration(seconds: 4));
+        if (audio != null && audio.isNotEmpty && mounted) {
+          await _navAudioPlayer.setVolume(1.0);
+          final tempFile = File(
+            '${Directory.systemTemp.path}/agrivyaan_shell_tts.wav',
+          );
+          await tempFile.writeAsBytes(audio, flush: true);
+          await _navAudioPlayer.play(DeviceFileSource(tempFile.path));
+          debugPrint('[TTS] Post-nav speech started (tab=$index)');
+          return;
+        }
       }
     } catch (e) {
       debugPrint('[TTS] Post-nav Sarvam TTS failed ($e), trying native');
@@ -501,12 +505,12 @@ class _AppShellState extends State<AppShell> {
                   NavigationRailDestination(
                     icon: const Icon(Icons.eco_outlined),
                     selectedIcon: const Icon(Icons.eco),
-                    label: const Text('Add Crop'),
+                    label: Text(appState.translate('add_crop')),
                   ),
                   NavigationRailDestination(
                     icon: const Icon(Icons.spa_outlined),
                     selectedIcon: const Icon(Icons.spa),
-                    label: const Text('Crop'),
+                    label: Text(appState.translate('crop')),
                   ),
                   NavigationRailDestination(
                     icon: const Icon(Icons.person_outline),
@@ -608,7 +612,7 @@ class _AppShellState extends State<AppShell> {
                                   0,
                                   Icons.home_outlined,
                                   Icons.home_rounded,
-                                  'Home',
+                                  appState.translate('home'),
                                 ),
                                 _buildBottomNavItem(
                                   context,
@@ -616,7 +620,7 @@ class _AppShellState extends State<AppShell> {
                                   1,
                                   Icons.eco_outlined,
                                   Icons.eco_rounded,
-                                  'Add Crop',
+                                  appState.translate('add_crop'),
                                 ),
                                 // Center spacer so items distribute evenly around the mic button
                                 const SizedBox(width: 66),
@@ -626,7 +630,7 @@ class _AppShellState extends State<AppShell> {
                                   2,
                                   Icons.spa_outlined,
                                   Icons.spa_rounded,
-                                  'Crop',
+                                  appState.translate('crop'),
                                 ),
                                 _buildBottomNavItem(
                                   context,
@@ -634,7 +638,7 @@ class _AppShellState extends State<AppShell> {
                                   3,
                                   Icons.person_outline,
                                   Icons.person_rounded,
-                                  'Profile',
+                                  appState.translate('profile'),
                                 ),
                               ],
                             ),
@@ -774,57 +778,63 @@ class _AiLiveFloatingButton extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            InkWell(
-              onTap: onTap,
-              borderRadius: BorderRadius.circular(18),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: LinearGradient(
-                        colors: [Color(0xFF60A5FA), Color(0xFF2563EB)],
+            Flexible(
+              child: InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(18),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: LinearGradient(
+                          colors: [Color(0xFF60A5FA), Color(0xFF2563EB)],
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.graphic_eq_rounded,
+                        color: Colors.white,
+                        size: 20,
                       ),
                     ),
-                    child: const Icon(
-                      Icons.graphic_eq_rounded,
-                      color: Colors.white,
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 170),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'AgriVyaan AI Live',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w800,
-                          ),
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 170),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'AgriVyaan AI Live',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              message,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Color(0xFFBFDBFE),
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          message,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Color(0xFFBFDBFE),
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
             const SizedBox(width: 4),

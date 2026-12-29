@@ -76,9 +76,17 @@ def ask_gemini(
         if name and name not in models:
             models.append(name)
     lang_name = language_name(language)
+    is_non_english = (language or "en").strip().lower().split("-")[0].split("_")[0] != "en"
+    lang_instruction = (
+        f"IMPORTANT: You MUST write your entire reply ONLY in {lang_name}. "
+        f"Do NOT reply in English even if the farmer's message is in English or Romanized script.\n"
+        if is_non_english
+        else ""
+    )
     context_block = farm_context.strip() or "No saved farm data is available."
     user_prompt = (
         f"Requested reply language: {lang_name}.\n"
+        f"{lang_instruction}"
         f"Farm context:\n{context_block}\n\n"
         f"Farmer said:\n{text}"
     )
