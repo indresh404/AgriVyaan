@@ -1214,86 +1214,114 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
             const SizedBox(height: 10),
-            ...recentScans.map((scan) {
-              final isCancelled = scan.status == DroneScanStatus.cancelled;
-              final isDone = scan.status == DroneScanStatus.reportReady;
-              final badgeColor = isCancelled
-                  ? Colors.red.shade700
-                  : isDone
-                  ? Colors.green.shade700
-                  : Colors.purple.shade700;
-              return InkWell(
-                onTap: () => ScansScreen.showDroneTimelineDialog(context, scan),
-                borderRadius: BorderRadius.circular(10),
-                child: Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade50,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: Colors.grey.shade200),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: DataTable(
+                headingRowHeight: 36,
+                dataRowMinHeight: 42,
+                dataRowMaxHeight: 52,
+                columnSpacing: 16,
+                horizontalMargin: 8,
+                headingRowColor: WidgetStatePropertyAll(Colors.grey.shade100),
+                columns: [
+                  const DataColumn(
+                    label: Text(
+                      'Plot',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                      ),
+                    ),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              '${scan.scanType} • ${scan.fieldName ?? 'Farm Field'}',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 12.5,
-                                color: Colors.black87,
-                              ),
-                              overflow: TextOverflow.ellipsis,
+                  DataColumn(
+                    label: Text(
+                      appState.translate('for_date'),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                  DataColumn(
+                    label: Text(
+                      appState.translate('booked_on'),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                  const DataColumn(
+                    label: Text(
+                      'Status',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ],
+                rows: recentScans.map((scan) {
+                  final isCancelled = scan.status == DroneScanStatus.cancelled;
+                  final isDone = scan.status == DroneScanStatus.reportReady;
+                  final badgeColor = isCancelled
+                      ? Colors.red.shade700
+                      : isDone
+                      ? Colors.green.shade700
+                      : Colors.purple.shade700;
+                  return DataRow(
+                    onSelectChanged: (_) =>
+                        ScansScreen.showDroneTimelineDialog(context, scan),
+                    cells: [
+                      DataCell(
+                        Text(
+                          scan.fieldName ?? 'Farm Field',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          scan.formattedScheduledFor,
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          scan.formattedBookedAt,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: Colors.grey.shade700,
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: badgeColor.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            scan.status.displayName,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: badgeColor,
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: badgeColor.withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(
-                              scan.status.displayName,
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                color: badgeColor,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 5),
-                      Text(
-                        '${appState.translate('booked_on')}: ${scan.formattedBookedAt}',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Colors.grey.shade700,
                         ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${appState.translate('for_date')}: ${scan.formattedScheduledFor}',
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.black87,
-                        ),
-                        overflow: TextOverflow.ellipsis,
                       ),
                     ],
-                  ),
-                ),
-              );
-            }),
+                  );
+                }).toList(),
+              ),
+            ),
           ],
         ),
       ),

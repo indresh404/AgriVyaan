@@ -1504,12 +1504,16 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     if (dmyMatch != null) {
       final day = int.tryParse(dmyMatch.group(1)!) ?? today.day;
       final m = int.tryParse(dmyMatch.group(2)!) ?? today.month;
-      var y = dmyMatch.group(3) != null
+      final hasYear = dmyMatch.group(3) != null;
+      var y = hasYear
           ? (int.tryParse(dmyMatch.group(3)!) ?? today.year)
           : today.year;
       if (y < 100) y += 2000;
       try {
-        final d = DateTime(y, m, day);
+        var d = DateTime(y, m, day);
+        if (!hasYear && d.isBefore(today)) {
+          d = DateTime(y + 1, m, day);
+        }
         return (d.toIso8601String().split('T').first, d);
       } catch (_) {}
     }
@@ -1528,11 +1532,15 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     if (dMon != null && months.containsKey(dMon.group(2))) {
       final day = int.tryParse(dMon.group(1)!) ?? today.day;
       final m = months[dMon.group(2)!]!;
-      final y = dMon.group(3) != null
+      final hasYear = dMon.group(3) != null;
+      final y = hasYear
           ? (int.tryParse(dMon.group(3)!) ?? today.year)
           : today.year;
       try {
-        final d = DateTime(y, m, day);
+        var d = DateTime(y, m, day);
+        if (!hasYear && d.isBefore(today)) {
+          d = DateTime(y + 1, m, day);
+        }
         return (d.toIso8601String().split('T').first, d);
       } catch (_) {}
     }
@@ -1542,11 +1550,15 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     if (monD != null && months.containsKey(monD.group(1))) {
       final m = months[monD.group(1)!]!;
       final day = int.tryParse(monD.group(2)!) ?? today.day;
-      final y = monD.group(3) != null
+      final hasYear = monD.group(3) != null;
+      final y = hasYear
           ? (int.tryParse(monD.group(3)!) ?? today.year)
           : today.year;
       try {
-        final d = DateTime(y, m, day);
+        var d = DateTime(y, m, day);
+        if (!hasYear && d.isBefore(today)) {
+          d = DateTime(y + 1, m, day);
+        }
         return (d.toIso8601String().split('T').first, d);
       } catch (_) {}
     }
@@ -1558,7 +1570,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
   (String, int, int) _parseVoiceBookingTime(String text) {
     final lower = text.toLowerCase().trim();
     final timeMatch = RegExp(
-      r'\b(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?\b',
+      r'\b(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.?|p\.m\.?)?',
     ).firstMatch(lower);
     if (timeMatch != null) {
       var h = int.tryParse(timeMatch.group(1)!) ?? 10;
@@ -1567,10 +1579,15 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       if (mer == 'pm' && h < 12) h += 12;
       if (mer == 'am' && h == 12) h = 0;
       if (mer.isEmpty &&
-          (lower.contains('evening') ||
+          (RegExp(r'\bpm\b').hasMatch(lower) ||
+              lower.contains('p.m') ||
+              lower.contains('पीएम') ||
+              lower.contains('evening') ||
               lower.contains('afternoon') ||
+              lower.contains('night') ||
               lower.contains('शाम') ||
-              lower.contains('दोपहर')) &&
+              lower.contains('दोपहर') ||
+              lower.contains('रात')) &&
           h < 12) {
         h += 12;
       }
