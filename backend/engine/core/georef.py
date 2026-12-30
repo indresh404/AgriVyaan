@@ -355,3 +355,172 @@ def frame_region_px(geom: Dict[str, Any], x0: float, y0: float, x1: float, y1: f
     r0 = int(math.floor((geom["extent_m"][3] - y1) * geom["px_per_m"] + 1e-9))
     r1 = int(math.ceil((geom["extent_m"][3] - y0) * geom["px_per_m"] - 1e-9))
     return max(0, c0), max(0, r0), min(width, c1), min(height, r1)
+
+
+def _rect_intersects(a: Sequence[float], b: Sequence[float]) -> bool:
+    return not (a[2] <= b[0] or b[2] <= a[0] or a[3] <= b[1] or b[3] <= a[1])
+
+
+def attach_tile_provenance(
+    georef_obj: GeoRef,
+    stage1: Dict[str, Any],
+    stitch_manifest: Optional[Dict[str, Any]],
+) -> None:
+    """Attach source_tiles and pixel_bbox to Stage 1 zones and weak areas."""
+    if not stitch_manifest or not stitch_manifest.get("tiles"):
+        return
+    tiles = [t for t in stitch_manifest["tiles"] if t.get("status") == "placed" and t.get("bbox_px")]
+    # Stage 1 may resize image_bgr, so match using normalized [0..1] coords against georef_obj.image_size
+    w_img, h_img = georef_obj.image_size
+    if w_img <= 0 or h_img <= 0:
+        return
+
+    def _tiles_for_frame_rect(x0: float, y0: float, x1: float, y1: float) -> Tuple[List[str], List[int]]:
+        corners_f = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+        pts_px = georef_obj.frame_to_img(corners_f)
+        px0 = max(0, int(round(float(np.min(pts_px[:, 0])))))
+        py0 = max(0, int(round(float(np.min(pts_px[:, 1])))))
+        px1 = min(w_img, int(round(float(np.max(pts_px[:, 0])))))
+        py1 = min(h_img, int(round(float(np.max(pts_px[:, 1])))))
+        nb = [px0 / w_img, py0 / h_img, px1 / w_img, py1 / h_img]
+        hits = [t["tile_id"] for t in tiles if t.get("norm_bbox") and _rect_intersects(nb, t["norm_bbox"])]
+        return hits, [px0, py0, px1, py1]
+
+    for z in ((stage1.get("zones") or {}).get("list") or []):
+        rect = z.get("rect_m")
+        if rect and len(rect) == 4:
+            hits, pb = _tiles_for_frame_rect(rect[0], rect[1], rect[2], rect[3])
+            z["source_tiles"] = hits
+            z["pixel_bbox"] = pb
+
+    for a in (stage1.get("areas") or []):
+        bb = a.get("bbox_m")
+        if bb and len(bb) == 4:
+            hits, pb = _tiles_for_frame_rect(bb[0], bb[1], bb[2], bb[3])
+            a["source_tiles"] = hits
+            a["pixel_bbox"] = pb
+
+
+def export_geojsons(
+    georef_obj: GeoRef,
+    stage1: Dict[str, Any],
+    stitch_manifest: Optional[Dict[str, Any]],
+    out_dir: Path,
+) -> Dict[str, str]:
+    """Write field_boundary.geojson, tile_footprints.geojson, zone_locations.geojson, field_map.geojson."""
+    from .util import write_json
+
+    prov = {
+        "georef_mode": georef_obj.mode,
+        "approximate": bool(georef_obj.info.get("approximate", True)),
+        "position_error_m": georef_obj.info.get("position_error_m"),
+        "coordinate_note": "Derived from crop.kml polygon + local azimuthal-equidistant frame; approximate unless corners.json matched.",
+    }
+
+    # 1. Field boundary
+    b_ll = georef_obj.frame_to_lonlat(georef_obj.frame.polygon)
+    if b_ll and b_ll[0] != b_ll[-1]:
+        b_ll.append(b_ll[0])
+    boundary_feature = {
+        "type": "Feature",
+        "properties": {
+            "feature_type": "field_boundary",
+            "area_m2": (stage1.get("summary") or {}).get("crop_area_m2"),
+            "acres": (stage1.get("summary") or {}).get("crop_area_acres"),
+            **prov,
+        },
+        "geometry": {"type": "Polygon", "coordinates": [b_ll]},
+    }
+    boundary_fc = {"type": "FeatureCollection", "features": [boundary_feature]}
+    write_json(out_dir / "field_boundary.geojson", boundary_fc)
+
+    # 2. Tile footprints
+    tile_features: List[Dict[str, Any]] = []
+    w_img, h_img = georef_obj.image_size
+    for t in ((stitch_manifest or {}).get("tiles") or []):
+        nb = t.get("norm_bbox")
+        if not nb or len(nb) != 4:
+            continue
+        px_corners = [
+            [nb[0] * w_img, nb[1] * h_img],
+            [nb[2] * w_img, nb[1] * h_img],
+            [nb[2] * w_img, nb[3] * h_img],
+            [nb[0] * w_img, nb[3] * h_img],
+        ]
+        fr_corners = georef_obj.img_to_frame(px_corners)
+        ll_corners = georef_obj.frame_to_lonlat(fr_corners)
+        if ll_corners and ll_corners[0] != ll_corners[-1]:
+            ll_corners.append(ll_corners[0])
+        c_ll = georef_obj.frame_to_lonlat([np.mean(fr_corners, axis=0)])[0]
+        tile_features.append({
+            "type": "Feature",
+            "properties": {
+                "feature_type": "tile_footprint",
+                "tile_id": t.get("tile_id"),
+                "file": t.get("file"),
+                "col": t.get("col"),
+                "row": t.get("row"),
+                "status": t.get("status"),
+                "pixel_bbox": t.get("bbox_px"),
+                "center_lonlat": c_ll,
+                **prov,
+            },
+            "geometry": {"type": "Polygon", "coordinates": [ll_corners]},
+        })
+    tiles_fc = {"type": "FeatureCollection", "features": tile_features}
+    write_json(out_dir / "tile_footprints.geojson", tiles_fc)
+
+    # 3. Zone locations (6x6 zones + ranked priority areas)
+    area_by_zone: Dict[str, Dict[str, Any]] = {}
+    for a in (stage1.get("areas") or []):
+        zid = str(a.get("zone_id") or "")
+        if zid and zid not in area_by_zone:
+            area_by_zone[zid] = a
+
+    zone_features: List[Dict[str, Any]] = []
+    for z in ((stage1.get("zones") or {}).get("list") or []):
+        rect = z.get("rect_m")
+        if not rect or len(rect) != 4:
+            continue
+        x0, y0, x1, y1 = rect
+        fr_poly = [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]
+        ll_poly = georef_obj.frame_to_lonlat(fr_poly)
+        cx, cy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
+        c_ll = georef_obj.frame_to_lonlat([[cx, cy]])[0]
+        ranked = area_by_zone.get(str(z.get("zone_id") or ""))
+        zone_features.append({
+            "type": "Feature",
+            "properties": {
+                "feature_type": "zone",
+                "zone_id": z.get("zone_id"),
+                "center_lonlat": c_ll,
+                "center_local_m": [round(cx, 3), round(cy, 3)],
+                "area_m2": round(abs((x1 - x0) * (y1 - y0)), 2),
+                "green_pct": z.get("green_pct"),
+                "yellow_pct": z.get("yellow_pct"),
+                "brown_pct": z.get("brown_pct"),
+                "poor_cell_count": z.get("poor_cell_count", 0),
+                "priority_rank": ranked.get("rank") if ranked else None,
+                "priority_score": ranked.get("priority_score") if ranked else None,
+                "confidence": ranked.get("confidence") if ranked else "baseline",
+                "source_tiles": z.get("source_tiles", []),
+                "pixel_bbox": z.get("pixel_bbox", []),
+                **prov,
+            },
+            "geometry": {"type": "Polygon", "coordinates": [ll_poly]},
+        })
+    zones_fc = {"type": "FeatureCollection", "features": zone_features}
+    write_json(out_dir / "zone_locations.geojson", zones_fc)
+
+    # 4. Combined field map
+    field_map_fc = {
+        "type": "FeatureCollection",
+        "features": [boundary_feature] + tile_features + zone_features,
+    }
+    write_json(out_dir / "field_map.geojson", field_map_fc)
+    return {
+        "field_boundary": "field_boundary.geojson",
+        "tile_footprints": "tile_footprints.geojson",
+        "zone_locations": "zone_locations.geojson",
+        "field_map": "field_map.geojson",
+    }

@@ -78,6 +78,10 @@ def stat(label: str, value: Any, sub: str = "") -> str:
     return s + "</div>"
 
 
+def graph_note(title: str, text: str) -> str:
+    return f'<div class="graph-note"><b>How to read — {esc(title)}:</b> {esc(text)}</div>'
+
+
 def _status_kind(status: str) -> str:
     s = str(status or "").lower()
     if s in ("ok", "complete", "passed", "confirmed", "placed"):
@@ -353,8 +357,19 @@ def stage1_html(stage1: Dict[str, Any], images: Dict[str, Any]) -> str:
                               [cls.get("green_pct"), cls.get("yellow_dry_pct"), cls.get("brown_pct"), cls.get("soil_pct"), cls.get("shadow_pct")],
                               title="Colour classes inside the crop polygon", unit="% of crop pixels", color=charts.GREEN, height=230)
     s5.append(shares)
+    s5.append(graph_note(
+        "Colour classes",
+        f"Breaks down every pixel inside the crop boundary: healthy green foliage ({fmt(cls.get('green_pct'), 1)}%), "
+        f"yellow/dry stress ({fmt(cls.get('yellow_dry_pct'), 1)}%), brown/necrotic tissue ({fmt(cls.get('brown_pct'), 1)}%), "
+        f"bare soil ({fmt(cls.get('soil_pct'), 1)}%), and shadow ({fmt(cls.get('shadow_pct'), 1)}%). High yellow/brown shares indicate areas to inspect closely.",
+    ))
     hist = veg.get("exg_hist") or {}
     s5.append(charts.histogram_svg(hist, title="ExG distribution inside the crop polygon (red dashed line = plant threshold)"))
+    s5.append(graph_note(
+        "ExG histogram",
+        f"Excess Green (ExG = 2G − R − B) measures how green each pixel is. Pixels to the right of the red dashed threshold ({fmt(veg.get('exg_threshold'), 1)}) "
+        "are classified as living plant canopy; pixels to the left are bare soil, dry residue, or shadow.",
+    ))
     s5.append('<div class="figures">' + figure(rel("classes"), "HSV classes: green, yellow/dry, brown, soil, shadow", "Colour classes") +
               figure(rel("plant_mask"), "Plant mask (ExG above threshold, shadow removed)", "Plant mask") +
               figure(rel("exg_heat"), "ExG heat map inside the crop polygon", "ExG heat map") + "</div>")
@@ -368,6 +383,11 @@ def stage1_html(stage1: Dict[str, Any], images: Dict[str, Any]) -> str:
               f'Cells with no data: {esc(cells.get("no_data_cells", 0))}. Poor cells: <b>{esc(cells.get("poor_cell_count", 0))}</b> '
               f'(green below both the cut and the floor). These are STARTING VALUES.</p>')
     s6.append(_cells_hist(stage1))
+    s6.append(graph_note(
+        "2 m cell green-cover distribution",
+        f"Each bar counts 2 m × 2 m field cells by their green canopy percentage. Cells below both the adaptive MAD cut "
+        f"({fmt(cells.get('green_cut_pct'), 1)}%) and the floor ({fmt(cells.get('green_floor_pct'), 1)}%) are flagged as poor cells for priority inspection.",
+    ))
     s6.append('<div class="figures">' + figure(rel("cell_grid"), "2 m cell grid; poor cells hatched red; grey = no data", "Cell grid") + "</div>")
     parts.append(f"<li>{''.join(s6)}</li>")
 
@@ -830,6 +850,11 @@ def ai_leaf_disease_html(
                     figs_uav.append(figure(uav_charts[key], cap, cap))
             if figs_uav:
                 parts.append('<div class="figures figures-eval">' + "".join(figs_uav) + "</div>")
+                parts.append(graph_note(
+                    "UAV & ML Evaluation Charts",
+                    "Confusion Matrix shows true vs predicted healthy/diseased patches; Metrics Comparison contrasts vegetation-only, aerial CNN, and combined pipelines; "
+                    "ROC & Precision-Recall curves show detection sensitivity across thresholds; AOI Coverage shows how flagging only top weak areas captures most disease patches while cutting manual inspection.",
+                ))
 
     parts.append(
         '<div class="flag info"><b>Limitations:</b> '

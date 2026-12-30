@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Code2, ExternalLink, FileText, Film, Globe, Layers } from 'lucide-react';
+import { Code2, ExternalLink, FileText, Film, GitCompareArrows, Globe, Layers } from 'lucide-react';
 import { AnimatedHeadline } from '../components/AnimatedText';
 import { SourceFooter } from '../components/SourceFooter';
 import sdgData from '../content/sdg.json';
@@ -159,15 +159,41 @@ export default function ClosingSummarySlide({ active, reducedMotion }: SlideProp
                     color: 'var(--text)',
                     textDecoration: 'none',
                     fontSize: '0.72rem',
-                    fontWeight: 600,
+                    fontWeight: 700,
                   }}
                 >
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    <Icon size={13} color="var(--ok)" style={{ flexShrink: 0 }} /> {label}
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <Icon size={13} style={{ color: 'var(--accent)' }} />
+                    {label}
                   </span>
-                  <ExternalLink size={11} color="var(--muted)" style={{ flexShrink: 0 }} />
+                  <ExternalLink size={11} style={{ color: 'var(--muted)' }} />
                 </a>
               ))}
+              <button
+                type="button"
+                className="pres-no-print"
+                onClick={() => window.dispatchEvent(new CustomEvent('agrivyaan:open-compare'))}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 6,
+                  padding: '6px 9px',
+                  borderRadius: 8,
+                  background: 'color-mix(in srgb, var(--warn) 14%, var(--bg))',
+                  border: '1px solid var(--warn)',
+                  color: 'var(--warn)',
+                  fontSize: '0.72rem',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <GitCompareArrows size={13} />
+                  Compare Approaches
+                </span>
+                <ExternalLink size={11} />
+              </button>
             </div>
           </div>
         </div>

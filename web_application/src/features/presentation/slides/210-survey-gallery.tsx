@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ChevronLeft, ChevronRight, Download, Expand, GitCompareArrows, Pause, Play, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, Expand, Pause, Play, X } from 'lucide-react';
 import { AnimatedHeadline } from '../components/AnimatedText';
 import { SourceFooter } from '../components/SourceFooter';
 import { MOTION } from '../theme/motion';
@@ -339,26 +339,6 @@ export default function SurveyGallerySlide({ active, reducedMotion }: SlideProps
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            onClick={() => window.dispatchEvent(new CustomEvent('agrivyaan:open-compare'))}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              padding: '7px 14px',
-              borderRadius: 999,
-              border: '1px solid var(--warn)',
-              background: 'color-mix(in srgb, var(--warn) 14%, var(--surface-solid))',
-              color: 'var(--warn)',
-              fontWeight: 700,
-              fontSize: '0.78rem',
-              cursor: 'pointer',
-            }}
-          >
-            <GitCompareArrows size={15} /> Compare Farming Approaches
-          </button>
-
           <button
             type="button"
             onClick={() => window.dispatchEvent(new CustomEvent('agrivyaan:download-pdf'))}

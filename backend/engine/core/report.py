@@ -229,6 +229,63 @@ def render_report(cfg, run_dir: Path) -> str:
     models_sec = p2.models_html(models if isinstance(models, list) else [], existing_metrics, new_metrics)
     sources_sec = p2.sources_html(run, health, weather, stage1, stage2, change, guide if isinstance(guide, dict) else None)
 
+    # Tile stitching, GeoJSON, Priority Close-up Associations, and Data Integrity
+    stitch_quality = _read(run_dir, "stitch_quality.json", {})
+    stitch_manifest = _read(run_dir, "stitch_manifest.json", {})
+    cu_assocs = _read(run_dir, "closeup_associations.json", [])
+    integrity = _read(run_dir, "data_integrity.json", {})
+    si_parts: List[str] = []
+    if stitch_quality:
+        si_parts.append(
+            f'<p class="lead">Reconstructed <b>{p1.esc(stitch_quality.get("tiles_placed", 0))}/{p1.esc(stitch_quality.get("tiles_total", 16))}</b> '
+            f'aerial tiles using <code>{p1.esc(stitch_quality.get("method", "unknown"))}</code>. '
+            f'{p1.esc(stitch_quality.get("limitation_note", ""))}</p>'
+        )
+        si_parts.append('<div class="grid cols-4">')
+        si_parts.append(p1.stat("Tiles placed", f'{p1.esc(stitch_quality.get("tiles_placed", 0))} / {p1.esc(stitch_quality.get("tiles_total", 16))}', f'{p1.fmt(stitch_quality.get("completeness_pct"), 1)}% complete'))
+        si_parts.append(p1.stat("Output size", f'{p1.esc((stitch_manifest.get("output_dimensions_px") or {}).get("width", "?"))}×{p1.esc((stitch_manifest.get("output_dimensions_px") or {}).get("height", "?"))} px', "reconstructed field"))
+        si_parts.append(p1.stat("Max RANSAC inliers", p1.esc(stitch_quality.get("max_ransac_inliers", 0)), f'seam MAD {p1.esc(stitch_quality.get("mean_seam_edge_mad", "-"))}'))
+        si_parts.append(p1.stat("Brightness spread", p1.esc(stitch_quality.get("brightness_spread", 0)), "mean gray-level delta"))
+        si_parts.append("</div>")
+        if (run_dir / "images" / "stitched_field_preview.png").is_file():
+            si_parts.append('<div class="figures">' + p1.figure("images/stitched_field_preview.png", "Reconstructed 4×4 stitched field with tile grid & IDs (tile-a1..tile-d4)", "Stitched field preview") + "</div>")
+    else:
+        si_parts.append('<p class="small">No multi-tile stitching manifest found; Stage 1 used single whole-crop input photo.</p>')
+
+    geojson_files = [g for g in ("field_boundary.geojson", "tile_footprints.geojson", "zone_locations.geojson", "field_map.geojson") if (run_dir / g).is_file()]
+    if geojson_files:
+        si_parts.append(f'<p class="small"><b>Geospatial GeoJSON exports:</b> {", ".join("<code>" + p1.esc(g) + "</code>" for g in geojson_files)} (derived from <code>crop.kml</code> + local azimuthal-equidistant frame).</p>')
+
+    if isinstance(cu_assocs, list) and cu_assocs:
+        si_parts.append("<h3>Priority 1–3 Close-Up Associations &amp; Model Verification</h3>")
+        arows = []
+        for a in cu_assocs:
+            arows.append([
+                f'<b>Priority {p1.esc(a.get("priority_rank"))}</b>',
+                f'<b>{p1.esc(a.get("linked_zone_id"))}</b>',
+                p1.esc(", ".join(a.get("parent_aerial_tiles") or []) or "—"),
+                p1.esc(a.get("source_image")),
+                p1.esc(a.get("expected_scenario_label")),
+                f'<b>{p1.esc(a.get("model_prediction"))}</b> ({p1.fmt(float(a.get("model_score") or 0)*100, 1)}%)' if a.get("model_score") is not None else p1.esc(a.get("model_prediction")),
+                p1.badge(p1.esc(a.get("verification_status")), "warn"),
+                "None (pending human review)",
+            ])
+        si_parts.append(p1.table(["Priority", "Zone", "Parent Tiles", "Close-Up", "Expected Scenario", "Actual Model Prediction", "Verification", "Confirmed Diagnosis"], arows))
+
+    if isinstance(integrity, dict) and integrity.get("checks"):
+        p_cnt = integrity.get("passed_count", 0)
+        t_cnt = integrity.get("total_checks", 0)
+        si_parts.append(
+            f'<h3>Data Integrity Validation {p1.badge(f"{p_cnt}/{t_cnt} passed", "ok" if integrity.get("overall_passed") else "warn")}</h3>'
+        )
+        irows = [
+            [p1.esc(c.get("check")), p1.badge("PASS" if c.get("passed") else "FAIL", "ok" if c.get("passed") else "bad"), p1.esc(c.get("detail"))]
+            for c in integrity["checks"]
+        ]
+        si_parts.append(p1.table(["Integrity Check", "Status", "Detail"], irows))
+
+    stitch_integrity_sec = p1.section("02b", "stitch-integrity", "Tile Stitching, GeoJSON & Data Integrity", "".join(si_parts))
+
     title = f"AgriVyaan crop check report — {run.get('run_id', run_dir.name)}"
     foot = (
         f"Run {run.get('run_id', run_dir.name)} · status {run.get('status', 'unknown')} · report written {now_iso()}. "
@@ -247,6 +304,7 @@ def render_report(cfg, run_dir: Path) -> str:
         "{{HEADER}}": header,
         "{{AT_A_GLANCE}}": glance,
         "{{TIMELINE}}": timeline,
+        "{{STITCH_AND_INTEGRITY}}": stitch_integrity_sec,
         "{{STAGE1}}": stage1_sec,
         "{{INSPECTION_PLAN}}": insp_sec,
         "{{SURFACE_DRYNESS}}": dryness_sec,

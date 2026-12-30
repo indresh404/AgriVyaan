@@ -145,10 +145,10 @@ function Step1PovVsAerial({ onExpand }: { onExpand: (src: string, title: string)
             </span>
           </div>
           <div
-            onClick={() => onExpand('/presentation/survey/full_crop_image.jpeg', 'Aerial Survey View (Raw Unmarked)')}
+            onClick={() => onExpand('/presentation/survey/stitched_field.png', 'Reconstructed Aerial Survey View (16 Tiles Stitched)')}
             style={{ flex: 1, minHeight: 0, position: 'relative', borderRadius: 10, overflow: 'hidden', background: '#07110b', cursor: 'zoom-in' }}
           >
-            <img src="/presentation/survey/full_crop_image.jpeg" alt="Top-down aerial view of the full potato field without highlights" style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
+            <img src="/presentation/survey/stitched_field.png" alt="Top-down stitched aerial view of the full potato field from 16 drone tiles" style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
             <span style={{ position: 'absolute', right: 8, top: 8, padding: 5, borderRadius: 7, background: 'rgba(7,17,11,0.75)', color: '#fff' }}>
               <Maximize2 size={12} />
             </span>
@@ -166,6 +166,11 @@ function Step1PovVsAerial({ onExpand }: { onExpand: (src: string, title: string)
 // Step 2: Stage 1 Full-Color Processing & Circular AOI Highlight (No Stage 2 accuracy here)
 // ---------------------------------------------------------------------------
 const STAGE1_VIEWS = [
+  {
+    label: '4×4 Stitched Tiles',
+    src: '/presentation/survey/stitched_field_preview.png',
+    desc: '16 aerial tiles (tile-a1 to tile-d4) inspected and reconstructed into one georeferenced full-field image.',
+  },
   {
     label: 'Circular AOIs',
     src: '/presentation/survey/stage1_aoi_circles.png',

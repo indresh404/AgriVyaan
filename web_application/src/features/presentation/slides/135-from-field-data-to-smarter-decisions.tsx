@@ -135,7 +135,7 @@ export default function FromFieldDataToSmarterDecisionsSlide({ active, reducedMo
         })}
       </div>
 
-      {/* Exact closing statement + Compare Farming Approaches CTA */}
+      {/* Exact closing statement */}
       <div
         className="pres-glass"
         style={{
@@ -156,26 +156,6 @@ export default function FromFieldDataToSmarterDecisionsSlide({ active, reducedMo
             We help farmers know where to look, what to verify, and where to act.
           </span>
         </div>
-        <button
-          type="button"
-          className="pres-no-print"
-          onClick={() => window.dispatchEvent(new CustomEvent('agrivyaan:open-compare'))}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 6,
-            padding: '7px 14px',
-            borderRadius: 999,
-            border: '1px solid var(--warn)',
-            background: 'var(--warn)',
-            color: '#07110b',
-            fontWeight: 800,
-            fontSize: '0.78rem',
-            cursor: 'pointer',
-          }}
-        >
-          Compare Farming Approaches
-        </button>
       </div>
 
       <SourceFooter
