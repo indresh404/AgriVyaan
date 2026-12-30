@@ -33,7 +33,9 @@ from . import proof as proof_mod
 from . import report as report_mod
 from . import stage1 as stage1_mod
 from . import stage2 as stage2_mod
+from . import stitch as stitch_mod
 from . import surface_dryness as dryness_mod
+from . import validate_run as validate_mod
 from .timing import StepTimer
 from .util import ensure_dir, now_iso, now_utc, parse_date, read_json, sha256_json, write_json
 from ..models import inference as model_inference
@@ -73,14 +75,21 @@ def resolve_inputs(cfg, inputs_dir: Optional[Path] = None) -> Dict[str, Any]:
     d = Path(inputs_dir or cfg.inputs_dir)
     if not d.is_absolute():
         d = (cfg.engine_dir / d).resolve()
+    dataset_dir = None
+    if (d / "order.txt").is_file() and list(d.glob("tile-*.png")):
+        dataset_dir = d
+    elif (d / "dataset" / "order.txt").is_file() and list((d / "dataset").glob("tile-*.png")):
+        dataset_dir = d / "dataset"
+
     full = None
     for pat in cfg.get("inputs.full_crop_globs", ["full_crop.*"]):
         full = _first_glob(d, pat)
         if full:
             break
     closeups: List[Dict[str, Any]] = []
+    cu_dir = dataset_dir if dataset_dir is not None else d
     for pat in cfg.get("inputs.closeup_globs", []):
-        p = _first_glob(d, pat)
+        p = _first_glob(cu_dir, pat) or _first_glob(d, pat)
         if p:
             closeups.append({"key": p.stem, "path": p, "file": p.name, "exif": _exif(p)})
     kml_path = d / str(cfg.get("inputs.kml", "crop.kml"))
@@ -91,6 +100,7 @@ def resolve_inputs(cfg, inputs_dir: Optional[Path] = None) -> Dict[str, Any]:
     neighbours_path = d / str(cfg.get("inputs.neighbours_json", "neighbours.json"))
     return {
         "dir": d,
+        "dataset_dir": dataset_dir,
         "full_crop": {"path": full, "file": full.name, "exif": _exif(full)} if full else None,
         "closeups": closeups,
         "kml": {"path": kml_path, "file": kml_path.name} if kml_path.is_file() else None,
@@ -434,8 +444,8 @@ def analyze(
     # -- inputs -------------------------------------------------------------
     with timer.step("inputs", "Read inputs, EXIF dates and SHA-256 hashes") as st:
         resolved = resolve_inputs(cfg, inputs_dir)
-        if not resolved.get("full_crop") or not resolved.get("kml"):
-            raise FileNotFoundError("inputs need a full-crop photo (full_crop.*) and crop.kml")
+        if (not resolved.get("full_crop") and not resolved.get("dataset_dir")) or not resolved.get("kml"):
+            raise FileNotFoundError("inputs need a full-crop photo (full_crop.*) or dataset tiles, plus crop.kml")
         crop = resolved.get("crop") or {}
         base_inputs = _input_records(cfg, resolved)
         survey_date = crop.get("survey_date")
@@ -470,9 +480,27 @@ def analyze(
     try:
         crop_key = prepare_records._crop_key(crop)
 
+        # -- Tile Stitching (when dataset_dir is present) ---------------------
+        stitch_res: Optional[Dict[str, Any]] = None
+        if resolved.get("dataset_dir") is not None:
+            with timer.step("stitch", "Inspect 16 aerial tiles and reconstruct stitched_field.png") as st:
+                stitch_res = stitch_mod.stitch_dataset(resolved["dataset_dir"], run_dir)
+                ensure_dir(run_dir / "images")
+                import shutil as _shutil
+                _shutil.copy2(stitch_res["preview_path"], run_dir / "images" / "stitched_field_preview.png")
+                timer.mark(
+                    st,
+                    counts={"tiles": stitch_res["manifest"]["tiles_placed"]},
+                    detail=f"{stitch_res['manifest']['tiles_placed']}/16 tiles ({stitch_res['manifest']['method']})",
+                )
+
         # -- Stage 1 ----------------------------------------------------------
         stage_inputs = {
-            "full_crop": resolved["full_crop"],
+            "full_crop": (
+                {"path": stitch_res["stitched_path"], "file": "stitched_field.png", "exif": {}}
+                if stitch_res is not None
+                else resolved["full_crop"]
+            ),
             "kml": resolved["kml"],
             "crop": crop,
             "corners_path": resolved["corners_path"],
@@ -481,11 +509,75 @@ def analyze(
         }
         stage1 = stage1_mod.run_stage1(cfg, timer, rid, run_dir, stage_inputs, anchor_iso)
         runtime = stage1.pop("_runtime", None) or {}
+        geojsons: Optional[Dict[str, str]] = None
+        if runtime.get("georef") is not None:
+            from . import georef as _geo_mod
+            if stitch_res is not None:
+                _geo_mod.attach_tile_provenance(runtime["georef"], stage1, stitch_res["manifest"])
+            geojsons = _geo_mod.export_geojsons(
+                runtime["georef"],
+                stage1,
+                stitch_res["manifest"] if stitch_res is not None else None,
+                run_dir,
+            )
 
         # -- Stage 2 ----------------------------------------------------------
         stage2 = stage2_mod.run_stage2(cfg, timer, rid, run_dir, stage_inputs, stage1, runtime)
         _emit_step("stage2", (stage1.get("images") or {}))
         closeups = stage2.get("closeups") or []
+
+        # Structured association: Top 3 Stage 1 priority zones -> closeup_1..3
+        expected_labels = {
+            "closeup_1": "Normal/Healthy",
+            "closeup_2": "Normal/Healthy",
+            "closeup_3": "Late Blight",
+        }
+        ranked_areas = stage1.get("areas") or []
+        zone_lookup = {str(z.get("zone_id")): z for z in ((stage1.get("zones") or {}).get("list") or [])}
+        closeup_associations: List[Dict[str, Any]] = []
+        for idx_cu, cu in enumerate(closeups):
+            cid = str(cu.get("closeup_id") or f"closeup_{idx_cu + 1}")
+            linked_area = ranked_areas[idx_cu] if idx_cu < len(ranked_areas) else None
+            linked_zid = str(linked_area.get("zone_id")) if linked_area else "unassigned"
+            z_rec = zone_lookup.get(linked_zid) or {}
+            ai_cls = cu.get("ai_classification") or {}
+            pred_cls = ai_cls.get("predicted_class") or "model_unavailable"
+            pred_score = ai_cls.get("model_score")
+            exp_lbl = expected_labels.get(cid, "unknown")
+            disagreement = None
+            if pred_cls != "model_unavailable":
+                matches_expected = (
+                    ("healthy" in pred_cls.lower() and "healthy" in exp_lbl.lower())
+                    or (pred_cls.lower() == exp_lbl.lower())
+                )
+                if not matches_expected:
+                    disagreement = f"Model predicted '{pred_cls}' ({pred_score}) vs expected scenario '{exp_lbl}'; human verification required."
+            else:
+                disagreement = "No trained model prediction available; human verification required."
+            loc_meta = cu.get("location") or {}
+            closeup_associations.append({
+                "closeup_id": cid,
+                "priority_rank": idx_cu + 1,
+                "linked_zone_id": linked_zid,
+                "source_image": cu.get("image"),
+                "parent_aerial_tiles": z_rec.get("source_tiles") or (linked_area.get("source_tiles") if linked_area else []) or [],
+                "inspection_coordinates": {
+                    "frame_xy_m": [linked_area.get("x_m"), linked_area.get("y_m")] if linked_area else None,
+                    "lonlat": loc_meta.get("lonlat"),
+                },
+                "image_quality": cu.get("quality"),
+                "provenance": "intended_inspection_association (not GPS-tagged capture)",
+                "expected_scenario_label": exp_lbl,
+                "model_used": ai_cls.get("model_id") or "ixrbhii/potato-disease-convnext",
+                "model_version": ai_cls.get("model_version") or "1.0.0-convnext-small",
+                "model_prediction": pred_cls,
+                "model_score": pred_score,
+                "model_scores": ai_cls.get("class_scores") or [],
+                "disagreement_note": disagreement,
+                "verification_status": "pending_human_verification",
+                "confirmed_diagnosis": None,
+            })
+        write_json(run_dir / "closeup_associations.json", closeup_associations)
         with_spots = [c for c in closeups if int(c.get("spot_count") or 0) > 0]
         st2_summary = {
             "closeup_count": len(closeups),
@@ -999,6 +1091,21 @@ def analyze(
 
         with timer.step("report", "Render self-contained HTML report (relative images, inline SVG, no network)") as st:
             if write_report:
+                rep = report_mod.build_report(cfg, run_dir)
+                integrity = validate_mod.validate_run(
+                    run_dir=run_dir,
+                    dataset_inspection=stitch_res["inspection"] if stitch_res is not None else None,
+                    stitch_manifest=stitch_res["manifest"] if stitch_res is not None else None,
+                    stage1=stage1,
+                    stage2=stage2,
+                    closeup_associations=closeup_associations,
+                    soil_card=soil_card,
+                    weather=weather,
+                    records=records_out,
+                    geojsons=geojsons,
+                )
+                write_json(run_dir / "data_integrity.json", integrity)
+                # Re-render report so data_integrity.json is embedded
                 rep = report_mod.build_report(cfg, run_dir)
                 size = rep.stat().st_size
                 audit_mod.append_event(

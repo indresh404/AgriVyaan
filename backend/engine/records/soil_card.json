@@ -22,18 +22,18 @@
   ],
   "recommendation_note": "Recommendation lines are entered in words only; no doses or product brands.",
   "values": {
-    "N": {"value": 245, "unit": "kg/ha", "rating": "Medium"},
-    "P": {"value": 18, "unit": "kg/ha", "rating": "Medium"},
-    "K": {"value": 310, "unit": "kg/ha", "rating": "High"},
-    "S": {"value": 9.2, "unit": "ppm", "rating": "Low"},
-    "Zn": {"value": 0.48, "unit": "ppm", "rating": "Low"},
-    "Fe": {"value": 6.1, "unit": "ppm", "rating": "Medium"},
-    "Cu": {"value": 1.2, "unit": "ppm", "rating": "High"},
-    "Mn": {"value": 7.4, "unit": "ppm", "rating": "High"},
-    "B": {"value": 0.41, "unit": "ppm", "rating": "Low"},
-    "pH": {"value": 7.8, "unit": "unitless", "rating": "Slightly alkaline"},
+    "N": {"value": 142, "unit": "kg/ha", "rating": "Low"},
+    "P": {"value": 9, "unit": "kg/ha", "rating": "Low"},
+    "K": {"value": 118, "unit": "kg/ha", "rating": "Low"},
+    "S": {"value": 8.4, "unit": "ppm", "rating": "Low"},
+    "Zn": {"value": 0.42, "unit": "ppm", "rating": "Low"},
+    "Fe": {"value": 5.8, "unit": "ppm", "rating": "Medium"},
+    "Cu": {"value": 1.1, "unit": "ppm", "rating": "High"},
+    "Mn": {"value": 6.9, "unit": "ppm", "rating": "High"},
+    "B": {"value": 0.36, "unit": "ppm", "rating": "Low"},
+    "pH": {"value": 5.4, "unit": "unitless", "rating": "Moderately acidic"},
     "EC": {"value": 0.42, "unit": "dS/m", "rating": "Normal"},
-    "OC": {"value": 0.58, "unit": "%", "rating": "Medium"}
+    "OC": {"value": 0.41, "unit": "%", "rating": "Low"}
   },
   "rating_source": "ratings derived from the rating scales in data/soil_ranges.json (TO VERIFY against the printed card)"
 }

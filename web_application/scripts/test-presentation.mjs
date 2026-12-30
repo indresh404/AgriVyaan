@@ -6,15 +6,15 @@ import test from 'node:test';
 const root = path.resolve('src/features/presentation');
 const facts = JSON.parse(fs.readFileSync(path.join(root, 'content', 'facts.json'), 'utf8'));
 
-test('slide registry order: 21 enabled slides sorted by filename', () => {
+test('slide registry order: 18 enabled slides sorted by filename', () => {
   const slidesDir = path.join(root, 'slides');
   const files = fs
     .readdirSync(slidesDir)
     .filter((f) => f.endsWith('.tsx') && !f.startsWith('_'))
     .sort((a, b) => a.localeCompare(b));
-  assert.equal(files.length, 21);
+  assert.equal(files.length, 18);
   assert.equal(files[0], '010-title.tsx');
-  assert.equal(files[files.length - 1], '200-closing.tsx');
+  assert.equal(files[files.length - 1], '210-survey-gallery.tsx');
   for (let i = 1; i < files.length; i++) {
     assert.ok(files[i - 1].localeCompare(files[i]) < 0);
   }

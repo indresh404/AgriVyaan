@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from . import charts
-from .report_parts1 import DISCLAIMER, NO_ACCURACY, badge, esc, figure, fmt, section, stat, table
+from .report_parts1 import DISCLAIMER, NO_ACCURACY, badge, esc, figure, fmt, graph_note, section, stat, table
 
 DIRECTION_BADGE = {"worse": "bad", "better": "ok", "same": "info", "not enough data": "warn"}
 
@@ -50,6 +50,10 @@ def change_html(change: Dict[str, Any], stage1: Dict[str, Any], records: Optiona
             parts.append(charts.line_chart(
                 [{"name": "Green cover %", "values": [s.get("green_pct") for s in series], "color": charts.GREEN}],
                 title="Green cover across measured scans", unit="%", labels=[str(s.get("flown_at") or "") for s in series],
+            ))
+            parts.append(graph_note(
+                "Green cover trend",
+                "Plots whole-field green canopy percentage across actual drone flights (origin: captured). A downward slope signals canopy loss or stress; an upward slope confirms recovery.",
             ))
         spot_upd = (records or {}).get("spot_memory_update") or {}
         rec_zones = spot_upd.get("recovered_zones") or []
@@ -156,16 +160,32 @@ def weather_html(weather: Dict[str, Any]) -> str:
             {"name": "Temperature °C", "values": ch.get("temperature_c"), "color": charts.ORANGE},
             {"name": "Dew point °C", "values": ch.get("dew_point_c"), "color": charts.BLUE},
         ], title="Temperature and dew point", unit="°C", labels=times))
+        parts.append(graph_note(
+            "Temperature vs dew point",
+            "When air temperature (orange) drops close to the dew point (blue), moisture condenses on leaves. Prolonged leaf wetness in cool-mild temperatures increases Late Blight risk.",
+        ))
         parts.append(charts.line_chart([
             {"name": "Relative humidity %", "values": ch.get("humidity_pct"), "color": charts.BLUE},
         ], title="Relative humidity", unit="%", labels=times))
+        parts.append(graph_note(
+            "Relative humidity",
+            "Tracks hourly atmospheric humidity (%). Sustained hours above 85–90% favour fungal spore germination on potato foliage.",
+        ))
         days, rain = _daily(times, ch.get("precipitation_mm") or [])
         if days:
             parts.append(charts.bar_chart(days, rain, title="Precipitation by day", unit="mm", color=charts.BLUE, height=210))
+            parts.append(graph_note(
+                "Daily precipitation",
+                "Total rainfall (mm) per day. Upcoming rain reduces irrigation need but increases splash dispersal of leaf pathogens.",
+            ))
         parts.append(charts.line_chart([
             {"name": "Topsoil moisture", "values": ch.get("soil_moisture"), "color": charts.GREEN},
             {"name": "Soil temperature °C", "values": ch.get("soil_temperature_c"), "color": charts.PURPLE},
         ], title="Topsoil moisture and soil temperature", unit="m³/m³ and °C", labels=times))
+        parts.append(graph_note(
+            "Topsoil moisture & soil temperature",
+            "Modelled 0–7 cm soil moisture (m³/m³, green) and soil temperature (°C, purple). Helps verify whether dry canopy patches match dry topsoil before irrigating.",
+        ))
     arch = weather.get("archive_summary")
     if arch:
         parts.append("<h3>Archive summary for the survey window</h3>")

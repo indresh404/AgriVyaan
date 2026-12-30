@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Code2, ExternalLink, FileText, Film, Globe, Layers } from 'lucide-react';
+import { Code2, ExternalLink, FileText, Film, GitCompareArrows, Globe, Layers } from 'lucide-react';
 import { AnimatedHeadline } from '../components/AnimatedText';
 import { SourceFooter } from '../components/SourceFooter';
 import sdgData from '../content/sdg.json';
@@ -25,9 +25,9 @@ const WORKFLOW_STEPS = [
 
 const SLIDESHOW_IMAGES = [
   { src: '/presentation/survey/full_crop-1280.webp', caption: 'Whole-crop aerial survey' },
-  { src: '/assets/ai/stage1_after.png', caption: 'Stage 1 weak-area AOIs' },
-  { src: '/assets/ai/stage1_exg_heat.png', caption: 'ExG vegetation heatmap' },
-  { src: '/assets/ai/stage1_zone_heatmap.png', caption: '6×6 zone triage grid' },
+  { src: '/presentation/survey/stage1_after-640.webp', caption: 'Stage 1 weak-area AOIs' },
+  { src: '/presentation/survey/stage1_exg_heat-640.webp', caption: 'ExG vegetation heatmap' },
+  { src: '/presentation/assets/stage1_zone_heatmap.webp', caption: '6×6 zone triage grid' },
   { src: '/presentation/survey/closeup_1-640.webp', caption: 'Close-up 1 inspection' },
   { src: '/presentation/survey/closeup_2-640.webp', caption: 'Close-up 2 inspection' },
   { src: '/presentation/survey/closeup_3-640.webp', caption: 'Close-up 3 inspection' },
@@ -159,15 +159,41 @@ export default function ClosingSummarySlide({ active, reducedMotion }: SlideProp
                     color: 'var(--text)',
                     textDecoration: 'none',
                     fontSize: '0.72rem',
-                    fontWeight: 600,
+                    fontWeight: 700,
                   }}
                 >
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    <Icon size={13} color="var(--ok)" style={{ flexShrink: 0 }} /> {label}
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <Icon size={13} style={{ color: 'var(--accent)' }} />
+                    {label}
                   </span>
-                  <ExternalLink size={11} color="var(--muted)" style={{ flexShrink: 0 }} />
+                  <ExternalLink size={11} style={{ color: 'var(--muted)' }} />
                 </a>
               ))}
+              <button
+                type="button"
+                className="pres-no-print"
+                onClick={() => window.dispatchEvent(new CustomEvent('agrivyaan:open-compare'))}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 6,
+                  padding: '6px 9px',
+                  borderRadius: 8,
+                  background: 'color-mix(in srgb, var(--warn) 14%, var(--bg))',
+                  border: '1px solid var(--warn)',
+                  color: 'var(--warn)',
+                  fontSize: '0.72rem',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <GitCompareArrows size={13} />
+                  Compare Approaches
+                </span>
+                <ExternalLink size={11} />
+              </button>
             </div>
           </div>
         </div>

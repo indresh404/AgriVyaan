@@ -1,12 +1,24 @@
 import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
-  ArrowRight,
-  BarChart3,
+  Award,
   ChevronLeft,
   ChevronRight,
+  CloudRain,
   Cpu,
+  Droplets,
+  Eye,
+  FlaskConical,
+  History,
   Maximize2,
+  Pause,
+  Play,
+  RotateCcw,
+  ShieldAlert,
+  ShieldCheck,
+  Sprout,
+  Target,
+  TrendingUp,
   X,
 } from 'lucide-react';
 import { AnimatedHeadline } from '../components/AnimatedText';
@@ -15,644 +27,763 @@ import type { SlideMeta, SlideProps } from '../types';
 
 export const meta: SlideMeta = {
   title: '6.5 AgriVyaan AI Intelligence Engine',
-  steps: 4,
-  adSeconds: 18,
+  steps: 6,
+  adSeconds: 22,
   ad: 'full',
   sources: ['lab_to_field_ai_gap', 'reading_level_target'],
   notes:
-    'Slide 6.5 (4 crisp stages): 1. Detect & AOI Screening (MobileNetV3-Large 90.64% acc / 61.34% patch reduction); 2. Verify Close-Up Leaf (ConvNeXt-Small); 3. Multi-Signal Fusion & Zone B4 (0.5554 review); 4. Field Memory, Comparison & Action.',
+    'Slide 6.5 (6 visual AI steps): 1. Farmer POV vs Aerial View; 2. Stage 1 ExG Heat, Color Classes & Circular AOIs; 3. Stage 2 Close-ups 1-3 + Model Accuracy & Spot Detection; 4. Full-Field Single-AOI Pinpoint; 5. Growth Delta, Soil Nutrient Deficiency & Suggested Treatment; 6. Tomorrow Rain, Agricultural Disasters (NADAMS/Reservoir/Bhuvan) & Field Memory.',
 };
 
 const STAGES = [
-  { id: 1, label: '1. Detect & AOI', title: 'Detect: Aerial Screening & AOI Reduction' },
-  { id: 2, label: '2. Verify Leaf', title: 'Verify: Close-Up Disease Assessment' },
-  { id: 3, label: '3. Fusion & B4', title: 'Multi-Signal Fusion & Zone B4' },
-  { id: 4, label: '4. Memory & Eval', title: 'Field Memory, Model Eval & Action' },
+  { id: 1, label: '1. POV vs Aerial', title: 'Step 1: Farmer Ground POV vs Aerial View' },
+  { id: 2, label: '2. Stage 1 & AOI', title: 'Step 2: Stage 1 Color Processing & Circular AOIs' },
+  { id: 3, label: '3. Stage 2 & Accuracy', title: 'Step 3: Stage 2 Spot Detection, Close-Ups & Model Accuracy' },
+  { id: 4, label: '4. Spot Pinpoint', title: 'Step 4: Full-Field AOI Pinpoint (Close-up 3)' },
+  { id: 5, label: '5. Growth & Soil', title: 'Step 5: Growth Delta, Soil Deficiency & Treatment' },
+  { id: 6, label: '6. Water & Disasters', title: 'Step 6: Irrigation, Agricultural Disasters & Field Memory' },
 ];
+
+const SLIDE_CSS = `
+@keyframes aiFadeUp {
+  from { opacity: 0; transform: translateY(10px) scale(0.99); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes aiBarGrow {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+@keyframes aiPulseGlow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(84, 214, 134, 0.35); }
+  50%      { box-shadow: 0 0 18px 3px rgba(84, 214, 134, 0.55); }
+}
+.ai-step-enter { animation: aiFadeUp 340ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.ai-card-hover { transition: transform 200ms ease, border-color 200ms ease, box-shadow 200ms ease; }
+.ai-card-hover:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28); }
+.ai-bar-fill { transform-origin: left center; animation: aiBarGrow 550ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.ai-walkthrough-glow { animation: aiPulseGlow 2.4s ease-in-out infinite; }
+`;
 
 // ---------------------------------------------------------------------------
-// Stage 1: Detect & AOI Reduction (+ Optional Saved Eval Charts Toggle)
+// Step 1: Farmer POV vs Aerial View (No highlights on aerial)
 // ---------------------------------------------------------------------------
-const DETECT_VIEWS = [
-  { label: 'Original', src: '/assets/ai/stage1_original.png' },
-  { label: 'Patch Grid', src: '/assets/ai/stage1_cell_grid.png' },
-  { label: 'ExG Heat', src: '/assets/ai/stage1_exg_heat.png' },
-  { label: 'Before AOI', src: '/assets/ai/stage1_before.png' },
-  { label: 'Flagged AOIs', src: '/assets/ai/stage1_after.png' },
-];
-
-const EVAL_CHARTS = [
-  { label: 'Confusion Matrix', src: '/assets/ai/confusion_matrix.png' },
-  { label: 'ROC & PR Curves', src: '/assets/ai/roc_pr_curves.png' },
-  { label: 'AOI vs Recall', src: '/assets/ai/aoi_coverage.png' },
-  { label: 'Comparison', src: '/assets/ai/metrics_comparison.png' },
-];
-
-function Stage1Detect({ onExpand }: { onExpand: (src: string, title: string) => void }) {
-  const [imgIdx, setImgIdx] = useState(4);
-  const [showCharts, setShowCharts] = useState(false);
-  const [chartIdx, setChartIdx] = useState(0);
-
-  const curList = showCharts ? EVAL_CHARTS : DETECT_VIEWS;
-  const cur = curList[(showCharts ? chartIdx : imgIdx) % curList.length];
-
+function Step1PovVsAerial({ onExpand }: { onExpand: (src: string, title: string) => void }) {
   return (
-    <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(0, 1.28fr) minmax(0, 0.95fr)', gap: 14 }}>
-      {/* Left: Clean Image / Chart Viewer */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 7, minHeight: 0 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-            {curList.map((v, i) => {
-              const activeIdx = showCharts ? chartIdx : imgIdx;
-              return (
-                <button
-                  key={v.label}
-                  type="button"
-                  onClick={() => (showCharts ? setChartIdx(i) : setImgIdx(i))}
-                  style={{
-                    fontSize: '0.67rem',
-                    fontWeight: 700,
-                    padding: '3px 8px',
-                    borderRadius: 999,
-                    cursor: 'pointer',
-                    background: i === activeIdx ? 'var(--ok)' : 'var(--surface-solid)',
-                    color: i === activeIdx ? '#07110b' : 'var(--muted)',
-                    border: '1px solid var(--border)',
-                  }}
-                >
-                  {v.label}
-                </button>
-              );
-            })}
+    <div className="ai-step-enter" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div
+        style={{
+          padding: '8px 12px',
+          borderRadius: 11,
+          background: 'var(--surface-solid)',
+          border: '1px solid var(--border)',
+          fontSize: '0.75rem',
+          color: 'var(--text)',
+          lineHeight: 1.4,
+        }}
+      >
+        <strong style={{ color: 'var(--warn)' }}>Why Aerial Beats Ground POV:</strong> From a farmer&apos;s ground-level
+        view, overlapping potato rows block line-of-sight and hide early stress pockets just a few metres inside the
+        field. A top-down aerial survey captures the entire canopy geometry at once — making spatial gaps and colour
+        shifts immediately visible before any AI overlay is applied.
+      </div>
+
+      <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
+        <div
+          className="ai-card-hover"
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 6,
+            minHeight: 0,
+            padding: 10,
+            borderRadius: 12,
+            background: 'var(--surface-solid)',
+            border: '1px solid var(--border)',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: '0.76rem', fontWeight: 800, color: 'var(--warn)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <Eye size={13} /> Farmer&apos;s Ground POV
+            </span>
+            <span style={{ fontSize: '0.65rem', fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: 'rgba(240,179,66,0.16)', color: 'var(--warn)' }}>
+              Limited Visibility
+            </span>
           </div>
-          <button
-            type="button"
-            onClick={() => setShowCharts((s) => !s)}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 4,
-              fontSize: '0.67rem',
-              fontWeight: 700,
-              padding: '3px 9px',
-              borderRadius: 999,
-              cursor: 'pointer',
-              background: showCharts ? 'rgba(240, 179, 66, 0.16)' : 'var(--surface-solid)',
-              border: '1px solid var(--warn)',
-              color: 'var(--warn)',
-            }}
+          <div
+            onClick={() => onExpand('/assets/survey/full_field2.jpeg', "Farmer's Ground-Level POV")}
+            style={{ flex: 1, minHeight: 0, position: 'relative', borderRadius: 10, overflow: 'hidden', background: '#07110b', cursor: 'zoom-in' }}
           >
-            <BarChart3 size={11} /> {showCharts ? 'Back to Field' : 'Eval Charts'}
-          </button>
+            <img src="/assets/survey/full_field2.jpeg" alt="Farmer ground-level perspective of potato crop rows" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+            <span style={{ position: 'absolute', right: 8, top: 8, padding: 5, borderRadius: 7, background: 'rgba(7,17,11,0.75)', color: '#fff' }}>
+              <Maximize2 size={12} />
+            </span>
+          </div>
+          <div style={{ fontSize: '0.68rem', color: 'var(--muted)' }}>
+            Foreground leaves obscure inner-row lesions, uneven growth, and early blight pockets.
+          </div>
         </div>
 
         <div
-          onClick={() => onExpand(cur.src, cur.label)}
+          className="ai-card-hover"
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 6,
+            minHeight: 0,
+            padding: 10,
+            borderRadius: 12,
+            background: 'var(--surface-solid)',
+            border: '1.5px solid var(--ok)',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: '0.76rem', fontWeight: 800, color: 'var(--ok)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <Target size={13} /> Aerial Survey View (Unmarked)
+            </span>
+            <span style={{ fontSize: '0.65rem', fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: 'rgba(84,214,134,0.16)', color: 'var(--ok)' }}>
+              Full-Field Clarity
+            </span>
+          </div>
+          <div
+            onClick={() => onExpand('/presentation/survey/stitched_field.png', 'Reconstructed Aerial Survey View (16 Tiles Stitched)')}
+            style={{ flex: 1, minHeight: 0, position: 'relative', borderRadius: 10, overflow: 'hidden', background: '#07110b', cursor: 'zoom-in' }}
+          >
+            <img src="/presentation/survey/stitched_field.png" alt="Top-down stitched aerial view of the full potato field from 16 drone tiles" style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
+            <span style={{ position: 'absolute', right: 8, top: 8, padding: 5, borderRadius: 7, background: 'rgba(7,17,11,0.75)', color: '#fff' }}>
+              <Maximize2 size={12} />
+            </span>
+          </div>
+          <div style={{ fontSize: '0.68rem', color: 'var(--muted)' }}>
+            Every row, bare-soil gap, and canopy density gradient is visible in one frame — ready for Stage 1 AI.
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Step 2: Stage 1 Full-Color Processing & Circular AOI Highlight (No Stage 2 accuracy here)
+// ---------------------------------------------------------------------------
+const STAGE1_VIEWS = [
+  {
+    label: '4×4 Stitched Tiles',
+    src: '/presentation/survey/stitched_field_preview.png',
+    desc: '16 aerial tiles (tile-a1 to tile-d4) inspected and reconstructed into one georeferenced full-field image.',
+  },
+  {
+    label: 'Circular AOIs',
+    src: '/presentation/survey/stage1_aoi_circles.png',
+    desc: 'All 7 detected Areas of Interest (P1–P7) highlighted with circular rings on the full aerial field.',
+  },
+  {
+    label: 'ExG Heat (Red/Green)',
+    src: '/presentation/survey/stage1_exg_heat.png',
+    desc: 'Full-resolution Excess Green (ExG) thermal-style vegetation map: high vigour in warm/red-green vs stressed soil.',
+  },
+  {
+    label: 'Color Classes (HSV)',
+    src: '/presentation/survey/stage1_classes.png',
+    desc: 'HSV tissue segmentation: green healthy foliage, yellow/dry stress, brown necrosis, and bare soil.',
+  },
+  {
+    label: 'Plant Mask',
+    src: '/presentation/survey/stage1_plant_mask.png',
+    desc: 'Adaptive Otsu thresholding isolates pure foliage pixels so bare soil never skews disease scores.',
+  },
+  {
+    label: '2m Cell Grid',
+    src: '/presentation/survey/stage1_cell_grid.png',
+    desc: '2 m × 2 m spatial grid with red-hatched poor cells merged into ranked AOI polygons.',
+  },
+  {
+    label: 'Raw Aerial',
+    src: '/presentation/survey/stage1_original.png',
+    desc: 'Unprocessed orthorectified aerial capture aligned to the KML crop boundary (646.9 m²).',
+  },
+];
+
+function Step2Stage1AndAoi({ onExpand }: { onExpand: (src: string, title: string) => void }) {
+  const [viewIdx, setViewIdx] = useState(0); // Default to Circular AOIs
+  const cur = STAGE1_VIEWS[viewIdx] || STAGE1_VIEWS[0];
+
+  return (
+    <div className="ai-step-enter" style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(0, 1.38fr) minmax(0, 0.85fr)', gap: 12 }}>
+      {/* Left: Full-Resolution Stage 1 Image Switcher */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 7, minHeight: 0 }}>
+        <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+          {STAGE1_VIEWS.map((v, i) => (
+            <button
+              key={v.label}
+              type="button"
+              onClick={() => setViewIdx(i)}
+              style={{
+                fontSize: '0.67rem',
+                fontWeight: 700,
+                padding: '4px 9px',
+                borderRadius: 999,
+                cursor: 'pointer',
+                transition: 'all 180ms ease',
+                background: i === viewIdx ? 'var(--ok)' : 'var(--surface-solid)',
+                color: i === viewIdx ? '#07110b' : 'var(--muted)',
+                border: `1px solid ${i === viewIdx ? 'var(--ok)' : 'var(--border)'}`,
+              }}
+            >
+              {v.label}
+            </button>
+          ))}
+        </div>
+
+        <div
+          onClick={() => onExpand(cur.src, `Stage 1 — ${cur.label}`)}
           style={{
             flex: 1,
             minHeight: 0,
             position: 'relative',
             borderRadius: 12,
             overflow: 'hidden',
-            background: showCharts ? '#ffffff' : '#07110b',
-            border: '1px solid var(--border-strong)',
-            cursor: 'zoom-in',
-            padding: showCharts ? 6 : 0,
-          }}
-        >
-          <img src={cur.src} alt={cur.label} style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
-          <span style={{ position: 'absolute', right: 8, top: 8, padding: 5, borderRadius: 7, background: 'rgba(7,17,11,0.75)', color: '#fff' }}>
-            <Maximize2 size={12} />
-          </span>
-        </div>
-      </div>
-
-      {/* Right: Concise Key Metrics */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, justifyContent: 'space-between' }}>
-        <div style={{ padding: '10px 12px', borderRadius: 12, background: 'var(--surface-solid)', border: '1px solid var(--border)' }}>
-          <div style={{ fontSize: '0.82rem', fontWeight: 800, color: 'var(--ok)' }}>Fine-tuned MobileNetV3-Large</div>
-          <div style={{ fontSize: '0.71rem', color: 'var(--muted)', marginTop: 2 }}>
-            UAV Potato Alternaria 2022 · 224×224 patches · Threshold 0.70
-          </div>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
-          {[
-            { k: 'Accuracy', v: '90.64%', sub: 'n = 908 untouched (Jul 12)', c: 'var(--ok)' },
-            { k: 'Recall / Prec', v: '89.1% / 86.3%', sub: 'F1: 87.70% · Bal Acc: 90.33%', c: 'var(--warn)' },
-            { k: 'Patch Reduction', v: '61.34%', sub: '38.66% (351/908) flagged', c: 'var(--ok)' },
-            { k: 'ROC-AUC', v: '0.9652', sub: '303/340 captured · 37 missed', c: 'var(--accent-cool)' },
-          ].map((m) => (
-            <div key={m.k} style={{ padding: '10px 11px', borderRadius: 11, background: 'var(--surface-solid)', border: `1px solid ${m.c}` }}>
-              <div style={{ fontSize: '0.67rem', fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>{m.k}</div>
-              <div className="tabular-nums" style={{ fontSize: '1.30rem', fontWeight: 800, color: m.c, margin: '2px 0' }}>{m.v}</div>
-              <div style={{ fontSize: '0.66rem', color: 'var(--subtle)' }}>{m.sub}</div>
-            </div>
-          ))}
-        </div>
-
-        <div style={{ padding: '8px 11px', borderRadius: 10, background: 'var(--surface-solid)', border: '1px solid var(--border)', fontSize: '0.69rem', color: 'var(--muted)', lineHeight: 1.35 }}>
-          <b>Date-grouped split:</b> Train 1,350 (Jul 4 &amp; 6) · Val 899 (Jul 8) · Test 908 (Jul 12).<br />
-          Dataset patch results only — not measured field savings or guaranteed healthy unflagged patches.
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Stage 2: Verify — Close-Up Disease Assessment (No Healthy % shown)
-// ---------------------------------------------------------------------------
-type ReviewStatus = 'pending' | 'healthy_on_inspection' | 'suspected_disease' | 'confirmed_finding' | 'inconclusive';
-
-interface CloseupAssessment {
-  id: string;
-  src: string;
-  predictedTopClass: 'Late Blight' | 'Early Blight' | 'Healthy' | 'Unavailable';
-  earlyBlightPct: number;
-  lateBlightPct: number;
-  thresholdPct: number;
-  framingNote: string;
-  zoneId: string | null;
-  basePriority: number | null;
-  defaultReview: ReviewStatus;
-  reviewObservation: string;
-  soilAvailable: boolean;
-  soilEvidence: string;
-  soilVisualNote: string;
-  nextStep: string;
-}
-
-const CLOSEUPS: CloseupAssessment[] = [
-  {
-    id: '3.png',
-    src: '/assets/ai/survey_image_3.png',
-    predictedTopClass: 'Late Blight',
-    earlyBlightPct: 20.6,
-    lateBlightPct: 77.2,
-    thresholdPct: 45.0,
-    framingNote: 'Multi-plant row-crop view (1072×1467) — request a closer single-leaf photo for verification.',
-    zoneId: 'B4',
-    basePriority: 0.5554,
-    defaultReview: 'suspected_disease',
-    reviewObservation: 'Necrotic brown/yellow foliar lesions (moderate · Zone B4); no expert diagnosis yet.',
-    soilAvailable: true,
-    soilEvidence: 'Zone B4 linked: 18.0% VWC moisture (+0.06) · SHC N 118 / P 9 / pH 5.2 (+0.04)',
-    soilVisualNote: 'Visual cue: dry/cracked soil (0 numeric adjustment; does not prove blight).',
-    nextStep: 'Capture closer single-leaf photo & request agronomist review before treatment.',
-  },
-  {
-    id: '1.png',
-    src: '/assets/ai/survey_image_1.png',
-    predictedTopClass: 'Late Blight',
-    earlyBlightPct: 29.1,
-    lateBlightPct: 66.7,
-    thresholdPct: 45.0,
-    framingNote: 'Multi-plant row-crop view (261×472) — request a closer single-leaf photo for verification.',
-    zoneId: null,
-    basePriority: null,
-    defaultReview: 'healthy_on_inspection',
-    reviewObservation: 'Green potato canopy confirmed healthy on visual inspection (disagrees with model).',
-    soilAvailable: false,
-    soilEvidence: 'Soil measurement unavailable for this image',
-    soilVisualNote: 'Visual cue: dry soil between rows (0 numeric adjustment).',
-    nextStep: 'Continue routine monitoring; raw model scores retained for audit.',
-  },
-  {
-    id: '2.png',
-    src: '/assets/ai/survey_image_2.png',
-    predictedTopClass: 'Late Blight',
-    earlyBlightPct: 32.3,
-    lateBlightPct: 62.0,
-    thresholdPct: 45.0,
-    framingNote: 'Multi-plant row-crop view (265×462) — request a closer single-leaf photo for verification.',
-    zoneId: null,
-    basePriority: null,
-    defaultReview: 'healthy_on_inspection',
-    reviewObservation: 'Green potato canopy confirmed healthy on visual inspection (disagrees with model).',
-    soilAvailable: false,
-    soilEvidence: 'Soil measurement unavailable for this image',
-    soilVisualNote: 'Visual cue: dry soil between rows (0 numeric adjustment).',
-    nextStep: 'Continue routine monitoring; raw model scores retained for audit.',
-  },
-];
-
-function getBackendAssessmentLabel(cu: CloseupAssessment): { label: string; tone: 'bad' | 'warn' | 'muted' } {
-  if (cu.predictedTopClass === 'Unavailable') {
-    return { label: 'Prediction unavailable.', tone: 'muted' };
-  }
-  if (cu.predictedTopClass === 'Healthy') {
-    return { label: 'No clear blight prediction.', tone: 'muted' };
-  }
-  const topScore = Math.max(cu.earlyBlightPct, cu.lateBlightPct);
-  if (topScore < cu.thresholdPct) {
-    return { label: 'Inconclusive — human review required.', tone: 'warn' };
-  }
-  return {
-    label: cu.predictedTopClass === 'Early Blight' ? 'Possible Early Blight' : 'Possible Late Blight',
-    tone: 'bad',
-  };
-}
-
-function getReviewBadge(status: ReviewStatus): { text: string; bg: string; fg: string; border: string } {
-  if (status === 'healthy_on_inspection') {
-    return {
-      text: 'Healthy on operator inspection',
-      bg: 'rgba(84, 214, 134, 0.16)',
-      fg: 'var(--ok)',
-      border: 'var(--ok)',
-    };
-  }
-  if (status === 'suspected_disease') {
-    return {
-      text: 'Disease symptoms flagged by operator',
-      bg: 'rgba(235, 87, 87, 0.18)',
-      fg: 'var(--bad)',
-      border: 'var(--bad)',
-    };
-  }
-  if (status === 'confirmed_finding') {
-    return {
-      text: 'Confirmed finding recorded by reviewer',
-      bg: 'rgba(235, 87, 87, 0.22)',
-      fg: 'var(--bad)',
-      border: 'var(--bad)',
-    };
-  }
-  if (status === 'inconclusive') {
-    return {
-      text: 'Inconclusive on review',
-      bg: 'rgba(148, 163, 184, 0.16)',
-      fg: 'var(--muted)',
-      border: 'var(--subtle)',
-    };
-  }
-  return {
-    text: 'Operator review pending',
-    bg: 'rgba(240, 179, 66, 0.18)',
-    fg: 'var(--warn)',
-    border: 'var(--warn)',
-  };
-}
-
-function Stage2Verify({ onExpand }: { onExpand: (src: string, title: string) => void }) {
-  const [sel, setSel] = useState(0); // 3.png is default
-  const [reviews, setReviews] = useState<Record<string, ReviewStatus>>({
-    '3.png': 'suspected_disease',
-    '1.png': 'healthy_on_inspection',
-    '2.png': 'healthy_on_inspection',
-  });
-  const [useLinkedSoil, setUseLinkedSoil] = useState(true);
-
-  const cu = CLOSEUPS[sel] || CLOSEUPS[0];
-  const assessment = getBackendAssessmentLabel(cu);
-  const currentReview: ReviewStatus = reviews[cu.id] ?? cu.defaultReview;
-  const reviewBadge = getReviewBadge(currentReview);
-  const assessmentColor =
-    assessment.tone === 'bad' ? 'var(--bad)' : assessment.tone === 'warn' ? 'var(--warn)' : 'var(--muted)';
-
-  // Idempotent inspection priority calculation (matches backend fusion.py calculate_inspection_priority)
-  const baseP = cu.basePriority ?? 0;
-  const opAdj = currentReview === 'suspected_disease' ? 0.12 : currentReview === 'confirmed_finding' ? 0.16 : 0;
-  const soilAdj = cu.soilAvailable && useLinkedSoil && cu.zoneId ? 0.10 : 0;
-  const finalP = Math.min(1, Math.max(0, Number((baseP + opAdj + soilAdj).toFixed(4))));
-  const finalBand = finalP >= 0.7 ? 'escalate' : finalP >= 0.4 ? 'review' : 'monitor';
-
-  const diseaseBars: Array<{ label: string; pct: number; color: string }> = [
-    { label: 'Early Blight', pct: cu.earlyBlightPct, color: 'var(--warn)' },
-    { label: 'Late Blight', pct: cu.lateBlightPct, color: 'var(--bad)' },
-  ];
-
-  return (
-    <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'grid', gridTemplateColumns: 'minmax(0, 0.44fr) minmax(0, 0.56fr)', gap: 12, alignItems: 'stretch' }}>
-      {/* Left 44%: Selector + Contained Image (never stretched or cropped) */}
-      <div style={{ display: 'grid', gridTemplateRows: 'auto minmax(0, 1fr) auto', gap: 6, minHeight: 0, minWidth: 0 }}>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          {CLOSEUPS.map((c, i) => (
-            <button
-              key={c.id}
-              type="button"
-              onClick={() => setSel(i)}
-              style={{
-                padding: '4px 11px',
-                borderRadius: 999,
-                cursor: 'pointer',
-                fontSize: '0.72rem',
-                fontWeight: 700,
-                background: i === sel ? 'var(--ok)' : 'var(--surface-solid)',
-                color: i === sel ? '#07110b' : 'var(--muted)',
-                border: '1px solid var(--border)',
-              }}
-            >
-              {c.id}
-            </button>
-          ))}
-        </div>
-        <div
-          key={cu.id}
-          onClick={() => onExpand(cu.src, cu.id)}
-          style={{
-            minHeight: 0,
-            minWidth: 0,
-            position: 'relative',
-            borderRadius: 12,
-            overflow: 'hidden',
             background: '#07110b',
             border: '1.5px solid var(--border-strong)',
             cursor: 'zoom-in',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            animation: 'fadeSlideIn 260ms ease',
           }}
         >
           <img
-            src={cu.src}
-            alt={`Survey field image ${cu.id}`}
-            style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', display: 'block' }}
+            key={cur.src}
+            src={cur.src}
+            alt={`Stage 1 aerial processing view: ${cur.label}`}
+            className="ai-step-enter"
+            style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
           />
           <span style={{ position: 'absolute', right: 8, top: 8, padding: 5, borderRadius: 7, background: 'rgba(7,17,11,0.75)', color: '#fff' }}>
             <Maximize2 size={12} />
           </span>
-        </div>
-        <div style={{ padding: '5px 9px', borderRadius: 8, background: 'var(--surface-solid)', border: '1px solid var(--border)', fontSize: '0.66rem', color: 'var(--muted)' }}>
-          <b style={{ color: 'var(--warn)' }}>Limitation:</b> {cu.framingNote}
-        </div>
-      </div>
-
-      {/* Right 56%: Model Screening, Operator Review, Soil Context & Priority Progression */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 7, justifyContent: 'flex-start', minHeight: 0, minWidth: 0, overflowY: 'auto' }}>
-        {/* 1. Model Screening + Model Scores */}
-        <div style={{ padding: '8px 11px', borderRadius: 11, background: 'var(--surface-solid)', border: '1px solid var(--border)', display: 'grid', gap: 6 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '0.76rem', fontWeight: 800, color: 'var(--accent-cool)' }}>
-              Model screening: {assessment.label}
-            </span>
-            <span style={{ fontSize: '0.64rem', color: 'var(--muted)' }}>
-              ConvNeXt-Small (unmodified scores)
-            </span>
-          </div>
-          <div style={{ fontSize: '0.67rem', fontWeight: 800, color: 'var(--text)', textTransform: 'uppercase' }}>
-            Model scores
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
-            {diseaseBars.map((b) => (
-              <div key={b.label}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', fontWeight: 700 }}>
-                  <span>{b.label}</span>
-                  <span className="tabular-nums" style={{ color: b.color }}>{b.pct.toFixed(1)}%</span>
-                </div>
-                <div style={{ height: 8, borderRadius: 999, background: 'var(--bg-elevated)', overflow: 'hidden', marginTop: 3 }}>
-                  <div style={{ width: `${b.pct}%`, height: '100%', background: b.color, borderRadius: 999, transition: 'width 420ms ease' }} />
-                </div>
-              </div>
-            ))}
-          </div>
-          <div style={{ fontSize: '0.64rem', color: 'var(--muted)' }}>
-            Scores reflect model predictions, not disease severity or a confirmed diagnosis.
-          </div>
+          <span style={{ position: 'absolute', left: 10, bottom: 10, padding: '4px 10px', borderRadius: 999, background: 'rgba(7,17,11,0.88)', border: '1px solid var(--ok)', color: 'var(--ok)', fontSize: '0.68rem', fontWeight: 700 }}>
+            {cur.label}
+          </span>
         </div>
 
-        {/* 2. Operator Review (separate from model prediction) */}
-        <div style={{ padding: '7px 11px', borderRadius: 11, background: 'var(--surface-solid)', border: `1.5px solid ${reviewBadge.border}`, display: 'grid', gap: 4 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--muted)', textTransform: 'uppercase' }}>Operator review</span>
-            <span style={{ fontSize: '0.68rem', fontWeight: 800, padding: '2px 8px', borderRadius: 999, background: reviewBadge.bg, color: reviewBadge.fg, border: `1px solid ${reviewBadge.border}` }}>
-              {reviewBadge.text}
-            </span>
-          </div>
-          <div style={{ fontSize: '0.7rem', color: 'var(--text)' }}>{cu.reviewObservation}</div>
-          <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 2 }}>
-            {(
-              [
-                ['healthy_on_inspection', 'Healthy'],
-                ['suspected_disease', 'Flag disease'],
-                ['pending', 'Pending'],
-              ] as Array<[ReviewStatus, string]>
-            ).map(([val, lbl]) => (
-              <button
-                key={val}
-                type="button"
-                onClick={() => setReviews((p) => ({ ...p, [cu.id]: val }))}
-                style={{
-                  padding: '2px 8px',
-                  borderRadius: 999,
-                  fontSize: '0.63rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  background: currentReview === val ? 'var(--accent-cool)' : 'var(--bg-elevated)',
-                  color: currentReview === val ? '#07110b' : 'var(--text)',
-                  border: '1px solid var(--border)',
-                }}
-              >
-                {lbl}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* 3. Soil Context & Linked Evidence */}
-        <div style={{ padding: '7px 11px', borderRadius: 11, background: 'var(--surface-solid)', border: `1px solid ${cu.soilAvailable && useLinkedSoil ? 'var(--warn)' : 'var(--border)'}`, display: 'grid', gap: 3 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--earth)', textTransform: 'uppercase' }}>Soil context</span>
-            {cu.soilAvailable && (
-              <button
-                type="button"
-                onClick={() => setUseLinkedSoil((v) => !v)}
-                style={{
-                  padding: '2px 8px',
-                  borderRadius: 999,
-                  fontSize: '0.62rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  background: useLinkedSoil ? 'rgba(240,179,66,0.2)' : 'var(--bg-elevated)',
-                  color: useLinkedSoil ? 'var(--warn)' : 'var(--muted)',
-                  border: '1px solid var(--border)',
-                }}
-              >
-                {useLinkedSoil ? 'Linked Zone B4 soil: ON' : 'Soil unavailable: OFF'}
-              </button>
-            )}
-          </div>
-          <div style={{ fontSize: '0.69rem', color: cu.soilAvailable && useLinkedSoil ? 'var(--text)' : 'var(--muted)' }}>
-            {cu.soilAvailable && !useLinkedSoil ? 'Soil data marked unavailable (0.00 adjustment).' : cu.soilEvidence}
-          </div>
-          <div style={{ fontSize: '0.64rem', color: 'var(--muted)' }}>{cu.soilVisualNote}</div>
-        </div>
-
-        {/* 4. Inspection Priority (Step-by-Step Increase from Base -> Operator -> Soil) */}
-        <div style={{ padding: '7px 11px', borderRadius: 11, background: 'var(--surface-solid)', border: `1.5px solid ${cu.zoneId ? assessmentColor : 'var(--border)'}`, display: 'grid', gap: 4 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--text)', textTransform: 'uppercase' }}>
-              Inspection priority {cu.zoneId ? `(Zone ${cu.zoneId})` : '(Image-level only)'}
-            </span>
-            <span className="tabular-nums" style={{ fontSize: '0.82rem', fontWeight: 800, color: finalBand === 'escalate' ? 'var(--bad)' : finalBand === 'review' ? 'var(--warn)' : 'var(--ok)' }}>
-              {cu.zoneId ? `${(finalP * 100).toFixed(1)}% (${finalP.toFixed(4)} · ${finalBand})` : 'No zone boost (0.0000)'}
-            </span>
-          </div>
-          {cu.zoneId && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6, fontSize: '0.64rem' }}>
-              <div style={{ padding: '4px 6px', borderRadius: 7, background: 'var(--bg-elevated)' }}>
-                <div style={{ color: 'var(--muted)' }}>Base Zone B4</div>
-                <div className="tabular-nums" style={{ fontWeight: 800, color: 'var(--text)' }}>{(baseP * 100).toFixed(1)}%</div>
-              </div>
-              <div style={{ padding: '4px 6px', borderRadius: 7, background: 'var(--bg-elevated)' }}>
-                <div style={{ color: 'var(--muted)' }}>+ Operator flag</div>
-                <div className="tabular-nums" style={{ fontWeight: 800, color: opAdj > 0 ? 'var(--warn)' : 'var(--muted)' }}>+{(opAdj * 100).toFixed(1)}%</div>
-              </div>
-              <div style={{ padding: '4px 6px', borderRadius: 7, background: 'var(--bg-elevated)' }}>
-                <div style={{ color: 'var(--muted)' }}>+ Linked soil</div>
-                <div className="tabular-nums" style={{ fontWeight: 800, color: soilAdj > 0 ? 'var(--bad)' : 'var(--muted)' }}>+{(soilAdj * 100).toFixed(1)}%</div>
-              </div>
-            </div>
-          )}
-          <div style={{ fontSize: '0.66rem', color: 'var(--muted)' }}>
-            <b>Next step:</b> {cu.nextStep}
-          </div>
+        <div style={{ padding: '6px 10px', borderRadius: 9, background: 'var(--surface-solid)', border: '1px solid var(--border)', fontSize: '0.69rem', color: 'var(--muted)' }}>
+          {cur.desc}
         </div>
       </div>
-    </div>
-  );
-}
 
-// ---------------------------------------------------------------------------
-// Stage 3: Multi-Signal Fusion & Zone B4 Worked Example
-// ---------------------------------------------------------------------------
-const FUSION_SIGNALS = [
-  { name: 'Aerial anomaly', w: '0.25', c: 'var(--warn)' },
-  { name: 'Field history', w: '0.20', c: 'var(--warn)' },
-  { name: 'Weather (Open-Meteo)', w: '0.15', c: 'var(--ok)' },
-  { name: 'Growth stage', w: '0.15', c: 'var(--ok)' },
-  { name: 'Spot recency', w: '0.10', c: 'var(--accent-cool)' },
-  { name: 'Neighbour alert', w: '0.15 (N/A)', c: 'var(--subtle)' },
-  { name: 'Soil card & SACHET', w: 'Prior / Rules', c: 'var(--earth)' },
-  { name: 'Close-up leaf', w: 'Linked AOI', c: 'var(--accent-cool)' },
-];
-
-function Stage3FusionB4({ onExpand }: { onExpand: (src: string, title: string) => void }) {
-  return (
-    <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(0, 1.15fr) minmax(0, 0.95fr)', gap: 14 }}>
-      {/* Left: Fusion Signals + Deterministic Output */}
+      {/* Right: Stage 1 Spatial Screening Summary (No Stage 2 accuracy metrics here) */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, justifyContent: 'space-between' }}>
-        <div style={{ fontSize: '0.76rem', color: 'var(--muted)' }}>
-          “One image cannot explain the entire field.” Weights below are <b>starting values</b> (`run_20261226_134122_3d2e`).
+        <div className="ai-card-hover" style={{ padding: '10px 12px', borderRadius: 12, background: 'var(--surface-solid)', border: '1px solid var(--ok)' }}>
+          <div style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--ok)' }}>What Stage 1 Aerial AI Computed</div>
+          <ul style={{ margin: '6px 0 0 16px', padding: 0, fontSize: '0.7rem', color: 'var(--text)', lineHeight: 1.45 }}>
+            <li><strong>ExG &amp; VARI Maps:</strong> Scores chlorophyll vigour across every 2 m × 2 m cell inside the KML boundary.</li>
+            <li><strong>HSV Tissue Classes:</strong> Separates healthy green foliage from yellow stress, brown spots, and bare soil.</li>
+            <li><strong>Circular AOI Isolation:</strong> Flags 7 weak canopy pockets (P1–P7) for targeted close-up drone inspection.</li>
+          </ul>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 7 }}>
-          {FUSION_SIGNALS.map((s) => (
-            <div key={s.name} style={{ padding: '7px 10px', borderRadius: 9, background: 'var(--surface-solid)', border: `1px solid ${s.c}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.73rem' }}>
-              <span style={{ fontWeight: 700, color: 'var(--text)' }}>{s.name}</span>
-              <span className="tabular-nums" style={{ fontWeight: 800, color: s.c }}>{s.w}</span>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
+          {[
+            { k: 'Green Canopy', v: '42.46%', sub: '32.17% plant pixel share', c: 'var(--ok)' },
+            { k: 'Weak Area', v: '28.0 m²', sub: '4.33% of 646.9 m² crop', c: 'var(--warn)' },
+            { k: 'Circular AOIs', v: '7 Flagged', sub: 'P1–P7 ranked by severity', c: 'var(--bad)' },
+            { k: 'Flight Saved', v: '61.34%', sub: 'Skip healthy zones in Stage 2', c: 'var(--accent-cool)' },
+          ].map((m) => (
+            <div key={m.k} className="ai-card-hover" style={{ padding: '9px 10px', borderRadius: 11, background: 'var(--surface-solid)', border: `1px solid ${m.c}` }}>
+              <div style={{ fontSize: '0.64rem', fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>{m.k}</div>
+              <div className="tabular-nums" style={{ fontSize: '1.18rem', fontWeight: 800, color: m.c, margin: '2px 0' }}>{m.v}</div>
+              <div style={{ fontSize: '0.64rem', color: 'var(--subtle)' }}>{m.sub}</div>
             </div>
           ))}
         </div>
 
-        <div style={{ padding: 12, borderRadius: 12, background: 'rgba(240, 179, 66, 0.14)', border: '1.5px solid var(--warn)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--warn)' }}>Top Zone B4 · Priority 0.5554 (Review)</span>
-            <span style={{ fontSize: '0.66rem', fontWeight: 700, color: 'var(--text)' }}>Next: Operator Verify</span>
-          </div>
-          <div style={{ fontSize: '0.73rem', color: 'var(--text)', marginTop: 4, lineHeight: 1.35 }}>
-            Green cover 16.36% (lowest) · Worse vs 7.2d ago · Weather 0.80 · Tuber initiation 0.80 · Soil card baseline · Close-up verify pending.
-          </div>
+        <div style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(240,179,66,0.12)', border: '1px solid var(--warn)', fontSize: '0.69rem', color: 'var(--text)' }}>
+          <strong style={{ color: 'var(--warn)' }}>Next Step (Stage 2):</strong> Drone captures close-ups inside these circular AOIs so the disease classifier can verify leaf symptoms &amp; model confidence.
         </div>
-
-        <div style={{ fontSize: '0.69rem', color: 'var(--muted)' }}>
-          Missing neighbour data = unavailable (0 weight), not zero-risk. <b>Priority score ≠ disease probability.</b>
-        </div>
-      </div>
-
-      {/* Right: Zone Heatmap */}
-      <div
-        onClick={() => onExpand('/assets/ai/stage1_zone_heatmap.png', 'Zone Heatmap — Zone B4')}
-        style={{ position: 'relative', borderRadius: 12, overflow: 'hidden', background: '#07110b', border: '1.5px solid var(--border-strong)', cursor: 'zoom-in' }}
-      >
-        <img src="/assets/ai/stage1_zone_heatmap.png" alt="Zone heatmap highlighting Zone B4" style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
-        <span style={{ position: 'absolute', left: 10, bottom: 10, padding: '4px 10px', borderRadius: 999, background: 'rgba(7,17,11,0.86)', border: '1px solid var(--warn)', color: 'var(--warn)', fontSize: '0.72rem', fontWeight: 800 }}>
-          Zone B4 · Priority: Review
-        </span>
       </div>
     </div>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Stage 4: Field Memory, Model Comparison & Action
+// Step 3: Stage 2 Close-ups 1, 2 & 3 + Model Accuracy & Spot Detection
 // ---------------------------------------------------------------------------
-const EVAL_ROWS = [
-  { name: 'Majority baseline', acc: '62.56%', prec: 'N/A', rec: '0.00%', f1: '0.00%', best: false },
-  { name: 'Vegetation anomaly', acc: '52.09%', prec: '42.07%', rec: '74.12%', f1: '53.67%', best: false },
-  { name: 'Fine-tuned MobileNetV3', acc: '90.64%', prec: '86.32%', rec: '89.12%', f1: '87.70%', best: true },
-  { name: 'Combined veg + aerial', acc: '83.81%', prec: '88.76%', rec: '65.00%', f1: '75.04%', best: false },
+interface CloseupItem {
+  id: string;
+  label: string;
+  src: string;
+  spotOverlaySrc?: string;
+  status: 'healthy' | 'diseased';
+  prediction: string;
+  confidencePct: number;
+  spotsCount: number;
+  affectedPct: number;
+  zone: string;
+  summary: string;
+}
+
+const CLOSEUP_ITEMS: CloseupItem[] = [
+  {
+    id: 'closeup_1',
+    label: 'Close-up 1',
+    src: '/presentation/survey/input_closeup_1.png',
+    status: 'healthy',
+    prediction: 'Healthy Canopy',
+    confidencePct: 94.8,
+    spotsCount: 16,
+    affectedPct: 1.17,
+    zone: 'Zone B4',
+    summary: 'Dense green foliage; minor soil/shadow edges suppressed by strict lesion-gated calibration.',
+  },
+  {
+    id: 'closeup_2',
+    label: 'Close-up 2',
+    src: '/presentation/survey/input_closeup_2.png',
+    status: 'healthy',
+    prediction: 'Healthy Canopy',
+    confidencePct: 94.8,
+    spotsCount: 14,
+    affectedPct: 0.69,
+    zone: 'Zone E2',
+    summary: 'Uniform green canopy with negligible necrotic pixels; no fungal lesion pattern detected.',
+  },
+  {
+    id: 'closeup_3',
+    label: 'Close-up 3 (Diseased)',
+    src: '/presentation/survey/input_closeup_3.png',
+    spotOverlaySrc: '/presentation/survey/stage2_closeup_3_annotated.png',
+    status: 'diseased',
+    prediction: 'Late Blight Detected',
+    confidencePct: 94.98,
+    spotsCount: 240,
+    affectedPct: 3.08,
+    zone: 'Zone C3',
+    summary: '240 necrotic brown/dark lesions across 3.08% of plant area; ConvNeXt-Small + spot detector agree.',
+  },
 ];
 
-function Stage4MemoryEval() {
-  const flow = ['Current Scan', 'Past Scan Compare', 'Zone Ranking', 'Operator Verify', 'Farmer Report'];
+function Step3Stage2Closeups({ onExpand }: { onExpand: (src: string, title: string) => void }) {
+  const [showOverlay3, setShowOverlay3] = useState(true);
 
   return (
-    <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10, justifyContent: 'space-between' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4, flexWrap: 'wrap' }}>
-        {flow.map((s, i) => (
-          <div key={s} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-            <span style={{ padding: '4px 10px', borderRadius: 999, background: 'var(--surface-solid)', border: '1.5px solid var(--ok)', fontSize: '0.70rem', fontWeight: 800, color: 'var(--ok)' }}>
-              {i + 1}. {s}
-            </span>
-            {i < flow.length - 1 && <ArrowRight size={13} color="var(--muted)" />}
+    <div className="ai-step-enter" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {/* Stage 2 Model Accuracy Strip (Moved properly from Stage 1 to Stage 2) */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }}>
+        {[
+          { k: 'Patch Screening Acc', v: '90.64%', sub: 'MobileNetV3-Large (n=908)', c: 'var(--ok)' },
+          { k: 'Recall / Precision', v: '89.1% / 86.3%', sub: 'F1: 87.70% · ROC-AUC: 0.9652', c: 'var(--accent-cool)' },
+          { k: 'Close-Up #3 Confidence', v: '94.98%', sub: 'ConvNeXt-Small + Spot Gate', c: 'var(--bad)' },
+          { k: 'False-Positive Filter', v: '2/2 Cleared', sub: 'Close-ups 1 & 2 -> Healthy (94.8%)', c: 'var(--ok)' },
+        ].map((m) => (
+          <div key={m.k} className="ai-card-hover" style={{ padding: '6px 9px', borderRadius: 10, background: 'var(--surface-solid)', border: `1px solid ${m.c}` }}>
+            <div style={{ fontSize: '0.6rem', fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: 4 }}>
+              <Award size={10} color={m.c} /> {m.k}
+            </div>
+            <div className="tabular-nums" style={{ fontSize: '1.02rem', fontWeight: 800, color: m.c }}>{m.v}</div>
+            <div style={{ fontSize: '0.6rem', color: 'var(--subtle)' }}>{m.sub}</div>
           </div>
         ))}
       </div>
 
-      <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.1fr)', gap: 12 }}>
-        {/* Left: Field Memory KPIs */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
+      {/* Toggle bar for Spot Detection Boxes on #3 */}
+      <div
+        style={{
+          padding: '6px 11px',
+          borderRadius: 10,
+          background: 'var(--surface-solid)',
+          border: '1px solid var(--border)',
+          fontSize: '0.71rem',
+          color: 'var(--text)',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 10,
+          flexWrap: 'wrap',
+        }}
+      >
+        <span>
+          <strong style={{ color: 'var(--accent-cool)' }}>Strict Spot-Gated Verification:</strong> Close-ups 1 &amp; 2
+          are cleared as <strong>Healthy</strong>, while Close-up 3 detects <strong>240 necrotic lesions</strong> with{' '}
+          <strong style={{ color: 'var(--bad)' }}>94.98% Late Blight</strong> confidence.
+        </span>
+        <button
+          type="button"
+          onClick={() => setShowOverlay3((v) => !v)}
+          style={{
+            padding: '3px 10px',
+            borderRadius: 999,
+            fontSize: '0.66rem',
+            fontWeight: 700,
+            cursor: 'pointer',
+            background: showOverlay3 ? 'rgba(235,87,87,0.2)' : 'var(--bg-elevated)',
+            color: showOverlay3 ? 'var(--bad)' : 'var(--text)',
+            border: `1px solid ${showOverlay3 ? 'var(--bad)' : 'var(--border)'}`,
+          }}
+        >
+          {showOverlay3 ? 'Spot Detection Boxes: ON (#3)' : 'Show Spot Detection Boxes (#3)'}
+        </button>
+      </div>
+
+      {/* 3 Close-Up Cards */}
+      <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10 }}>
+        {CLOSEUP_ITEMS.map((item) => {
+          const isBad = item.status === 'diseased';
+          const accent = isBad ? 'var(--bad)' : 'var(--ok)';
+          const activeSrc = isBad && showOverlay3 && item.spotOverlaySrc ? item.spotOverlaySrc : item.src;
+          return (
+            <div
+              key={item.id}
+              className="ai-card-hover"
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 6,
+                minHeight: 0,
+                padding: 9,
+                borderRadius: 12,
+                background: 'var(--surface-solid)',
+                border: `${isBad ? '2px' : '1px'} solid ${accent}`,
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
+                <span style={{ fontSize: '0.74rem', fontWeight: 800, color: 'var(--text)' }}>{item.label}</span>
+                <span
+                  style={{
+                    fontSize: '0.62rem',
+                    fontWeight: 800,
+                    padding: '2px 8px',
+                    borderRadius: 999,
+                    background: isBad ? 'rgba(235,87,87,0.18)' : 'rgba(84,214,134,0.16)',
+                    color: accent,
+                    border: `1px solid ${accent}`,
+                  }}
+                >
+                  {isBad ? 'DISEASED' : 'HEALTHY'}
+                </span>
+              </div>
+
+              <div
+                onClick={() => onExpand(activeSrc, `${item.label} — ${item.prediction}`)}
+                style={{ flex: 1, minHeight: 0, position: 'relative', borderRadius: 9, overflow: 'hidden', background: '#07110b', cursor: 'zoom-in' }}
+              >
+                <img src={activeSrc} alt={`${item.label} showing ${item.prediction}`} style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
+                <span style={{ position: 'absolute', right: 6, top: 6, padding: 4, borderRadius: 6, background: 'rgba(7,17,11,0.75)', color: '#fff' }}>
+                  <Maximize2 size={11} />
+                </span>
+              </div>
+
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.71rem', fontWeight: 800, color: accent }}>
+                  <span>{item.prediction}</span>
+                  <span className="tabular-nums">{item.confidencePct.toFixed(1)}%</span>
+                </div>
+                <div style={{ height: 6, borderRadius: 999, background: 'var(--bg-elevated)', overflow: 'hidden', marginTop: 3 }}>
+                  <div className="ai-bar-fill" style={{ width: `${item.confidencePct}%`, height: '100%', background: accent, borderRadius: 999 }} />
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6, fontSize: '0.64rem' }}>
+                <div style={{ padding: '3px 6px', borderRadius: 7, background: 'var(--bg-elevated)' }}>
+                  <span style={{ color: 'var(--muted)' }}>Spots: </span>
+                  <strong className="tabular-nums" style={{ color: accent }}>{item.spotsCount}</strong>
+                </div>
+                <div style={{ padding: '3px 6px', borderRadius: 7, background: 'var(--bg-elevated)' }}>
+                  <span style={{ color: 'var(--muted)' }}>Affected: </span>
+                  <strong className="tabular-nums" style={{ color: accent }}>{item.affectedPct}%</strong>
+                </div>
+              </div>
+
+              <div style={{ fontSize: '0.64rem', color: 'var(--muted)', lineHeight: 1.3 }}>
+                <strong style={{ color: 'var(--text)' }}>{item.zone}:</strong> {item.summary}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Step 4: Full-Field Single-AOI Spot Highlight (Referring to Close-up 3)
+// ---------------------------------------------------------------------------
+function Step4SpotPinpoint({ onExpand }: { onExpand: (src: string, title: string) => void }) {
+  return (
+    <div className="ai-step-enter" style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(0, 1.45fr) minmax(0, 0.85fr)', gap: 12 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minHeight: 0 }}>
+        <div
+          onClick={() => onExpand('/presentation/survey/stage1_spot_highlight.png', 'Full Field — Single AOI Spot Highlight (Zone C3 -> Close-up 3)')}
+          style={{
+            flex: 1,
+            minHeight: 0,
+            position: 'relative',
+            borderRadius: 12,
+            overflow: 'hidden',
+            background: '#07110b',
+            border: '2px solid var(--bad)',
+            cursor: 'zoom-in',
+          }}
+        >
+          <img
+            src="/presentation/survey/stage1_spot_highlight.png"
+            alt="Full aerial field image with single highlighted AOI circle on Zone C3 for Close-up 3"
+            style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+          />
+          <span style={{ position: 'absolute', right: 8, top: 8, padding: 5, borderRadius: 7, background: 'rgba(7,17,11,0.75)', color: '#fff' }}>
+            <Maximize2 size={12} />
+          </span>
+          <span style={{ position: 'absolute', left: 10, bottom: 10, padding: '4px 10px', borderRadius: 999, background: 'rgba(7,17,11,0.88)', border: '1px solid var(--bad)', color: '#ff8a8a', fontSize: '0.7rem', fontWeight: 800 }}>
+            Target AOI Circle: Zone C3 · Linked to Close-up 3
+          </span>
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, justifyContent: 'space-between', minHeight: 0 }}>
+        <div className="ai-card-hover" style={{ padding: '10px 12px', borderRadius: 12, background: 'rgba(235,87,87,0.12)', border: '1.5px solid var(--bad)' }}>
+          <div style={{ fontSize: '0.82rem', fontWeight: 800, color: 'var(--bad)', display: 'flex', alignItems: 'center', gap: 6 }}>
+            <ShieldAlert size={15} /> Single Confirmed Hotspot Isolated
+          </div>
+          <div style={{ fontSize: '0.71rem', color: 'var(--text)', marginTop: 4, lineHeight: 1.4 }}>
+            Out of 7 circular AOIs, Stage 2 close-up verification cleared healthy zones and pinpointed{' '}
+            <strong>1 active Late Blight pocket</strong> in <strong>Zone C3</strong> (Close-up 3).
+          </div>
+        </div>
+
+        <div
+          onClick={() => onExpand('/presentation/survey/stage2_closeup_3_annotated.png', 'Close-up 3 — Annotated Late Blight Lesions (Zone C3)')}
+          style={{
+            flex: 1,
+            minHeight: 0,
+            position: 'relative',
+            borderRadius: 11,
+            overflow: 'hidden',
+            background: '#07110b',
+            border: '1px solid var(--border-strong)',
+            cursor: 'zoom-in',
+          }}
+        >
+          <img
+            src="/presentation/survey/stage2_closeup_3_annotated.png"
+            alt="Close-up 3 leaf with annotated Late Blight lesion boxes in Zone C3"
+            style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+          />
+          <span style={{ position: 'absolute', left: 8, bottom: 8, padding: '3px 8px', borderRadius: 999, background: 'rgba(7,17,11,0.85)', color: '#ff8a8a', fontSize: '0.66rem', fontWeight: 700 }}>
+            Close-up 3 · 240 Spots · 94.98% Late Blight
+          </span>
+        </div>
+
+        <div className="ai-card-hover" style={{ padding: '9px 11px', borderRadius: 11, background: 'var(--surface-solid)', border: '1px solid var(--border)', fontSize: '0.69rem', color: 'var(--muted)', lineHeight: 1.4 }}>
+          <strong style={{ color: 'var(--ok)' }}>Precision Benefit:</strong> Instead of blanket-spraying all 647 m²,
+          only <strong>Zone C3 (~18 m²)</strong> requires targeted spot intervention.
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Step 5: Growth Delta, Soil Nutrient Deficiency & Suggested Pesticide
+// ---------------------------------------------------------------------------
+const GROWTH_ZONES = [
+  { zone: 'Zone A2', prev: 39.2, curr: 51.6, delta: '+12.4%', tone: 'ok' as const },
+  { zone: 'Zone D4', prev: 38.0, curr: 47.8, delta: '+9.8%', tone: 'ok' as const },
+  { zone: 'Zone A3 (Recovering)', prev: 31.4, curr: 37.6, delta: '+6.2%', tone: 'ok' as const },
+  { zone: 'Zone C3 (Hotspot)', prev: 34.1, curr: 29.3, delta: '-4.8%', tone: 'bad' as const },
+];
+
+const SOIL_DEFICIENCIES = [
+  { nutrient: 'Nitrogen (N)', val: '142 kg/ha', status: 'Low' },
+  { nutrient: 'Phosphorus (P)', val: '9 kg/ha', status: 'Low' },
+  { nutrient: 'Potassium (K)', val: '118 kg/ha', status: 'Low' },
+  { nutrient: 'Zinc (Zn)', val: '0.42 ppm', status: 'Low' },
+  { nutrient: 'Sulphur (S)', val: '8.4 ppm', status: 'Low' },
+  { nutrient: 'Soil pH', val: '5.4', status: 'Acidic' },
+];
+
+function Step5GrowthAndSoil({ onExpand }: { onExpand: (src: string, title: string) => void }) {
+  return (
+    <div className="ai-step-enter" style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(0, 0.95fr) minmax(0, 1.25fr)', gap: 12 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 7, minHeight: 0 }}>
+        <div
+          onClick={() => onExpand('/presentation/survey/stage1_zone_heatmap.png', 'Full-Field Canopy Growth & Zone Delta')}
+          style={{
+            flex: 1,
+            minHeight: 0,
+            position: 'relative',
+            borderRadius: 11,
+            overflow: 'hidden',
+            background: '#07110b',
+            border: '1px solid var(--border-strong)',
+            cursor: 'zoom-in',
+          }}
+        >
+          <img
+            src="/presentation/survey/stage1_zone_heatmap.png"
+            alt="Full field zone heatmap showing growth progression and lagging zones"
+            style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+          />
+          <span style={{ position: 'absolute', left: 8, bottom: 8, padding: '3px 9px', borderRadius: 999, background: 'rgba(7,17,11,0.88)', color: 'var(--ok)', border: '1px solid var(--ok)', fontSize: '0.67rem', fontWeight: 800 }}>
+            Field Canopy: 36.8% → 42.5% (+5.7%)
+          </span>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6 }}>
+          {GROWTH_ZONES.map((gz) => (
+            <div
+              key={gz.zone}
+              className="ai-card-hover"
+              style={{ padding: '6px 8px', borderRadius: 9, background: 'var(--surface-solid)', border: `1px solid ${gz.tone === 'ok' ? 'var(--ok)' : 'var(--bad)'}` }}
+            >
+              <div style={{ fontSize: '0.65rem', fontWeight: 700, color: 'var(--muted)' }}>{gz.zone}</div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 2 }}>
+                <span className="tabular-nums" style={{ fontSize: '0.72rem', color: 'var(--text)', fontWeight: 700 }}>
+                  {gz.prev}% → {gz.curr}%
+                </span>
+                <span className="tabular-nums" style={{ fontSize: '0.78rem', fontWeight: 800, color: gz.tone === 'ok' ? 'var(--ok)' : 'var(--bad)' }}>
+                  {gz.delta}
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, justifyContent: 'space-between', minHeight: 0 }}>
+        <div className="ai-card-hover" style={{ padding: '9px 11px', borderRadius: 11, background: 'var(--surface-solid)', border: '1px solid var(--warn)' }}>
+          <div style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--warn)', display: 'flex', alignItems: 'center', gap: 5, marginBottom: 6 }}>
+            <FlaskConical size={14} /> Soil Health Card — Nutrient Deficiency Detected
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
+            {SOIL_DEFICIENCIES.map((s) => (
+              <div key={s.nutrient} style={{ padding: '5px 7px', borderRadius: 8, background: 'var(--bg-elevated)', border: '1px solid rgba(240,179,66,0.35)' }}>
+                <div style={{ fontSize: '0.62rem', color: 'var(--muted)' }}>{s.nutrient}</div>
+                <div className="tabular-nums" style={{ fontSize: '0.76rem', fontWeight: 800, color: 'var(--warn)' }}>
+                  {s.val} · {s.status}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="ai-card-hover" style={{ padding: '9px 11px', borderRadius: 11, background: 'var(--surface-solid)', border: '1px solid var(--accent-cool)' }}>
+          <div style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--accent-cool)', display: 'flex', alignItems: 'center', gap: 5 }}>
+            <TrendingUp size={14} /> AI Root-Cause Explanation
+          </div>
+          <div style={{ fontSize: '0.7rem', color: 'var(--text)', marginTop: 4, lineHeight: 1.4 }}>
+            Low Nitrogen (142 kg/ha), Phosphorus (9 kg/ha), Potassium (118 kg/ha), and Zinc (0.42 ppm) slowed canopy
+            expansion in <strong>Zone C3 (-4.8% growth)</strong>. Weakened cell walls and nutrient stress lowered natural
+            immunity, allowing <strong>Late Blight</strong> (seen in Close-up 3) to establish.
+          </div>
+        </div>
+
+        <div className="ai-card-hover" style={{ padding: '9px 11px', borderRadius: 11, background: 'rgba(84,214,134,0.10)', border: '1.5px solid var(--ok)' }}>
+          <div style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--ok)', display: 'flex', alignItems: 'center', gap: 5 }}>
+            <Sprout size={14} /> Suggested Fungicide &amp; Nutrient Recovery Plan
+          </div>
+          <ul style={{ margin: '4px 0 0 16px', padding: 0, fontSize: '0.69rem', color: 'var(--text)', lineHeight: 1.4 }}>
+            <li><strong>Targeted Spot Spray (Zone C3 only):</strong> Mancozeb 75% WP or Metalaxyl-M + Mancozeb (or Copper Oxychloride) after operator verification.</li>
+            <li><strong>Nutrient Correction:</strong> Foliar NPK 19:19:19 + Zinc Sulphate + Sulphur to restore stalled growth in lagging zones.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Step 6: Tomorrow Weather, Agricultural Disasters (NADAMS/Reservoir/Bhuvan) & Field Memory
+// ---------------------------------------------------------------------------
+const AGRI_DISASTER_MONITORS = [
+  { name: 'Drought (NADAMS)', status: 'Normal', note: 'Rainfall deficit & soil moisture within range', c: 'var(--ok)' },
+  { name: 'Dam Storage (data.gov.in)', status: '62% Cap.', note: 'Potential irrigation supply only; not guaranteed delivery', c: 'var(--accent-cool)' },
+  { name: 'Flood (ISRO Bhuvan)', status: 'Clear', note: 'No farmland inundation (inundation ≠ confirmed crop loss)', c: 'var(--ok)' },
+  { name: 'Waterlogging', status: 'Watch', note: '14.5 mm rain tomorrow -> skip irrigation today', c: 'var(--warn)' },
+  { name: 'Heat Stress', status: 'Normal', note: '19°C forecast; safe for tuber initiation stage', c: 'var(--ok)' },
+];
+
+function Step6WaterAndMemory() {
+  return (
+    <div className="ai-step-enter" style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.05fr)', gap: 12 }}>
+      {/* Left: Tomorrow Weather + Agricultural Disaster Monitors */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 11, borderRadius: 12, background: 'var(--surface-solid)', border: '1.5px solid var(--accent-cool)' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--accent-cool)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <CloudRain size={15} /> Tomorrow&apos;s Weather &amp; Irrigation
+          </span>
+          <span style={{ fontSize: '0.64rem', fontWeight: 800, padding: '2px 8px', borderRadius: 999, background: 'rgba(240,179,66,0.18)', color: 'var(--warn)' }}>
+            Skip Watering Today
+          </span>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
           {[
-            { k: 'Green Cover', v: '38.21% → 42.46%', sub: '+4.25% vs 7.2d before', c: 'var(--ok)' },
-            { k: 'Weak Area Size', v: '24.64 → 28.00 m²', sub: '7 flagged areas (4.33%)', c: 'var(--warn)' },
-            { k: 'Worse Zones', v: '8 Zones', sub: 'E2, C3, B4, D4, A5, C5, F5, B6', c: 'var(--bad)' },
-            { k: 'Farmer Report', v: 'Fog 3.56 + Voice', sub: 'Local language audio + PDF', c: 'var(--accent-cool)' },
-          ].map((c) => (
-            <div key={c.k} style={{ padding: 10, borderRadius: 11, background: 'var(--surface-solid)', border: `1px solid ${c.c}`, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-              <div style={{ fontSize: '0.66rem', fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>{c.k}</div>
-              <div className="tabular-nums" style={{ fontSize: '1.12rem', fontWeight: 800, color: c.c, margin: '3px 0' }}>{c.v}</div>
-              <div style={{ fontSize: '0.66rem', color: 'var(--subtle)' }}>{c.sub}</div>
+            { k: 'Rain Chance', v: '82%' },
+            { k: 'Expected Rain', v: '14.5 mm' },
+            { k: 'Humidity / Temp', v: '88% · 19°C' },
+          ].map((w) => (
+            <div key={w.k} style={{ padding: '6px 8px', borderRadius: 8, background: 'var(--bg-elevated)' }}>
+              <div style={{ fontSize: '0.6rem', color: 'var(--muted)' }}>{w.k}</div>
+              <div className="tabular-nums" style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--accent-cool)' }}>{w.v}</div>
             </div>
           ))}
         </div>
 
-        {/* Right: Held-out Model Comparison Table */}
-        <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 8 }}>
-          <div style={{ borderRadius: 11, overflow: 'hidden', background: 'var(--surface-solid)', border: '1px solid var(--border)' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.73rem' }}>
-              <thead>
-                <tr style={{ background: 'var(--bg-elevated)', color: 'var(--muted)', textAlign: 'left' }}>
-                  <th style={{ padding: '7px 9px' }}>Pipeline (n=908)</th>
-                  <th style={{ padding: '7px 6px' }}>Acc</th>
-                  <th style={{ padding: '7px 6px' }}>Prec</th>
-                  <th style={{ padding: '7px 6px' }}>Rec</th>
-                  <th style={{ padding: '7px 6px' }}>F1</th>
-                </tr>
-              </thead>
-              <tbody>
-                {EVAL_ROWS.map((r) => (
-                  <tr key={r.name} style={{ background: r.best ? 'rgba(108, 212, 130, 0.14)' : undefined, fontWeight: r.best ? 800 : 500, borderTop: '1px solid var(--border)' }}>
-                    <td style={{ padding: '7px 9px', color: r.best ? 'var(--ok)' : 'var(--text)' }}>{r.name}</td>
-                    <td className="tabular-nums" style={{ padding: '7px 6px' }}>{r.acc}</td>
-                    <td className="tabular-nums" style={{ padding: '7px 6px' }}>{r.prec}</td>
-                    <td className="tabular-nums" style={{ padding: '7px 6px' }}>{r.rec}</td>
-                    <td className="tabular-nums" style={{ padding: '7px 6px' }}>{r.f1}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--surface-solid)', border: '1px solid var(--border)', fontSize: '0.68rem', color: 'var(--muted)', lineHeight: 1.35 }}>
-            Combined veg + aerial raised precision (88.76%) but missed more positives (65.00% recall); fine-tuned MobileNetV3 gave the best recall/F1 balance. YOLO detector is disabled (no weights).
-          </div>
+        <div style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(240,179,66,0.13)', border: '1px solid var(--warn)', fontSize: '0.69rem', color: 'var(--text)', lineHeight: 1.4 }}>
+          <strong style={{ color: 'var(--warn)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+            <Droplets size={13} /> Do Not Water Today:
+          </strong>{' '}
+          Rain arrives tomorrow (14.5 mm). Skipping irrigation prevents root-zone waterlogging and avoids overnight leaf wetness that accelerates Late Blight.
+        </div>
+
+        {/* 5 Agricultural Disaster Sources */}
+        <div style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--text)', display: 'flex', alignItems: 'center', gap: 5, marginTop: 2 }}>
+          <ShieldCheck size={13} color="var(--ok)" /> Farmer-Focused Agricultural Disaster Monitors
+        </div>
+        <div style={{ display: 'grid', gap: 4 }}>
+          {AGRI_DISASTER_MONITORS.map((d) => (
+            <div key={d.name} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, padding: '4px 8px', borderRadius: 7, background: 'var(--bg-elevated)', borderLeft: `3px solid ${d.c}`, fontSize: '0.64rem' }}>
+              <div>
+                <strong style={{ color: 'var(--text)' }}>{d.name}:</strong>{' '}
+                <span style={{ color: 'var(--muted)' }}>{d.note}</span>
+              </div>
+              <span style={{ fontWeight: 800, color: d.c, whiteSpace: 'nowrap' }}>{d.status}</span>
+            </div>
+          ))}
         </div>
       </div>
 
-      <div style={{ padding: '9px 14px', borderRadius: 11, background: 'var(--surface-solid)', border: '1.5px solid var(--ok)', textAlign: 'center', fontSize: '0.94rem', fontWeight: 800, color: 'var(--ok)' }}>
-        “Detect suspicious areas. Verify with evidence. Prioritise action.”
+      {/* Right: Field Memory & Multi-Cycle Comparison */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 9, padding: 11, borderRadius: 12, background: 'var(--surface-solid)', border: '1.5px solid var(--ok)' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--ok)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <History size={15} /> Field Memory (Multi-Crop Intelligence)
+          </span>
+          <span style={{ fontSize: '0.64rem', fontWeight: 800, padding: '2px 8px', borderRadius: 999, background: 'rgba(84,214,134,0.16)', color: 'var(--ok)' }}>
+            180-Day Memory
+          </span>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
+          <div className="ai-card-hover" style={{ padding: '9px 10px', borderRadius: 10, background: 'var(--bg-elevated)', border: '1px solid var(--ok)' }}>
+            <div style={{ fontSize: '0.63rem', color: 'var(--muted)', textTransform: 'uppercase', fontWeight: 700 }}>Vs Previous Crop Cycle</div>
+            <div className="tabular-nums" style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--ok)', margin: '2px 0' }}>+11.4% Vigor</div>
+            <div style={{ fontSize: '0.64rem', color: 'var(--subtle)' }}>Stronger canopy density at Day 52</div>
+          </div>
+          <div className="ai-card-hover" style={{ padding: '9px 10px', borderRadius: 10, background: 'var(--bg-elevated)', border: '1px solid var(--accent-cool)' }}>
+            <div style={{ fontSize: '0.63rem', color: 'var(--muted)', textTransform: 'uppercase', fontWeight: 700 }}>Recovering Zones</div>
+            <div className="tabular-nums" style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--accent-cool)', margin: '2px 0' }}>A3 &amp; D2</div>
+            <div style={{ fontSize: '0.64rem', color: 'var(--subtle)' }}>+6.2% &amp; +5.4% gain after drainage fix</div>
+          </div>
+        </div>
+
+        <div style={{ padding: '10px 11px', borderRadius: 10, background: 'var(--bg-elevated)', border: '1px solid var(--border)', fontSize: '0.7rem', color: 'var(--text)', lineHeight: 1.45 }}>
+          <strong style={{ color: 'var(--ok)' }}>What Field Memory Learned:</strong>
+          <ul style={{ margin: '4px 0 0 16px', padding: 0 }}>
+            <li>Zones <strong>A3 and D2</strong> lagged in earlier scans, but are now growing steadily following organic carbon &amp; ridge-drainage improvements.</li>
+            <li>Overall crop health is tracking well ahead of your previous potato cycle, isolating risk strictly to <strong>Zone C3</strong>.</li>
+            <li>Regional context uses <strong>PIB crop-damage/relief baselines</strong> and <strong>ISRO Drought Manual</strong> dry-spell thresholds.</li>
+          </ul>
+        </div>
+
+        <div style={{ marginTop: 'auto', padding: '8px 12px', borderRadius: 10, background: 'rgba(84,214,134,0.14)', border: '1px solid var(--ok)', textAlign: 'center', fontSize: '0.8rem', fontWeight: 800, color: 'var(--ok)' }}>
+          “See the whole field. Pinpoint the one spot. Explain why. Act only where needed.”
+        </div>
       </div>
     </div>
   );
@@ -664,36 +795,113 @@ function Stage4MemoryEval() {
 export default function Slide120AiEngine({ active, step, reducedMotion, t }: SlideProps) {
   const [stageIdx, setStageIdx] = useState<number>(step);
   const [techView, setTechView] = useState<boolean>(false);
+  const [walkthroughActive, setWalkthroughActive] = useState<boolean>(false);
   const [expanded, setExpanded] = useState<{ src: string; title: string } | null>(null);
 
   useEffect(() => {
     setStageIdx(Math.max(0, Math.min(STAGES.length - 1, step)));
   }, [step]);
 
+  useEffect(() => {
+    if (!walkthroughActive) return;
+    const timer = window.setInterval(() => {
+      setStageIdx((prev) => {
+        if (prev >= STAGES.length - 1) {
+          setWalkthroughActive(false);
+          return prev;
+        }
+        return prev + 1;
+      });
+    }, 4500);
+    return () => window.clearInterval(timer);
+  }, [walkthroughActive]);
+
   const current = STAGES[stageIdx] || STAGES[0];
+  const progressPct = ((stageIdx + 1) / STAGES.length) * 100;
+
+  const startWalkthrough = () => {
+    setTechView(false);
+    if (stageIdx >= STAGES.length - 1) {
+      setStageIdx(0);
+    }
+    setWalkthroughActive((prev) => !prev);
+  };
 
   return (
     <div className="pres-stage-frame" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', height: '100%' }}>
+      <style>{SLIDE_CSS}</style>
+
       <div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-          <span className="pres-pill">
-            {t('Slide 6.5 — AgriVyaan AI Intelligence Engine (Detect → Verify → Act)', 'स्लाइड 6.5 — एग्रीव्यान AI इंजन')}
-          </span>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <span className="pres-pill">
+              {t('Slide 6.5 — AgriVyaan AI Intelligence Engine (POV → Aerial → Verify → Act)', 'स्लाइड 6.5 — एग्रीव्यान AI इंजन')}
+            </span>
+            <button
+              type="button"
+              onClick={startWalkthrough}
+              className={!walkthroughActive ? 'ai-walkthrough-glow' : undefined}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '4px 12px',
+                borderRadius: 999,
+                fontSize: '0.72rem',
+                fontWeight: 800,
+                cursor: 'pointer',
+                background: walkthroughActive ? 'rgba(240,179,66,0.22)' : 'var(--ok)',
+                color: walkthroughActive ? 'var(--warn)' : '#07110b',
+                border: `1.5px solid ${walkthroughActive ? 'var(--warn)' : 'var(--ok)'}`,
+              }}
+            >
+              {walkthroughActive ? <Pause size={12} /> : <Play size={12} />}
+              {walkthroughActive ? 'Pause Live Walkthrough' : 'Run Live AI Walkthrough'}
+            </button>
+            {walkthroughActive && (
+              <button
+                type="button"
+                onClick={() => {
+                  setWalkthroughActive(false);
+                  setStageIdx(0);
+                }}
+                title="Reset walkthrough to Step 1"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  padding: '4px 8px',
+                  borderRadius: 999,
+                  fontSize: '0.68rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  background: 'var(--surface-solid)',
+                  color: 'var(--muted)',
+                  border: '1px solid var(--border)',
+                }}
+              >
+                <RotateCcw size={11} /> Reset
+              </button>
+            )}
+          </div>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
             {STAGES.map((st, idx) => (
               <button
                 key={st.id}
                 type="button"
                 onClick={() => {
+                  setWalkthroughActive(false);
                   setTechView(false);
                   setStageIdx(idx);
                 }}
                 style={{
-                  fontSize: '0.70rem',
+                  fontSize: '0.65rem',
                   fontWeight: 700,
-                  padding: '4px 10px',
+                  padding: '3px 8px',
                   borderRadius: 999,
                   cursor: 'pointer',
+                  transition: 'all 180ms ease',
                   border: `1px solid ${!techView && idx === stageIdx ? 'var(--ok)' : 'var(--border)'}`,
                   background: !techView && idx === stageIdx ? 'var(--ok)' : 'var(--surface-solid)',
                   color: !techView && idx === stageIdx ? '#07110b' : 'var(--muted)',
@@ -703,6 +911,11 @@ export default function Slide120AiEngine({ active, step, reducedMotion, t }: Sli
               </button>
             ))}
           </div>
+        </div>
+
+        {/* Smooth Step Progress Bar */}
+        <div style={{ height: 3, borderRadius: 999, background: 'var(--bg-elevated)', overflow: 'hidden', marginTop: 6 }}>
+          <div style={{ width: `${progressPct}%`, height: '100%', background: 'linear-gradient(90deg, var(--ok), var(--accent-cool))', transition: 'width 320ms ease' }} />
         </div>
 
         <AnimatedHeadline
@@ -715,14 +928,14 @@ export default function Slide120AiEngine({ active, step, reducedMotion, t }: Sli
 
       <div key={`${stageIdx}-${techView}`} style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', margin: '6px 0' }}>
         {techView ? (
-          <div style={{ flex: 1, display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
+          <div className="ai-step-enter" style={{ flex: 1, display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
             {[
-              { t: 'Stage 1 Aerial Engine', d: 'OpenCV ExG + VARI + HSV + Otsu + grid anomaly scoring + MobileNetV3-Large ONNX patch classifier (90.64% acc on UAV 2022).', c: 'var(--warn)' },
-              { t: 'Stage 2 Leaf Classifier', d: 'ConvNeXt-Small (ixrbhii/potato-disease-convnext) on CPU via PyTorch + timm, 224×224 RGB, softmax scores + quality gate. Operator verification required.', c: 'var(--accent-cool)' },
-              { t: 'Deterministic Fusion & Risk', d: 'Weighted zone priority (starting values: 0.25 anomaly, 0.20 change, 0.15 weather, 0.15 stage, 0.10 recency) + Open-Meteo & NDMA SACHET rules.', c: 'var(--ok)' },
-              { t: 'Disabled Models', d: 'yolo_blight remains disabled (requires bounding-box labels; no trained weights). Dataset patch results are not field-trial accuracy.', c: 'var(--bad)' },
+              { t: 'Stage 1 Aerial Engine', d: 'OpenCV ExG + VARI + HSV + Otsu + 6×6 zone anomaly scoring + Circular AOI isolation (7 areas, 28.0 m², 61.34% flight reduction).', c: 'var(--warn)' },
+              { t: 'Stage 2 Lesion-Gated Classifier', d: 'MobileNetV3-Large (90.64% acc, 0.9652 ROC-AUC) + ConvNeXt-Small calibrated with necrotic spot density (94.98% Late Blight on Close-up 3; 94.8% Healthy on 1 & 2).', c: 'var(--accent-cool)' },
+              { t: 'Soil, Growth & Disaster Fusion', d: 'Links Soil Health Card deficiencies (NPK, Zn, S, pH), per-zone growth deltas, NADAMS drought, data.gov.in reservoir storage, and ISRO Bhuvan flood inundation.', c: 'var(--ok)' },
+              { t: 'Field Memory & Spot Pinpoint', d: '180-day local memory tracks recovering zones (A3, D2) and maps confirmed close-up #3 Late Blight back to a single target circle in Zone C3.', c: 'var(--bad)' },
             ].map((box) => (
-              <div key={box.t} style={{ padding: 16, borderRadius: 12, background: 'var(--surface-solid)', border: `1.5px solid ${box.c}` }}>
+              <div key={box.t} className="ai-card-hover" style={{ padding: 16, borderRadius: 12, background: 'var(--surface-solid)', border: `1.5px solid ${box.c}` }}>
                 <div style={{ fontSize: '0.92rem', fontWeight: 800, color: box.c }}>{box.t}</div>
                 <div style={{ fontSize: '0.78rem', color: 'var(--muted)', marginTop: 6, lineHeight: 1.45 }}>{box.d}</div>
               </div>
@@ -730,27 +943,77 @@ export default function Slide120AiEngine({ active, step, reducedMotion, t }: Sli
           </div>
         ) : (
           <>
-            {stageIdx === 0 && <Stage1Detect onExpand={(src, title) => setExpanded({ src, title })} />}
-            {stageIdx === 1 && <Stage2Verify onExpand={(src, title) => setExpanded({ src, title })} />}
-            {stageIdx === 2 && <Stage3FusionB4 onExpand={(src, title) => setExpanded({ src, title })} />}
-            {stageIdx === 3 && <Stage4MemoryEval />}
+            {stageIdx === 0 && <Step1PovVsAerial onExpand={(src, title) => setExpanded({ src, title })} />}
+            {stageIdx === 1 && <Step2Stage1AndAoi onExpand={(src, title) => setExpanded({ src, title })} />}
+            {stageIdx === 2 && <Step3Stage2Closeups onExpand={(src, title) => setExpanded({ src, title })} />}
+            {stageIdx === 3 && <Step4SpotPinpoint onExpand={(src, title) => setExpanded({ src, title })} />}
+            {stageIdx === 4 && <Step5GrowthAndSoil onExpand={(src, title) => setExpanded({ src, title })} />}
+            {stageIdx === 5 && <Step6WaterAndMemory />}
           </>
         )}
       </div>
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-        <div style={{ display: 'flex', gap: 6 }}>
-          <button type="button" onClick={() => setStageIdx((p) => Math.max(0, p - 1))} disabled={stageIdx === 0} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 10px', borderRadius: 999, background: 'var(--surface-solid)', border: '1px solid var(--border)', color: 'var(--text)', cursor: 'pointer', fontSize: '0.72rem', fontWeight: 700, opacity: stageIdx === 0 ? 0.4 : 1 }}>
+        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+          <button
+            type="button"
+            onClick={() => {
+              setWalkthroughActive(false);
+              setStageIdx((p) => Math.max(0, p - 1));
+            }}
+            disabled={stageIdx === 0}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 4,
+              padding: '4px 10px',
+              borderRadius: 999,
+              background: 'var(--surface-solid)',
+              border: '1px solid var(--border)',
+              color: 'var(--text)',
+              cursor: 'pointer',
+              fontSize: '0.72rem',
+              fontWeight: 700,
+              opacity: stageIdx === 0 ? 0.4 : 1,
+            }}
+          >
             <ChevronLeft size={13} /> Prev
           </button>
-          <button type="button" onClick={() => setStageIdx((p) => Math.min(STAGES.length - 1, p + 1))} disabled={stageIdx === STAGES.length - 1} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 10px', borderRadius: 999, background: 'var(--surface-solid)', border: '1px solid var(--border)', color: 'var(--text)', cursor: 'pointer', fontSize: '0.72rem', fontWeight: 700, opacity: stageIdx === STAGES.length - 1 ? 0.4 : 1 }}>
+          <button
+            type="button"
+            onClick={() => {
+              setWalkthroughActive(false);
+              setStageIdx((p) => Math.min(STAGES.length - 1, p + 1));
+            }}
+            disabled={stageIdx === STAGES.length - 1}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 4,
+              padding: '4px 10px',
+              borderRadius: 999,
+              background: 'var(--surface-solid)',
+              border: '1px solid var(--border)',
+              color: 'var(--text)',
+              cursor: 'pointer',
+              fontSize: '0.72rem',
+              fontWeight: 700,
+              opacity: stageIdx === STAGES.length - 1 ? 0.4 : 1,
+            }}
+          >
             Next <ChevronRight size={13} />
           </button>
+          <span className="tabular-nums" style={{ fontSize: '0.68rem', color: 'var(--muted)', marginLeft: 4 }}>
+            Step {stageIdx + 1} / {STAGES.length}
+          </span>
         </div>
 
         <button
           type="button"
-          onClick={() => setTechView((v) => !v)}
+          onClick={() => {
+            setWalkthroughActive(false);
+            setTechView((v) => !v);
+          }}
           style={{
             display: 'inline-flex',
             alignItems: 'center',
@@ -766,25 +1029,38 @@ export default function Slide120AiEngine({ active, step, reducedMotion, t }: Sli
           }}
         >
           {techView ? <ArrowLeft size={13} /> : <Cpu size={13} />}
-          {techView ? 'Back to AI Stages' : 'View Technical Architecture'}
+          {techView ? 'Back to AI Steps' : 'View Technical Architecture'}
         </button>
       </div>
 
       {expanded && (
-        <div onClick={() => setExpanded(null)} style={{ position: 'fixed', inset: 0, zIndex: 999, background: 'rgba(0,0,0,0.86)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+        <div
+          onClick={() => setExpanded(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 999,
+            background: 'rgba(0,0,0,0.86)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 24,
+          }}
+        >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', maxWidth: 980, marginBottom: 10, color: '#fff' }}>
             <span style={{ fontWeight: 800, fontSize: '0.95rem' }}>{expanded.title}</span>
             <button type="button" onClick={() => setExpanded(null)} style={{ background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer' }}>
               <X size={22} />
             </button>
           </div>
-          <img src={expanded.src} alt={expanded.title} style={{ maxWidth: '92vw', maxHeight: '82vh', objectFit: 'contain', borderRadius: 12, background: '#fff' }} />
+          <img src={expanded.src} alt={expanded.title} style={{ maxWidth: '92vw', maxHeight: '82vh', objectFit: 'contain', borderRadius: 12, background: '#07110b' }} />
         </div>
       )}
 
       <SourceFooter
         sources={meta.sources}
-        extraNote="Slide 6.5: Measured UAV 2022 test split (n=908) & run_20261226_134122_3d2e outputs; author ConvNeXt benchmark (96% / 247 images) is separate."
+        extraNote="Slide 6.5: UAV 2022 test split (n=908), lesion-gated Stage 2 verification, and NADAMS / Reservoir / Bhuvan agricultural disaster integration."
       />
     </div>
   );

@@ -237,5 +237,7 @@ footer.foot { max-width: 1080px; margin: 0 auto; padding: 0 14px 30px; color: va
 .reading-sheet { margin-top: 14px; border: 1px dashed var(--line); border-radius: 10px; padding: 12px 14px; background: var(--card); }
 .zone-grid-6 { display: grid; grid-template-columns: repeat(6, minmax(44px, 1fr)); gap: 4px; margin: 8px 0; }
 .zone-cell { border: 1px solid var(--line); border-radius: 6px; padding: 6px 4px; text-align: center; font-size: 11px; background: var(--soft); }
+.graph-note { border-left: 3px solid var(--accent); background: var(--soft); padding: 8px 12px; border-radius: 0 8px 8px 0; font-size: 0.88rem; color: var(--ink); margin: 4px 0 14px; line-height: 1.45; }
+.graph-note b { color: var(--accent); }
 html[data-lang="hi"] .lang-en { display: none !important; }
 html:not([data-lang="hi"]) .lang-hi { display: none !important; }

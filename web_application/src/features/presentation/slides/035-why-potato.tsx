@@ -632,7 +632,7 @@ const MEDIA: MediaItem[] = [
   { kind: 'photo', src: '/assets/survey/full_field3.jpeg', label: 'Field after rain — late blight risk', obsId: 6 },
   { kind: 'photo', src: '/assets/survey/4.jpeg', label: 'Field inspection 4' },
   { kind: 'photo', src: '/assets/survey/5.jpeg', label: 'Field inspection 5' },
-  { kind: 'map', src: '/assets/survey/map_1.png', label: 'Survey field — satellite view', obsId: 4 },
+  { kind: 'map', src: '/presentation/assets/map_1.webp', label: 'Survey field — satellite view', obsId: 4 },
 ];
 
 function SprayIllustration({ active, reducedMotion }: { active: boolean; reducedMotion: boolean }) {

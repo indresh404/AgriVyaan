@@ -1,4 +1,4 @@
-import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -25,6 +25,10 @@ import { AmbientBackdrop2D } from './components/AmbientBackdrop2D';
 import { SlideshowReel } from './components/SlideshowReel';
 import { ThemeToggle } from './components/ThemeToggle';
 import type { PresentationLang, PresentationMode, PresentationTheme } from './types';
+
+const CompareApproachesModal = lazy(() =>
+  import('./components/CompareApproachesModal').then((m) => ({ default: m.CompareApproachesModal })),
+);
 
 interface PresentationShellProps {
   onExit: () => void;
@@ -65,6 +69,8 @@ export const PresentationShell: React.FC<PresentationShellProps> = ({
   const [overviewOpen, setOverviewOpen] = useState<boolean>(false);
   const [helpOpen, setHelpOpen] = useState<boolean>(false);
   const [reelOpen, setReelOpen] = useState<boolean>(false);
+  const [compareOpen, setCompareOpen] = useState<boolean>(false);
+  const [printMode, setPrintMode] = useState<boolean>(false);
   const [laserOn, setLaserOn] = useState<boolean>(false);
   const [autoPlay, setAutoPlay] = useState<boolean>(initialAutoPlay && !prefersReducedMotion());
   const [loop, setLoop] = useState<boolean>(false);
@@ -125,6 +131,56 @@ export const PresentationShell: React.FC<PresentationShellProps> = ({
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, [slides.length]);
+
+  const handleDownloadPdf = useCallback(async () => {
+    setPrintMode(true);
+    // Wait for React to mount all slides in .pres-print-deck, fonts, and images
+    await new Promise((r) => setTimeout(r, 150));
+    try {
+      if (document.fonts?.ready) {
+        await document.fonts.ready;
+      }
+      const deck = document.querySelector('.pres-print-deck');
+      if (deck) {
+        const imgs = Array.from(deck.querySelectorAll('img'));
+        await Promise.all(
+          imgs.map((img) => {
+            if (img.complete) return Promise.resolve();
+            return new Promise<void>((resolve) => {
+              const done = () => resolve();
+              img.addEventListener('load', done, { once: true });
+              img.addEventListener('error', done, { once: true });
+              setTimeout(done, 4000);
+            });
+          }),
+        );
+      }
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    } finally {
+      window.print();
+    }
+  }, []);
+
+  useEffect(() => {
+    const onOpenCompare = () => setCompareOpen(true);
+    const onDownloadPdf = () => {
+      void handleDownloadPdf();
+    };
+    const onBeforePrint = () => setPrintMode(true);
+    const onAfterPrint = () => {
+      setPrintMode(false);
+    };
+    window.addEventListener('agrivyaan:open-compare', onOpenCompare);
+    window.addEventListener('agrivyaan:download-pdf', onDownloadPdf);
+    window.addEventListener('beforeprint', onBeforePrint);
+    window.addEventListener('afterprint', onAfterPrint);
+    return () => {
+      window.removeEventListener('agrivyaan:open-compare', onOpenCompare);
+      window.removeEventListener('agrivyaan:download-pdf', onDownloadPdf);
+      window.removeEventListener('beforeprint', onBeforePrint);
+      window.removeEventListener('afterprint', onAfterPrint);
+    };
+  }, [handleDownloadPdf]);
 
   const handleToggleTheme = useCallback(
     (btnEl?: HTMLButtonElement | null) => {
@@ -599,6 +655,7 @@ export const PresentationShell: React.FC<PresentationShellProps> = ({
 
       {/* Active + Preloaded Next Slide */}
       <main
+        className="pres-screen-main"
         style={{
           position: 'relative',
           width: '100%',
@@ -874,6 +931,37 @@ export const PresentationShell: React.FC<PresentationShellProps> = ({
       {/* Animated Highlight Reel Overlay */}
       {reelOpen && (
         <SlideshowReel onClose={() => setReelOpen(false)} reducedMotion={reducedMotion} />
+      )}
+
+      {/* Interactive Compare Farming Approaches Simulation Modal */}
+      {compareOpen && (
+        <Suspense fallback={null}>
+          <CompareApproachesModal onClose={() => setCompareOpen(false)} reducedMotion={reducedMotion} />
+        </Suspense>
+      )}
+
+      {/* Print-All-Slides Deck (1 slide = 1 16:9 landscape PDF page) */}
+      {printMode && (
+        <div className="pres-print-deck" aria-hidden="true">
+          {slides.map((item) => {
+            const SlideComp = item.Component;
+            const finalStep = Math.max(0, (item.meta.steps || 1) - 1);
+            return (
+              <div key={`print-${item.id}`} className="pres-print-page">
+                <SlideComp
+                  active={true}
+                  step={finalStep}
+                  mode={initialMode}
+                  lang={lang}
+                  theme={theme}
+                  facts={FACTS}
+                  reducedMotion={true}
+                  t={t}
+                />
+              </div>
+            );
+          })}
+        </div>
       )}
     </div>
   );

@@ -158,7 +158,7 @@ function F450ModelViewer({
       )}
       {loadError && (
         <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <img src="/assets/about/Drone.png" alt="F450 drone prototype" style={{ maxHeight: '75%', maxWidth: '75%', objectFit: 'contain' }} />
+          <img src="/presentation/assets/drone.webp" alt="F450 drone prototype" style={{ maxHeight: '75%', maxWidth: '75%', objectFit: 'contain' }} />
         </div>
       )}
     </div>
