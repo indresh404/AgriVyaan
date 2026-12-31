@@ -146,7 +146,7 @@ export default function FieldInquiryEngineSlide({ active, reducedMotion }: Slide
         </div>
       </div>
 
-      <SourceFooter sourceIds={meta.sources} />
+      <SourceFooter sources={meta.sources} />
     </div>
   );
 }
