@@ -1,7 +1,7 @@
 import React from 'react';
 import type { NavTab } from '../../types';
 import {
-  Activity, BarChart3, BookOpen, CloudSun, ClipboardCheck, FileText, History, Info,
+  Activity, BarChart3, BookOpen, CloudSun, ClipboardCheck, FileText, HelpCircle, History, Info,
   LayoutDashboard, Map, Radio, RefreshCw, Settings2, ShieldCheck, Sprout, Store, Users, Plane
 } from 'lucide-react';
 
@@ -28,6 +28,7 @@ const groups: { title: string; items: { id: NavTab; label: string; icon: React.E
     { id: 'flight-history', label: 'Flight history', icon: History },
   ] },
   { title: 'Field intelligence', items: [
+    { id: 'field-inquiries', label: 'Field Inquiries', icon: HelpCircle },
     { id: 'validation', label: 'Ground validation', icon: ClipboardCheck, badge: 'validation' },
     { id: 'recommendations', label: 'Recommendations', icon: ShieldCheck },
     { id: 'reports', label: 'Field reports', icon: FileText },

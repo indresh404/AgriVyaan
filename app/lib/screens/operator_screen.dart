@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import '../models/field_inquiry.dart';
 import '../models/models.dart';
+import '../services/api_service.dart';
 import '../services/app_state.dart';
+import 'field_inquiries_screen.dart';
+import 'field_inquiry_detail_screen.dart';
 
 class OperatorScreen extends StatefulWidget {
   const OperatorScreen({super.key});
@@ -10,6 +14,36 @@ class OperatorScreen extends StatefulWidget {
 }
 
 class _OperatorScreenState extends State<OperatorScreen> {
+  List<FieldInquiry> _inquiries = const [];
+  InquirySummaryCounts _inquirySummary = const InquirySummaryCounts();
+  bool _loadingInquiries = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadInquiries();
+  }
+
+  Future<void> _loadInquiries() async {
+    try {
+      final res = await ApiService.getFieldInquiriesWithFallback();
+      final items = (res['items'] as List? ?? const [])
+          .whereType<Map>()
+          .map((e) => FieldInquiry.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+      final summary = InquirySummaryCounts.fromJson(
+        Map<String, dynamic>.from(res['summary'] as Map? ?? const {}),
+      );
+      if (!mounted) return;
+      setState(() {
+        _inquiries = items;
+        _inquirySummary = summary;
+        _loadingInquiries = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loadingInquiries = false);
+    }
+  }
   @override
   Widget build(BuildContext context) {
     final appState = AppStateProvider.of(context);
@@ -31,6 +65,33 @@ class _OperatorScreenState extends State<OperatorScreen> {
         backgroundColor: Colors.white,
         foregroundColor: Colors.black,
         elevation: 0,
+        actions: [
+          if (!_loadingInquiries)
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: Center(
+                child: ActionChip(
+                  avatar: Icon(Icons.pending_actions, size: 16, color: Colors.orange.shade900),
+                  label: Text(
+                    '${(_inquirySummary.total - _inquirySummary.resolved).clamp(0, 999)} Remaining',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.orange.shade900,
+                    ),
+                  ),
+                  backgroundColor: const Color(0xFFFFF7ED),
+                  side: BorderSide(color: Colors.orange.shade200),
+                  onPressed: () async {
+                    await Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const FieldInquiriesScreen()),
+                    );
+                    _loadInquiries();
+                  },
+                ),
+              ),
+            ),
+        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
@@ -78,6 +139,8 @@ class _OperatorScreenState extends State<OperatorScreen> {
               ),
             ),
             const SizedBox(height: 24),
+            _buildOperatorInquiriesSection(),
+            const SizedBox(height: 16),
 
             const Text(
               'My Flight Scans Queue',
@@ -249,6 +312,105 @@ class _OperatorScreenState extends State<OperatorScreen> {
               : Colors.purple.shade800,
           fontSize: 9,
           fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOperatorInquiriesSection() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.fact_check_outlined, color: Color(0xFF1B5E20), size: 20),
+              const SizedBox(width: 8),
+              const Text(
+                'Field Inquiries',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+              ),
+              const Spacer(),
+              TextButton(
+                onPressed: () async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const FieldInquiriesScreen()),
+                  );
+                  _loadInquiries();
+                },
+                child: const Text('View All'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              _inqStat('Pending', _inquirySummary.pending, Colors.orange.shade700),
+              const SizedBox(width: 8),
+              _inqStat('High', _inquirySummary.highPriority, Colors.red.shade700),
+              const SizedBox(width: 8),
+              _inqStat('Verify', _inquirySummary.awaitingVerification, Colors.purple.shade700),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (_loadingInquiries)
+            const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator()))
+          else if (_inquiries.isEmpty)
+            const Text('No active inquiries.', style: TextStyle(color: Colors.black54, fontSize: 13))
+          else
+            ..._inquiries.take(3).map(
+                  (inq) => ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: CircleAvatar(
+                      backgroundColor: const Color(0xFFECFDF5),
+                      child: Text(
+                        inq.zoneId,
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF1B5E20)),
+                      ),
+                    ),
+                    title: Text(
+                      inq.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                    ),
+                    subtitle: Text(
+                      '${inq.priority.toUpperCase()} • ${inq.status.replaceAll('_', ' ')}',
+                      style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
+                    ),
+                    trailing: const Icon(Icons.chevron_right, size: 18),
+                    onTap: () async {
+                      await Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => FieldInquiryDetailScreen(inquiryId: inq.id)),
+                      );
+                      _loadInquiries();
+                    },
+                  ),
+                ),
+        ],
+      ),
+    );
+  }
+
+  Widget _inqStat(String label, int count, Color color) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Column(
+          children: [
+            Text('$count', style: TextStyle(fontWeight: FontWeight.w800, color: color, fontSize: 15)),
+            Text(label, style: TextStyle(fontSize: 11, color: color)),
+          ],
         ),
       ),
     );

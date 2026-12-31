@@ -37,6 +37,7 @@ const FieldDetailsView = lazy(() => import('./components/views/FieldDetailsView'
 const OperationsView = lazy(() => import('./components/views/OperationsView').then(module => ({ default: module.OperationsView })));
 const OperationDetailsView = lazy(() => import('./components/views/OperationDetailsView').then(module => ({ default: module.OperationDetailsView })));
 const ValidationView = lazy(() => import('./components/views/ValidationView').then(module => ({ default: module.ValidationView })));
+const FieldInquiriesView = lazy(() => import('./components/views/FieldInquiriesView').then(module => ({ default: module.FieldInquiriesView })));
 const ReportsView = lazy(() => import('./components/views/ReportsView').then(module => ({ default: module.ReportsView })));
 const AnalyticsView = lazy(() => import('./components/views/AnalyticsView').then(module => ({ default: module.AnalyticsView })));
 const ActivityView = lazy(() => import('./components/views/ActivityView').then(module => ({ default: module.ActivityView })));
@@ -510,6 +511,7 @@ export function App() {
               onNavigateToReport={() => setActiveTab('reports')}
             />
           )}
+          {activeTab === 'field-inquiries' && <FieldInquiriesView />}
 
           {activeTab === 'reports' && (
             <ReportsView

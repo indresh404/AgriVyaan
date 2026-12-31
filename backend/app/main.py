@@ -23,6 +23,7 @@ from app.db import DB, DatabaseNotConfiguredError
 from app.routers import (
     auth, users, fields, crops, suggestions, soil, requests, scans, findings,
     reports, memory, risk, advice, agent, voice, ml, internal, explorer, disease, simulations,
+    inquiries,
 )
 
 structlog.configure(
@@ -237,7 +238,7 @@ def create_app() -> FastAPI:
                 "message": "Could not reach the database.",
             }
         migrations = {}
-        for table in ("crops", "suggestions"):
+        for table in ("crops", "suggestions", "field_inquiries"):
             try:
                 DB().table(table).select("*").limit(1).execute()
                 migrations[table] = True
@@ -303,6 +304,8 @@ def create_app() -> FastAPI:
     app.include_router(disease.router, prefix="/api")
     app.include_router(simulations.router, prefix="/v1")
     app.include_router(simulations.router, prefix="/api")
+    app.include_router(inquiries.router, prefix="/v1")
+    app.include_router(inquiries.router, prefix="/api")
 
     # Static (AI explainer)
     from pathlib import Path

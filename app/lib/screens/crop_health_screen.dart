@@ -16,6 +16,7 @@ import '../services/api_service.dart';
 import '../services/app_state.dart';
 import '../services/sarvam_service.dart';
 import '../widgets/crop_field_map.dart';
+import 'field_inquiries_screen.dart';
 import 'stores_screen.dart';
 import '../widgets/ai_highlight_anchor.dart';
 
@@ -1276,6 +1277,8 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
               else if (selected == null)
                 _buildNoFieldCard(context, lang)
               else ...[
+                _buildRemainingInquiriesTopBar(context, selected),
+                const SizedBox(height: 10),
                 _buildFieldSelector(fields, selected),
                 const SizedBox(height: 12),
                 AiHighlightAnchor(
@@ -1289,6 +1292,8 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
                   targetKey: 'crop_health_map',
                   child: _buildMapCard(selected, lang),
                 ),
+                const SizedBox(height: 12),
+                _buildFieldInquiriesCard(context, selected),
                 const SizedBox(height: 12),
                 _buildSuggestionsCard(context, selected, appState),
                 const SizedBox(height: 12),
@@ -1306,6 +1311,146 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
               ),
               child: _buildFloatingAiVoiceButton(selected, appState),
             ),
+    );
+  }
+
+  Widget _buildRemainingInquiriesTopBar(BuildContext context, CropField field) {
+    return FutureBuilder<Map<String, dynamic>>(
+      future: ApiService.getFieldInquiriesWithFallback(
+        fieldId: int.tryParse(field.id),
+        fieldName: field.name,
+      ),
+      builder: (context, snapshot) {
+        final summary = Map<String, dynamic>.from(
+          (snapshot.data?['summary'] as Map?) ?? const {},
+        );
+        final total = (summary['total'] is num) ? (summary['total'] as num).toInt() : 0;
+        final resolved = (summary['resolved'] is num) ? (summary['resolved'] as num).toInt() : 0;
+        final remaining = (total - resolved).clamp(0, 999);
+        if (remaining == 0 && snapshot.connectionState == ConnectionState.done) {
+          return const SizedBox.shrink();
+        }
+        return InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () async {
+            await Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => FieldInquiriesScreen(
+                  fieldId: int.tryParse(field.id),
+                  fieldName: field.name,
+                ),
+              ),
+            );
+            if (mounted) setState(() {});
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF7ED),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Colors.orange.shade200),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.pending_actions, color: Colors.orange.shade800, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    remaining > 0
+                        ? '$remaining Remaining Inquiries'
+                        : 'Field Inquiries',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13.5,
+                      color: Colors.orange.shade900,
+                    ),
+                  ),
+                ),
+                Text(
+                  'Open',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12.5,
+                    color: Colors.orange.shade800,
+                  ),
+                ),
+                const SizedBox(width: 2),
+                Icon(Icons.chevron_right, size: 18, color: Colors.orange.shade800),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildFieldInquiriesCard(BuildContext context, CropField field) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.green.shade100),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => FieldInquiriesScreen(
+                fieldId: int.tryParse(field.id),
+                fieldName: field.name,
+              ),
+            ),
+          );
+        },
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFECFDF5),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(
+                Icons.fact_check_outlined,
+                color: Color(0xFF1B5E20),
+                size: 26,
+              ),
+            ),
+            const SizedBox(width: 14),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Field Inquiries',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF1B5E20),
+                    ),
+                  ),
+                  SizedBox(height: 3),
+                  Text(
+                    'Verify unusual crop zones.',
+                    style: TextStyle(fontSize: 12.5, color: Colors.black54),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            const Icon(Icons.chevron_right, color: Color(0xFF1B5E20)),
+          ],
+        ),
+      ),
     );
   }
 

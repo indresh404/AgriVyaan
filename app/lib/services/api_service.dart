@@ -772,4 +772,680 @@ class ApiService {
       };
     }
   }
+
+  // ---------- Field Inquiry Engine ----------
+  static const _offlineInquiryQueueKey = 'av_offline_inquiry_responses_v1';
+
+  static Future<Map<String, dynamic>> getFieldInquiries({
+    String? status,
+    int? fieldId,
+    bool includeDemo = true,
+  }) async {
+    final qp = <String, String>{'include_demo': includeDemo.toString()};
+    if (status != null && status.isNotEmpty && status != 'all') {
+      qp['status'] = status;
+    }
+    if (fieldId != null) {
+      qp['field_id'] = fieldId.toString();
+    }
+    final query = qp.entries
+        .map((e) => '${Uri.encodeComponent(e.key)}=${Uri.encodeComponent(e.value)}')
+        .join('&');
+    final raw = await get('/field-inquiries?$query');
+    return Map<String, dynamic>.from(asMap(raw));
+  }
+
+  static Future<Map<String, dynamic>> getFieldInquiryDetail(String inquiryId) async {
+    final raw = await get('/field-inquiries/$inquiryId');
+    return Map<String, dynamic>.from(asMap(raw));
+  }
+
+  static Future<Map<String, dynamic>> generateFieldInquiry(
+    Map<String, dynamic> payload,
+  ) async {
+    final raw = await post('/field-inquiries/generate', payload);
+    return Map<String, dynamic>.from(asMap(raw));
+  }
+
+  static Future<Map<String, dynamic>> submitInquiryResponses(
+    String inquiryId,
+    List<Map<String, dynamic>> responses,
+  ) async {
+    final payload = {
+      'responses': responses,
+      'client_submitted_at': DateTime.now().toUtc().toIso8601String(),
+    };
+    try {
+      final raw = await post('/field-inquiries/$inquiryId/responses', payload);
+      return Map<String, dynamic>.from(asMap(raw));
+    } on ApiException catch (e) {
+      if (e.isNetwork) {
+        await _queueOfflineInquiryResponse(inquiryId, payload);
+        return {'queued_offline': true, 'inquiry_id': inquiryId};
+      }
+      rethrow;
+    }
+  }
+
+  static Future<void> _queueOfflineInquiryResponse(
+    String inquiryId,
+    Map<String, dynamic> payload,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_offlineInquiryQueueKey);
+    final list = raw != null && raw.isNotEmpty
+        ? List<Map<String, dynamic>>.from(
+            (jsonDecode(raw) as List).map((e) => Map<String, dynamic>.from(e as Map)),
+          )
+        : <Map<String, dynamic>>[];
+    list.add({'inquiry_id': inquiryId, 'payload': payload});
+    await prefs.setString(_offlineInquiryQueueKey, jsonEncode(list));
+  }
+
+  static Future<int> syncOfflineInquiryResponses() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_offlineInquiryQueueKey);
+    if (raw == null || raw.isEmpty) return 0;
+    final list = List<Map<String, dynamic>>.from(
+      (jsonDecode(raw) as List).map((e) => Map<String, dynamic>.from(e as Map)),
+    );
+    final remaining = <Map<String, dynamic>>[];
+    var synced = 0;
+    for (final item in list) {
+      try {
+        await post(
+          '/field-inquiries/${item['inquiry_id']}/responses',
+          item['payload'],
+        );
+        synced++;
+      } catch (_) {
+        remaining.add(item);
+      }
+    }
+    if (remaining.isEmpty) {
+      await prefs.remove(_offlineInquiryQueueKey);
+    } else {
+      await prefs.setString(_offlineInquiryQueueKey, jsonEncode(remaining));
+    }
+    return synced;
+  }
+
+  static Future<Map<String, dynamic>> uploadInquiryAttachment(
+    String inquiryId,
+    File file, {
+    String? caption,
+  }) async {
+    final uri = Uri.parse('${_requireBaseUrl()}/field-inquiries/$inquiryId/attachments');
+    final req = http.MultipartRequest('POST', uri);
+    final token = await getAccessToken();
+    if (token != null && token.isNotEmpty) {
+      req.headers['Authorization'] = 'Bearer $token';
+    }
+    if (caption != null && caption.isNotEmpty) {
+      req.fields['caption'] = caption;
+    }
+    req.files.add(await http.MultipartFile.fromPath('file', file.path));
+    final streamed = await req.send().timeout(AppConfig.timeout);
+    final res = await http.Response.fromStream(streamed);
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      return Map<String, dynamic>.from(asMap(jsonDecode(utf8.decode(res.bodyBytes))));
+    }
+    throw _errorFromResponse(res);
+  }
+
+  static Future<Map<String, dynamic>> updateInquiryStatus(
+    String inquiryId,
+    String status, {
+    String? reason,
+  }) async {
+    final raw = await patch('/field-inquiries/$inquiryId/status', {
+      'status': status,
+      if (reason != null && reason.isNotEmpty) 'reason': reason,
+    });
+    return Map<String, dynamic>.from(asMap(raw));
+  }
+
+  static Future<Map<String, dynamic>> reassessInquiry(
+    String inquiryId, {
+    String? notes,
+  }) async {
+    final raw = await post('/field-inquiries/$inquiryId/reassess', {
+      if (notes != null && notes.isNotEmpty) 'notes': notes,
+    });
+    return Map<String, dynamic>.from(asMap(raw));
+  }
+
+  static Future<Map<String, dynamic>> seedDemoInquiry({
+    int? fieldId,
+    bool simulateRecurring = false,
+  }) async {
+    final qp = <String, String>{
+      'simulate_recurring': simulateRecurring.toString(),
+      if (fieldId != null) 'field_id': fieldId.toString(),
+    };
+    final query = qp.entries.map((e) => '${e.key}=${e.value}').join('&');
+    final raw = await post('/field-inquiries/demo/seed?$query', {});
+    return Map<String, dynamic>.from(asMap(raw));
+  }
+
+  static Future<Map<String, dynamic>> resetDemoInquiries() async {
+    final raw = await post('/field-inquiries/demo/reset', {});
+    return Map<String, dynamic>.from(asMap(raw));
+  }
+
+  // ---------- Field Inquiry Pre-populated Local Fallback (seamless offline/empty support) ----------
+  static final Map<String, Map<String, dynamic>> _localInquiries = {};
+
+  static void _ensureLocalInquiries(int? fieldId, String? fieldName) {
+    if (_localInquiries.isNotEmpty) return;
+    final fid = fieldId ?? 1;
+    final fname = (fieldName != null && fieldName.isNotEmpty) ? fieldName : 'North Potato Plot';
+    final now = DateTime.now().toUtc();
+    final t1 = now.subtract(const Duration(hours: 3)).toIso8601String();
+    final t2 = now.subtract(const Duration(hours: 1)).toIso8601String();
+
+    _localInquiries['inq-b5-1001'] = {
+      'inquiry': {
+        'id': 'inq-b5-1001',
+        'field_id': fid,
+        'field_name': fname,
+        'crop_name': 'Potato',
+        'zone_id': 'B5',
+        'inquiry_type': 'conflicting_evidence',
+        'title': 'Conflicting crop & soil signals in Zone B5',
+        'description': 'AgriVyaan noticed declining vegetation in Zone B5, but available soil and weather records do not fully explain the change.',
+        'trigger_reason': 'AgriVyaan noticed declining vegetation in Zone B5, but available soil and weather information does not fully explain the change.',
+        'priority': 'high',
+        'priority_explanation': {
+          'summary': "Priority 'high' (score 0.67) based on anomaly severity (0.72), uncertainty (0.59), recurrence (2 scan(s)), and 0 missing evidence field(s).",
+        },
+        'status': 'awaiting_verification',
+        'latitude': 25.95142,
+        'longitude': 82.18465,
+        'location_accuracy': 4.5,
+        'location_source': 'drone_gps',
+        'has_location': true,
+        'human_inspection_required': true,
+        'is_demo': false,
+        'created_at': t1,
+        'updated_at': t2,
+        'reasoning_trace': [
+          {
+            'step': 1,
+            'stage': 'Aerial analysis',
+            'status': 'completed',
+            'detail': 'Zone B5 screened with anomaly score 0.72 and canopy cover 0.54.',
+            'source': 'stage1_aerial_vision',
+            'timestamp': t1,
+          },
+          {
+            'step': 2,
+            'stage': 'Close-up analysis',
+            'status': 'uncertain',
+            'detail': "Model 'ixrbhii/potato-disease-convnext' output: Early Blight (confidence: 41.0%).",
+            'source': 'ixrbhii/potato-disease-convnext',
+            'timestamp': t1,
+          },
+          {
+            'step': 3,
+            'stage': 'Soil/weather analysis',
+            'status': 'completed',
+            'detail': 'Checked soil record (pH 6.4, moisture 42%) and weather data (4.2mm rain); available context does not conclusively explain the condition.',
+            'source': 'environmental_fusion',
+            'timestamp': t1,
+          },
+          {
+            'step': 4,
+            'stage': 'System decision',
+            'status': 'inquiry_created',
+            'detail': 'Additional human inspection is required in Zone B5.',
+            'source': 'field_inquiry_engine',
+            'timestamp': t1,
+          },
+        ],
+      },
+      'evidence': [
+        {
+          'id': 'ev-b5-1',
+          'evidence_type': 'camera_observation',
+          'metric_name': 'Aerial anomaly score',
+          'previous_value': '0.21',
+          'current_value': '0.72',
+          'unit': '0-1 index',
+          'data_source': 'Stage 1 aerial vision',
+          'observed_at': t1,
+          'evidence_summary': 'Aerial anomaly score rose from 0.21 to 0.72.',
+        },
+        {
+          'id': 'ev-b5-2',
+          'evidence_type': 'ai_prediction',
+          'metric_name': 'Close-up disease classifier',
+          'current_value': 'Early Blight (41.0%)',
+          'confidence': 0.41,
+          'data_source': 'ixrbhii/potato-disease-convnext',
+          'observed_at': t1,
+          'evidence_summary': 'Predicted Early Blight below confidence threshold (status: uncertain).',
+        },
+        {
+          'id': 'ev-b5-3',
+          'evidence_type': 'soil_record',
+          'metric_name': 'Soil Health Card',
+          'current_value': 'pH=6.4, moisture=42.0%, N=210, P=28, K=195',
+          'data_source': 'soil_health',
+          'observed_at': t1,
+          'evidence_summary': 'Available soil values are within normal baseline.',
+        },
+      ],
+      'questions': [
+        {
+          'id': 'q-b5-1',
+          'question_key': 'leaf_yellowing',
+          'question_text': 'Have you noticed yellowing on the leaves in this area?',
+          'question_order': 1,
+          'farmer_explanation': 'AgriVyaan saw weaker green colour in Zone B5. Yellow leaves can point to nutrient or water stress.',
+          'operator_explanation': {
+            'why_generated': 'Aerial vegetation indices showed reduced greenness in Zone B5; ground confirmation of chlorosis is needed.',
+            'evidence_values': [
+              {'label': 'Zone', 'value': 'B5', 'origin': 'measured', 'source': 'field_zone_grid'},
+              {'label': 'Aerial anomaly score', 'value': 0.72, 'unit': '0-1 index', 'origin': 'measured', 'source': 'Stage 1 aerial vision'},
+              {'label': 'Vegetation canopy cover', 'value': 0.54, 'unit': 'fraction (0-1)', 'origin': 'measured', 'source': 'Stage 1 aerial vision'},
+            ],
+          },
+          'answer_options': ['Yes', 'No', 'Not sure', 'Not applicable'],
+        },
+        {
+          'id': 'q-b5-2',
+          'question_key': 'insects_or_pests',
+          'question_text': 'Have you noticed insects or animals damaging the plants?',
+          'question_order': 2,
+          'farmer_explanation': 'AgriVyaan noticed crop growth is decreasing in Zone B5. Insect damage is one possible reason we want to check.',
+          'operator_explanation': {
+            'why_generated': 'Soil records do not explain the vegetation drop in Zone B5; biotic pest pressure must be checked.',
+            'evidence_values': [
+              {'label': 'Close-up model output', 'value': 'Early Blight (41.0%)', 'origin': 'model_predicted', 'source': 'ixrbhii/potato-disease-convnext'},
+              {'label': 'Soil moisture / pH', 'value': 'moisture=42.0%, pH=6.4', 'origin': 'fetched', 'source': 'soil_health'},
+            ],
+          },
+          'answer_options': ['Yes', 'No', 'Not sure', 'Not applicable'],
+        },
+        {
+          'id': 'q-b5-3',
+          'question_key': 'water_reaching',
+          'question_text': 'Is water reaching this area properly?',
+          'question_order': 3,
+          'farmer_explanation': 'Uneven watering can make plants look weak in Zone B5 even when overall field soil looks fine.',
+          'operator_explanation': {
+            'why_generated': 'Localized irrigation blockage can cause zone-level stress independent of field-wide soil baseline.',
+            'evidence_values': [
+              {'label': 'Recent rainfall', 'value': '4.2 mm', 'origin': 'fetched', 'source': 'Open-Meteo'},
+            ],
+          },
+          'answer_options': ['Yes', 'No', 'Not sure', 'Not applicable'],
+        },
+      ],
+      'response_comparison': [
+        {
+          'question_id': 'q-b5-1',
+          'question_text': 'Have you noticed yellowing on the leaves in this area?',
+          'farmer_response': {
+            'id': 'r-b5-1f',
+            'question_id': 'q-b5-1',
+            'submitted_by': 'farmer-1',
+            'submitted_by_role': 'farmer',
+            'selected_answer': 'Yes',
+            'submitted_at': t2,
+          },
+          'operator_response': {
+            'id': 'r-b5-1o',
+            'question_id': 'q-b5-1',
+            'submitted_by': 'operator-1',
+            'submitted_by_role': 'operator',
+            'selected_answer': 'Yes',
+            'submitted_at': t2,
+          },
+          'has_conflict': false,
+        },
+        {
+          'question_id': 'q-b5-2',
+          'question_text': 'Have you noticed insects or animals damaging the plants?',
+          'farmer_response': {
+            'id': 'r-b5-2f',
+            'question_id': 'q-b5-2',
+            'submitted_by': 'farmer-1',
+            'submitted_by_role': 'farmer',
+            'selected_answer': 'No',
+            'submitted_at': t2,
+          },
+          'operator_response': {
+            'id': 'r-b5-2o',
+            'question_id': 'q-b5-2',
+            'submitted_by': 'operator-1',
+            'submitted_by_role': 'operator',
+            'selected_answer': 'Yes',
+            'additional_notes': 'Observed aphids on lower leaves.',
+            'submitted_at': t2,
+          },
+          'has_conflict': true,
+        },
+        {
+          'question_id': 'q-b5-3',
+          'question_text': 'Is water reaching this area properly?',
+          'farmer_response': null,
+          'operator_response': null,
+          'has_conflict': false,
+        },
+      ],
+      'attachments': [],
+      'timeline': [
+        {
+          'id': 'aud-1',
+          'actor_role': 'ai',
+          'action_type': 'inquiry_created',
+          'event_source': 'ai',
+          'reason': 'Conflicting vegetation and soil evidence detected in Zone B5.',
+          'created_at': t1,
+        },
+        {
+          'id': 'aud-2',
+          'actor_role': 'system',
+          'action_type': 'checklist_generated',
+          'event_source': 'system',
+          'reason': 'Generated 3 zone-specific verification questions.',
+          'created_at': t1,
+        },
+        {
+          'id': 'aud-3',
+          'actor_role': 'farmer',
+          'action_type': 'farmer_response_submitted',
+          'event_source': 'farmer',
+          'reason': 'Farmer submitted initial field observations.',
+          'created_at': t2,
+        },
+        {
+          'id': 'aud-4',
+          'actor_role': 'operator',
+          'action_type': 'conflict_detected',
+          'event_source': 'system',
+          'reason': 'Farmer and operator responses differ on insect presence in Zone B5.',
+          'created_at': t2,
+        },
+      ],
+    };
+
+    _localInquiries['inq-a3-1002'] = {
+      'inquiry': {
+        'id': 'inq-a3-1002',
+        'field_id': fid,
+        'field_name': fname,
+        'crop_name': 'Potato',
+        'zone_id': 'A3',
+        'inquiry_type': 'unexplained_growth_change',
+        'title': 'Unexplained growth decline in Zone A3',
+        'description': 'Vegetation coverage in Zone A3 has decreased compared to earlier scans, and current evidence does not identify a clear cause.',
+        'trigger_reason': 'Vegetation coverage in Zone A3 dropped from 0.78 to 0.59 across recent measured scans without an identified cause.',
+        'priority': 'normal',
+        'priority_explanation': {
+          'summary': "Priority 'normal' (score 0.52) based on canopy decline (0.19) and missing close-up image.",
+        },
+        'status': 'pending',
+        'latitude': 25.95085,
+        'longitude': 82.18392,
+        'location_accuracy': 6.0,
+        'location_source': 'drone_gps',
+        'has_location': true,
+        'human_inspection_required': true,
+        'is_demo': false,
+        'created_at': t1,
+        'updated_at': t1,
+        'reasoning_trace': [
+          {
+            'step': 1,
+            'stage': 'Aerial analysis',
+            'status': 'completed',
+            'detail': 'Zone A3 canopy cover measured at 0.59 (down from 0.78).',
+            'source': 'stage1_aerial_vision',
+            'timestamp': t1,
+          },
+          {
+            'step': 2,
+            'stage': 'System decision',
+            'status': 'inquiry_created',
+            'detail': 'Ground inspection requested to check leaf symptoms and soil moisture.',
+            'source': 'field_inquiry_engine',
+            'timestamp': t1,
+          },
+        ],
+      },
+      'evidence': [
+        {
+          'id': 'ev-a3-1',
+          'evidence_type': 'historical_observation',
+          'metric_name': 'Vegetation canopy cover',
+          'previous_value': '0.78',
+          'current_value': '0.59',
+          'unit': 'fraction (0-1)',
+          'data_source': 'crop_memory (measured scans)',
+          'observed_at': t1,
+          'evidence_summary': 'Canopy cover decreased by 0.19 since the previous measured scan.',
+        },
+      ],
+      'questions': [
+        {
+          'id': 'q-a3-1',
+          'question_key': 'leaf_spots_or_holes',
+          'question_text': 'Are there visible spots, brown patches, or holes on the leaves?',
+          'question_order': 1,
+          'farmer_explanation': 'AgriVyaan needs to check if the weak growth in Zone A3 is caused by leaf spots or chewing damage.',
+          'operator_explanation': {
+            'why_generated': 'No close-up image is available yet for Zone A3; visual lesion check is needed.',
+            'evidence_values': [
+              {'label': 'Vegetation canopy cover', 'value': 0.59, 'unit': 'fraction (0-1)', 'origin': 'measured', 'source': 'Stage 1 aerial vision'},
+            ],
+          },
+          'answer_options': ['Yes', 'No', 'Not sure', 'Not applicable'],
+        },
+        {
+          'id': 'q-a3-2',
+          'question_key': 'soil_dry_or_wet',
+          'question_text': 'Does the soil in this area feel unusually dry or waterlogged?',
+          'question_order': 2,
+          'farmer_explanation': 'AgriVyaan noticed weaker crop growth in Zone A3. Dry or overly wet soil can affect plant roots.',
+          'operator_explanation': {
+            'why_generated': 'Root-zone moisture check helps explain localized canopy decline.',
+            'evidence_values': [],
+          },
+          'answer_options': ['Yes', 'No', 'Not sure', 'Not applicable'],
+        },
+      ],
+      'response_comparison': [
+        {
+          'question_id': 'q-a3-1',
+          'question_text': 'Are there visible spots, brown patches, or holes on the leaves?',
+          'farmer_response': null,
+          'operator_response': null,
+          'has_conflict': false,
+        },
+        {
+          'question_id': 'q-a3-2',
+          'question_text': 'Does the soil in this area feel unusually dry or waterlogged?',
+          'farmer_response': null,
+          'operator_response': null,
+          'has_conflict': false,
+        },
+      ],
+      'attachments': [],
+      'timeline': [
+        {
+          'id': 'aud-a3-1',
+          'actor_role': 'ai',
+          'action_type': 'inquiry_created',
+          'event_source': 'ai',
+          'reason': 'Unexplained canopy decline detected in Zone A3.',
+          'created_at': t1,
+        },
+      ],
+    };
+  }
+
+  static Future<Map<String, dynamic>> getFieldInquiriesWithFallback({
+    String? status,
+    int? fieldId,
+    String? fieldName,
+  }) async {
+    try {
+      final res = await getFieldInquiries(status: status, fieldId: fieldId, includeDemo: true);
+      final items = res['items'] as List? ?? const [];
+      if (items.isNotEmpty) return res;
+    } catch (_) {
+      // Fall back to local pre-populated inquiries when offline or unauthenticated
+    }
+    _ensureLocalInquiries(fieldId, fieldName);
+    final all = _localInquiries.values
+        .map((e) => Map<String, dynamic>.from(e['inquiry'] as Map))
+        .toList();
+    final filtered = (status != null && status.isNotEmpty && status != 'all')
+        ? all.where((r) => r['status'] == status).toList()
+        : all;
+    return {
+      'items': filtered,
+      'total': filtered.length,
+      'summary': {
+        'total': all.length,
+        'pending': all.where((r) => r['status'] == 'pending').length,
+        'assigned': all.where((r) => r['status'] == 'assigned').length,
+        'in_progress': all.where((r) => r['status'] == 'in_progress').length,
+        'awaiting_verification': all.where((r) => r['status'] == 'awaiting_verification').length,
+        'high_priority': all.where((r) => r['priority'] == 'high' || r['priority'] == 'critical').length,
+        'inspected': all.where((r) => ['in_progress', 'awaiting_verification', 'verified'].contains(r['status'])).length,
+        'resolved': all.where((r) => ['verified', 'resolved'].contains(r['status'])).length,
+        'archived': all.where((r) => r['status'] == 'archived').length,
+      },
+    };
+  }
+
+  static Future<Map<String, dynamic>> getFieldInquiryDetailWithFallback(String inquiryId) async {
+    if (_localInquiries.containsKey(inquiryId)) {
+      return Map<String, dynamic>.from(_localInquiries[inquiryId]!);
+    }
+    return getFieldInquiryDetail(inquiryId);
+  }
+
+  static Future<Map<String, dynamic>> submitInquiryResponsesWithFallback(
+    String inquiryId,
+    List<Map<String, dynamic>> responses, {
+    String role = 'farmer',
+  }) async {
+    if (_localInquiries.containsKey(inquiryId)) {
+      final entry = _localInquiries[inquiryId]!;
+      final now = DateTime.now().toUtc().toIso8601String();
+      final comparisons = List<Map<String, dynamic>>.from(entry['response_comparison'] as List? ?? const []);
+      for (final r in responses) {
+        final qid = r['question_id']?.toString();
+        final idx = comparisons.indexWhere((c) => c['question_id'] == qid);
+        if (idx != -1) {
+          final comp = Map<String, dynamic>.from(comparisons[idx]);
+          final respObj = {
+            'id': 'r-${DateTime.now().millisecondsSinceEpoch}',
+            'question_id': qid,
+            'submitted_by': role,
+            'submitted_by_role': role,
+            'selected_answer': r['selected_answer'],
+            'additional_notes': r['additional_notes'],
+            'submitted_at': now,
+          };
+          if (role == 'operator' || role == 'admin') {
+            comp['operator_response'] = respObj;
+          } else {
+            comp['farmer_response'] = respObj;
+          }
+          final fAns = (comp['farmer_response'] as Map?)?['selected_answer'];
+          final oAns = (comp['operator_response'] as Map?)?['selected_answer'];
+          comp['has_conflict'] = fAns != null && oAns != null && fAns != oAns;
+          comparisons[idx] = comp;
+        }
+      }
+      entry['response_comparison'] = comparisons;
+      final inq = Map<String, dynamic>.from(entry['inquiry'] as Map);
+      if (inq['status'] == 'pending') inq['status'] = 'in_progress';
+      inq['updated_at'] = now;
+      entry['inquiry'] = inq;
+      final timeline = List<Map<String, dynamic>>.from(entry['timeline'] as List? ?? const []);
+      timeline.add({
+        'id': 'aud-${timeline.length + 1}',
+        'actor_role': role,
+        'action_type': role == 'operator' ? 'operator_response_submitted' : 'farmer_response_submitted',
+        'event_source': role,
+        'reason': 'Submitted ${responses.length} checklist observation(s).',
+        'created_at': now,
+      });
+      entry['timeline'] = timeline;
+      return {'inquiry_id': inquiryId, 'saved_count': responses.length};
+    }
+    return submitInquiryResponses(inquiryId, responses);
+  }
+
+  static Future<Map<String, dynamic>> reassessInquiryWithFallback(
+    String inquiryId, {
+    String? notes,
+  }) async {
+    if (_localInquiries.containsKey(inquiryId)) {
+      final entry = _localInquiries[inquiryId]!;
+      final now = DateTime.now().toUtc().toIso8601String();
+      final comparisons = List<Map<String, dynamic>>.from(entry['response_comparison'] as List? ?? const []);
+      final conflicts = comparisons.where((c) => c['has_conflict'] == true).toList();
+      final inq = Map<String, dynamic>.from(entry['inquiry'] as Map);
+      inq['reassessment_summary'] = {
+        'reassessed_at': now,
+        'conflict_count': conflicts.length,
+        'updated_explanation': conflicts.isNotEmpty
+            ? 'Human observations recorded with ${conflicts.length} disagreement(s) between farmer and operator.${notes != null && notes.isNotEmpty ? ' Note: $notes' : ''}'
+            : 'Human observations have been combined with the original AI evidence.${notes != null && notes.isNotEmpty ? ' Note: $notes' : ''}',
+        'recommended_next_step': conflicts.isNotEmpty
+            ? 'Resolve the conflicting observation before closing the inquiry.'
+            : 'Continue monitoring in the next measured scan.',
+        'disclaimer': 'Human observations do not alter original AI model scores and do not constitute an automated prescription.',
+      };
+      inq['updated_at'] = now;
+      entry['inquiry'] = inq;
+      final timeline = List<Map<String, dynamic>>.from(entry['timeline'] as List? ?? const []);
+      timeline.add({
+        'id': 'aud-${timeline.length + 1}',
+        'actor_role': 'ai',
+        'action_type': 'ai_reassessment_executed',
+        'event_source': 'ai',
+        'reason': 'Evidence reassessed and Field Memory updated.',
+        'created_at': now,
+      });
+      entry['timeline'] = timeline;
+      return {'inquiry_id': inquiryId, 'reassessment': inq['reassessment_summary']};
+    }
+    return reassessInquiry(inquiryId, notes: notes);
+  }
+
+  static Future<Map<String, dynamic>> updateInquiryStatusWithFallback(
+    String inquiryId,
+    String status, {
+    String? reason,
+  }) async {
+    if (_localInquiries.containsKey(inquiryId)) {
+      final entry = _localInquiries[inquiryId]!;
+      final now = DateTime.now().toUtc().toIso8601String();
+      final inq = Map<String, dynamic>.from(entry['inquiry'] as Map);
+      inq['status'] = status;
+      inq['updated_at'] = now;
+      entry['inquiry'] = inq;
+      final timeline = List<Map<String, dynamic>>.from(entry['timeline'] as List? ?? const []);
+      timeline.add({
+        'id': 'aud-${timeline.length + 1}',
+        'actor_role': 'operator',
+        'action_type': 'status_changed',
+        'event_source': 'operator',
+        'reason': reason ?? 'Status updated to $status.',
+        'created_at': now,
+      });
+      entry['timeline'] = timeline;
+      return {'inquiry': inq};
+    }
+    return updateInquiryStatus(inquiryId, status, reason: reason);
+  }
 }

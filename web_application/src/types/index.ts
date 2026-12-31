@@ -6,6 +6,7 @@ export type NavTab =
   | 'operations'
   | 'operation-details'
   | 'validation'
+  | 'field-inquiries'
   | 'reports'
   | 'analytics'
   | 'weather'
