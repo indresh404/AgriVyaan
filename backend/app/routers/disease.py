@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from app.config import get_settings
 from app.db import DB
 from app.deps import AuthUser, get_current_user, require_operator_or_admin
+from app.services.disease_kb import lookup_kb_for_prediction
 from app.services.fusion.disease_fusion import fuse_closeup_evidence
 from app.services.ml.image_quality import assess_closeup_image_quality
 from app.services.ml.potato_classifier import (
@@ -359,6 +360,12 @@ async def predict_leaf_disease(
         res_dict.get("status", "uncertain"),
         res_dict.get("confidence_threshold", 0.45),
     )
+    kb_info = lookup_kb_for_prediction(
+        predicted_class=res_dict["predicted_class"],
+        model_score=res_dict["model_score"],
+        inference_status=res_dict["status"],
+    )
+
     response_record = {
         "prediction_id": prediction_id,
         "request_id": request_id,
@@ -391,6 +398,7 @@ async def predict_leaf_disease(
         "reviewed_at": None,
         "verification_notes": None,
         "evidence_fusion": fusion,
+        "knowledge_base": kb_info,
         "warnings": warnings,
         "error": None,
         "attribution": "Model: ixrbhii/potato-disease-convnext (CC BY 4.0, IXR / agritechixr). Author test accuracy (96.0% on 247 held-out images) is not AgriVyaan field accuracy.",

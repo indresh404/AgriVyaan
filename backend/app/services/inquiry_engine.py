@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from app.config import get_settings
 from app.db import DB
+from app.services.disease_kb import map_model_label
 from app.services.memory import write_memory
 
 OPEN_STATUSES = ("pending", "assigned", "in_progress", "awaiting_verification")
@@ -518,7 +519,9 @@ def generate_questions_for_inquiry(
     use_llm: bool = True,
 ) -> List[Dict[str, Any]]:
     """Generate 3-5 relevant checklist questions with dual-level farmer/operator explanations."""
-    templates = _select_question_templates(inquiry_type)
+    mapped_disease = map_model_label(closeup.get("predicted_class"))
+    disease_slug = mapped_disease.get("slug") if mapped_disease.get("status") == "matched" else None
+    templates = _select_question_templates(inquiry_type, disease_slug=disease_slug)
 
     # Build shared operator evidence snapshot from real stored inputs
     evidence_values: List[Dict[str, Any]] = [
@@ -747,8 +750,61 @@ def reassess_inquiry_evidence(
     }
 
 
-def _select_question_templates(inquiry_type: str) -> List[Dict[str, str]]:
+def _select_question_templates(
+    inquiry_type: str,
+    *,
+    disease_slug: Optional[str] = None,
+) -> List[Dict[str, str]]:
     bank = {
+        "eb_brown_spots": {
+            "key": "eb_brown_spots",
+            "question_text": "Are there brown-black spots on the leaves?",
+            "farmer_explanation": "AgriVyaan's camera check saw possible Early Blight in Zone {zone}. Checking for brown-black leaf spots helps confirm this.",
+            "operator_why": "TNAU Early Blight (Alternaria solani) symptom check: brown-black necrotic angular/oval leaf spots.",
+            "how_it_helps": "Verifies primary foliar lesion morphology for Early Blight.",
+        },
+        "eb_concentric_rings": {
+            "key": "eb_concentric_rings",
+            "question_text": "Do the spots have circular or concentric rings inside them?",
+            "farmer_explanation": "Ring-like patterns inside leaf spots are a key sign of Early Blight in Zone {zone}.",
+            "operator_why": "TNAU Early Blight diagnostic indicator: concentric rings within necrotic lesions.",
+            "how_it_helps": "Distinguishes Early Blight from general nutrient burn or Late Blight.",
+        },
+        "eb_merging_spots": {
+            "key": "eb_merging_spots",
+            "question_text": "Are multiple spots merging and spreading across the leaves?",
+            "farmer_explanation": "Checking if spots are joining together shows how fast the leaf stress is spreading in Zone {zone}.",
+            "operator_why": "TNAU Early Blight progression check: coalescing lesions spreading across foliage.",
+            "how_it_helps": "Assesses severity and foliar spread rate.",
+        },
+        "lb_water_soaked": {
+            "key": "lb_water_soaked",
+            "question_text": "Are there water-soaked spots on the leaves?",
+            "farmer_explanation": "AgriVyaan's camera check saw possible Late Blight in Zone {zone}. Wet-looking spots on leaves are an early sign.",
+            "operator_why": "TNAU Late Blight (Phytophthora infestans) symptom check: water-soaked foliar lesions.",
+            "how_it_helps": "Identifies early Late Blight lesion onset.",
+        },
+        "lb_dark_enlarging": {
+            "key": "lb_dark_enlarging",
+            "question_text": "Are the spots enlarging and turning dark brown or black?",
+            "farmer_explanation": "Late Blight spots can grow quickly and turn dark brown or black in Zone {zone}.",
+            "operator_why": "TNAU Late Blight progression check: lesions enlarging to purple-brown and black.",
+            "how_it_helps": "Tracks active lesion expansion.",
+        },
+        "lb_white_underside": {
+            "key": "lb_white_underside",
+            "question_text": "Is there white growth underneath the leaves?",
+            "farmer_explanation": "A white fuzzy layer on the underside of leaves is an important sign to check in Zone {zone}.",
+            "operator_why": "TNAU Late Blight indicator: white sporulating growth on abaxial leaf surface.",
+            "how_it_helps": "Distinguishes active oomycete sporulation from Early Blight.",
+        },
+        "lb_dark_stems": {
+            "key": "lb_dark_stems",
+            "question_text": "Are stems or leaf stalks showing dark lesions or breakage?",
+            "farmer_explanation": "Checking stems helps us know if the problem in Zone {zone} is affecting the whole plant.",
+            "operator_why": "TNAU Late Blight severity check: petiole, rachis, and stem infection causing collapse.",
+            "how_it_helps": "Evaluates systemic stem risk and urgency.",
+        },
         "leaf_yellowing": {
             "key": "leaf_yellowing",
             "question_text": "Have you noticed yellowing on the leaves in this area?",
@@ -793,7 +849,11 @@ def _select_question_templates(inquiry_type: str) -> List[Dict[str, str]]:
         },
     }
 
-    if inquiry_type == "low_model_confidence":
+    if disease_slug == "potato-early-blight":
+        keys = ["eb_brown_spots", "eb_concentric_rings", "eb_merging_spots", "nearby_comparison"]
+    elif disease_slug == "potato-late-blight":
+        keys = ["lb_water_soaked", "lb_dark_enlarging", "lb_white_underside", "lb_dark_stems"]
+    elif inquiry_type == "low_model_confidence":
         keys = ["leaf_spots_or_holes", "leaf_yellowing", "insects_or_pests", "nearby_comparison"]
     elif inquiry_type == "conflicting_evidence":
         keys = ["leaf_yellowing", "insects_or_pests", "water_reaching", "soil_dry_or_wet", "nearby_comparison"]

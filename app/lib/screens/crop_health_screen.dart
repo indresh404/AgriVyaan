@@ -10,13 +10,16 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
 
 import '../models/backend_models.dart';
+import '../models/field_explorer_models.dart';
 import '../models/models.dart';
 import '../services/app_shell_controller.dart';
 import '../services/api_service.dart';
 import '../services/app_state.dart';
 import '../services/sarvam_service.dart';
 import '../widgets/crop_field_map.dart';
+import 'field_explorer_screen.dart';
 import 'field_inquiries_screen.dart';
+import 'field_navigation_screen.dart';
 import 'stores_screen.dart';
 import '../widgets/ai_highlight_anchor.dart';
 
@@ -1295,6 +1298,8 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
                 const SizedBox(height: 12),
                 _buildFieldInquiriesCard(context, selected),
                 const SizedBox(height: 12),
+                _buildOfflineMapSpotsCard(context, selected),
+                const SizedBox(height: 12),
                 _buildSuggestionsCard(context, selected, appState),
                 const SizedBox(height: 12),
                 _buildDroneBookingHistoryCard(context, selected, appState),
@@ -1381,6 +1386,106 @@ class _CropHealthScreenState extends State<CropHealthScreen> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildOfflineMapSpotsCard(BuildContext context, CropField field) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.blue.shade100),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEFF6FF),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Icons.map_outlined, color: Color(0xFF1D4ED8), size: 22),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Offline Map & Spots',
+                      style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
+                    ),
+                    Text(
+                      'View highlighted spots and walk to them.',
+                      style: TextStyle(fontSize: 12, color: Colors.black54),
+                    ),
+                  ],
+                ),
+              ),
+              FilledButton.tonal(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const FieldExplorerScreen()),
+                  );
+                },
+                child: const Text('Open Map'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          FutureBuilder<Map<String, dynamic>>(
+            future: ApiService.getFieldInquiriesWithFallback(
+              fieldId: int.tryParse(field.id),
+              fieldName: field.name,
+            ),
+            builder: (context, snapshot) {
+              final items = (snapshot.data?['items'] as List? ?? const [])
+                  .whereType<Map>()
+                  .where((e) => e['latitude'] != null && e['longitude'] != null)
+                  .toList();
+              if (items.isEmpty) return const SizedBox.shrink();
+              return Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: items.take(4).map((item) {
+                  final zone = item['zone_id']?.toString() ?? 'Spot';
+                  final lat = (item['latitude'] as num).toDouble();
+                  final lon = (item['longitude'] as num).toDouble();
+                  final type = item['inquiry_type']?.toString() ?? '';
+                  final isWater = type.contains('growth');
+                  return ActionChip(
+                    avatar: Icon(
+                      isWater ? Icons.water_drop_outlined : Icons.bug_report_outlined,
+                      size: 16,
+                      color: const Color(0xFF1D4ED8),
+                    ),
+                    label: Text('Navigate Zone $zone'),
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => FieldNavigationScreen(
+                            targetName: 'Zone $zone',
+                            target: ExplorerLatLng(lat, lon),
+                            isArea: true,
+                            actionCategory: isWater ? 'water' : 'pest',
+                            arrivalAction: isWater
+                                ? 'Check water & soil moisture here.'
+                                : 'Check for pests or leaf spots here.',
+                          ),
+                        ),
+                      );
+                    },
+                  );
+                }).toList(),
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 

@@ -5,7 +5,6 @@ import 'package:speech_to_text/speech_to_text.dart' as stt;
 import '../models/field_inquiry.dart';
 import '../services/api_service.dart';
 import '../services/app_state.dart';
-import '../services/sarvam_service.dart';
 
 class InquiryVoiceAssistantSheet extends StatefulWidget {
   final InquiryDetail detail;
@@ -55,15 +54,16 @@ class _InquiryVoiceAssistantSheetState extends State<InquiryVoiceAssistantSheet>
   Future<void> _speakCurrent() async {
     if (_index >= _questions.length) return;
     final q = _questions[_index];
-    final lang = AppStateProvider.of(context).language;
+    final lang = AppStateProvider.of(context).currentLanguage;
+    final langCode = lang.contains('-') ? lang : '$lang-IN';
     setState(() {
       _speaking = true;
       _statusNote = null;
     });
     try {
-      final bytes = await SarvamService.speak(
-        'Zone ${widget.detail.inquiry.zoneId}. ${q.questionText}',
-        language: lang,
+      final bytes = await ApiService.speak(
+        text: 'Zone ${widget.detail.inquiry.zoneId}. ${q.questionText}',
+        languageCode: langCode,
       );
       if (!mounted) return;
       await _player.stop();

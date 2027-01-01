@@ -3,6 +3,9 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import 'package:url_launcher/url_launcher.dart';
+
+import '../models/disease_knowledge.dart';
 import '../models/field_explorer_models.dart';
 import '../models/field_inquiry.dart';
 import '../services/api_service.dart';
@@ -24,6 +27,8 @@ class _FieldInquiryDetailScreenState extends State<FieldInquiryDetailScreen> {
   bool _submitting = false;
   String? _error;
   InquiryDetail? _detail;
+  DiseaseKnowledge? _diseaseKb;
+  double? _aiConfidence;
 
   final Map<String, String> _selectedAnswers = {};
   final Map<String, TextEditingController> _noteControllers = {};
@@ -57,8 +62,23 @@ class _FieldInquiryDetailScreenState extends State<FieldInquiryDetailScreen> {
       for (final q in detail.questions) {
         _noteControllers.putIfAbsent(q.id, () => TextEditingController());
       }
+      DiseaseKnowledge? kb;
+      double? aiConf;
+      for (final ev in detail.evidence) {
+        if (ev.evidenceType == 'ai_prediction' && ev.currentValue != null) {
+          aiConf = ev.confidence;
+          final rawKb = await ApiService.getDiseaseByLabelWithFallback(ev.currentValue!);
+          if (rawKb != null) {
+            kb = DiseaseKnowledge.fromJson(rawKb);
+          }
+          break;
+        }
+      }
+      if (!mounted) return;
       setState(() {
         _detail = detail;
+        _diseaseKb = kb;
+        _aiConfidence = aiConf;
         _loading = false;
       });
     } catch (e) {
@@ -210,6 +230,10 @@ class _FieldInquiryDetailScreenState extends State<FieldInquiryDetailScreen> {
                       ],
                       _buildLocationCard(_detail!.inquiry, isOperator),
                       const SizedBox(height: 12),
+                      if (_diseaseKb != null) ...[
+                        _buildDiseaseKnowledgeCard(_diseaseKb!),
+                        const SizedBox(height: 12),
+                      ],
                       _buildChecklistCard(_detail!.questions, isOperator),
                       const SizedBox(height: 12),
                       _buildSecondaryAccordion(_detail!),
@@ -357,6 +381,77 @@ class _FieldInquiryDetailScreenState extends State<FieldInquiryDetailScreen> {
     );
   }
 
+  Widget _buildDiseaseKnowledgeCard(DiseaseKnowledge kb) {
+    final confStr = _aiConfidence != null ? '${(_aiConfidence! * 100).toStringAsFixed(0)}%' : 'Uncertain';
+    return _card(
+      borderColor: Colors.teal.shade200,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.menu_book_outlined, size: 18, color: Color(0xFF0F766E)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Possible ${kb.diseaseName} (${kb.scientificName})',
+                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                ),
+              ),
+              _chip('AI $confStr', Colors.teal.shade800),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(kb.shortDescription, style: TextStyle(fontSize: 12.5, color: Colors.grey.shade700)),
+          const SizedBox(height: 8),
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            title: const Text('Symptoms, Conditions & Management', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+            children: [
+              if (kb.symptoms.isNotEmpty) ...[
+                const Align(alignment: Alignment.centerLeft, child: Text('Symptoms', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
+                ...kb.symptoms.map((s) => Align(alignment: Alignment.centerLeft, child: Text('• $s', style: const TextStyle(fontSize: 12)))),
+                const SizedBox(height: 6),
+              ],
+              if (kb.favourableSummary.isNotEmpty) ...[
+                const Align(alignment: Alignment.centerLeft, child: Text('Favourable Conditions', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
+                Align(alignment: Alignment.centerLeft, child: Text(kb.favourableSummary, style: const TextStyle(fontSize: 12))),
+                Align(alignment: Alignment.centerLeft, child: Text(kb.favourableDisclaimer, style: TextStyle(fontSize: 11, color: Colors.grey.shade600))),
+                const SizedBox(height: 6),
+              ],
+              if (kb.prevention.isNotEmpty) ...[
+                const Align(alignment: Alignment.centerLeft, child: Text('Prevention & Non-Chemical Care', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
+                ...kb.prevention.map((p) => Align(alignment: Alignment.centerLeft, child: Text('• $p', style: const TextStyle(fontSize: 12)))),
+                ...kb.nonChemicalManagement.map((m) => Align(alignment: Alignment.centerLeft, child: Text('• $m', style: const TextStyle(fontSize: 12)))),
+                const SizedBox(height: 6),
+              ],
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(color: Colors.amber.shade50, borderRadius: BorderRadius.circular(8)),
+                child: Text(kb.chemicalMessage, style: TextStyle(fontSize: 11.5, color: Colors.amber.shade900, fontWeight: FontWeight.w600)),
+              ),
+              if (kb.sources.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () {
+                      final uri = Uri.tryParse(kb.sources.first.sourceUrl);
+                      if (uri != null) launchUrl(uri, mode: LaunchMode.externalApplication);
+                    },
+                    icon: const Icon(Icons.open_in_new, size: 14),
+                    label: Text('Source: ${kb.sources.first.organisation}', style: const TextStyle(fontSize: 12)),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildLocationCard(FieldInquiry inq, bool isOperator) {
     final hasCoords = inq.latitude != null && inq.longitude != null;
     return _card(
@@ -392,6 +487,10 @@ class _FieldInquiryDetailScreenState extends State<FieldInquiryDetailScreen> {
                       targetName: 'Zone ${inq.zoneId}',
                       target: ExplorerLatLng(inq.latitude!, inq.longitude!),
                       isArea: true,
+                      actionCategory: inq.inquiryType.contains('growth') ? 'water' : 'pest',
+                      arrivalAction: inq.inquiryType.contains('growth')
+                          ? 'Check water & soil moisture, then inspect leaves.'
+                          : 'Check for pests, leaf spots, or water stress.',
                     ),
                   ),
                 );

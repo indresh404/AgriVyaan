@@ -16,6 +16,8 @@ class FieldNavigationScreen extends StatefulWidget {
   final ExplorerLatLng target;
   final ExplorerField? field;
   final bool isArea;
+  final String? arrivalAction;
+  final String? actionCategory;
 
   const FieldNavigationScreen({
     super.key,
@@ -23,6 +25,8 @@ class FieldNavigationScreen extends StatefulWidget {
     required this.target,
     this.field,
     this.isArea = false,
+    this.arrivalAction,
+    this.actionCategory,
   });
 
   @override
@@ -342,6 +346,14 @@ class _FieldNavigationScreenState extends State<FieldNavigationScreen> {
                         ],
                       ),
                     ),
+                    if (widget.arrivalAction != null && widget.arrivalAction!.isNotEmpty) ...[
+                      const SizedBox(height: 14),
+                      _ArrivalActionCard(
+                        arrived: _arrived,
+                        actionText: widget.arrivalAction!,
+                        category: widget.actionCategory,
+                      ),
+                    ],
                     if (_error != null) ...[
                       const SizedBox(height: 16),
                       _InfoCard(
@@ -442,6 +454,82 @@ class _FieldNavigationScreenState extends State<FieldNavigationScreen> {
           ],
         ),
       );
+}
+
+class _ArrivalActionCard extends StatelessWidget {
+  final bool arrived;
+  final String actionText;
+  final String? category;
+
+  const _ArrivalActionCard({
+    required this.arrived,
+    required this.actionText,
+    this.category,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cat = (category ?? '').toLowerCase();
+    final icon = cat.contains('water')
+        ? Icons.water_drop_rounded
+        : cat.contains('pest')
+            ? Icons.bug_report_rounded
+            : cat.contains('disease')
+                ? Icons.eco_rounded
+                : Icons.fact_check_rounded;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: arrived ? const Color(0xFF14532D) : const Color(0xFF0F2942),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: arrived ? const Color(0xFF4ADE80) : const Color(0xFF38BDF8),
+          width: arrived ? 1.8 : 1.0,
+        ),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 22,
+            backgroundColor: arrived
+                ? const Color(0xFF22C55E).withValues(alpha: 0.25)
+                : const Color(0xFF38BDF8).withValues(alpha: 0.18),
+            child: Icon(
+              icon,
+              color: arrived ? const Color(0xFF86EFAC) : const Color(0xFF7DD3FC),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  arrived ? 'Arrived — Action Required' : 'Action on Arrival',
+                  style: TextStyle(
+                    color: arrived ? const Color(0xFF86EFAC) : const Color(0xFF7DD3FC),
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  actionText,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _InfoCard extends StatelessWidget {

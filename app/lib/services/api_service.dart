@@ -1285,6 +1285,201 @@ class ApiService {
         },
       ],
     };
+
+    _localInquiries['inq-c2-1003'] = {
+      'inquiry': {
+        'id': 'inq-c2-1003',
+        'field_id': fid,
+        'field_name': 'East Terrace Block',
+        'crop_name': 'Potato',
+        'zone_id': 'C2',
+        'inquiry_type': 'low_model_confidence',
+        'title': 'Possible Late Blight check in Zone C2',
+        'description': 'Close-up leaf check flagged possible Late Blight below confidence threshold.',
+        'trigger_reason': 'Close-up model predicted Late Blight (44%) in Zone C2; ground symptom verification needed.',
+        'priority': 'high',
+        'priority_explanation': {
+          'summary': "Priority 'high' (score 0.71) due to Late Blight symptom risk.",
+        },
+        'status': 'in_progress',
+        'latitude': 25.95240,
+        'longitude': 82.18580,
+        'location_accuracy': 4.0,
+        'location_source': 'drone_gps',
+        'has_location': true,
+        'human_inspection_required': true,
+        'is_demo': false,
+        'created_at': t1,
+        'updated_at': t2,
+        'reasoning_trace': [
+          {
+            'step': 1,
+            'stage': 'Aerial analysis',
+            'status': 'completed',
+            'detail': 'Zone C2 anomaly score 0.66.',
+            'source': 'stage1_aerial_vision',
+            'timestamp': t1,
+          },
+          {
+            'step': 2,
+            'stage': 'Close-up analysis',
+            'status': 'uncertain',
+            'detail': 'Late Blight predicted at 44.0% confidence.',
+            'source': 'ixrbhii/potato-disease-convnext',
+            'timestamp': t1,
+          },
+        ],
+      },
+      'evidence': [
+        {
+          'id': 'ev-c2-1',
+          'evidence_type': 'ai_prediction',
+          'metric_name': 'Close-up disease classifier',
+          'current_value': 'Late Blight',
+          'confidence': 0.44,
+          'data_source': 'ixrbhii/potato-disease-convnext',
+          'observed_at': t1,
+          'evidence_summary': 'Predicted Late Blight at 44.0% confidence (uncertain).',
+        },
+      ],
+      'questions': [
+        {
+          'id': 'q-c2-1',
+          'question_key': 'lb_water_soaked',
+          'question_text': 'Are there water-soaked spots on the leaves?',
+          'question_order': 1,
+          'farmer_explanation': 'Wet-looking spots on leaves are an early sign of Late Blight in Zone C2.',
+          'operator_explanation': {
+            'why_generated': 'TNAU Late Blight water-soaked lesion check.',
+            'evidence_values': [
+              {'label': 'Close-up model', 'value': 'Late Blight (44%)', 'origin': 'model_predicted', 'source': 'ConvNeXt-Small'},
+            ],
+          },
+          'answer_options': ['Yes', 'No', 'Not sure', 'Not applicable'],
+        },
+        {
+          'id': 'q-c2-2',
+          'question_key': 'lb_white_underside',
+          'question_text': 'Is there white growth underneath the leaves?',
+          'question_order': 2,
+          'farmer_explanation': 'White fuzzy growth under leaves is an important sign to check in Zone C2.',
+          'operator_explanation': {
+            'why_generated': 'TNAU Late Blight abaxial sporulation check.',
+            'evidence_values': [],
+          },
+          'answer_options': ['Yes', 'No', 'Not sure', 'Not applicable'],
+        },
+      ],
+      'response_comparison': [
+        {
+          'question_id': 'q-c2-1',
+          'question_text': 'Are there water-soaked spots on the leaves?',
+          'farmer_response': null,
+          'operator_response': null,
+          'has_conflict': false,
+        },
+        {
+          'question_id': 'q-c2-2',
+          'question_text': 'Is there white growth underneath the leaves?',
+          'farmer_response': null,
+          'operator_response': null,
+          'has_conflict': false,
+        },
+      ],
+      'attachments': [],
+      'timeline': [
+        {
+          'id': 'aud-c2-1',
+          'actor_role': 'ai',
+          'action_type': 'inquiry_created',
+          'event_source': 'ai',
+          'reason': 'Low-confidence Late Blight prediction in Zone C2.',
+          'created_at': t1,
+        },
+      ],
+    };
+
+    _localInquiries['inq-d1-1004'] = {
+      'inquiry': {
+        'id': 'inq-d1-1004',
+        'field_id': fid,
+        'field_name': 'Riverbend Potato Plot',
+        'crop_name': 'Potato',
+        'zone_id': 'D1',
+        'inquiry_type': 'recurring_anomaly',
+        'title': 'Recurring canopy stress in Zone D1',
+        'description': 'Zone D1 showed unusual canopy weakness across two consecutive scans.',
+        'trigger_reason': 'Recurring anomaly observed in Zone D1 across multiple measured scans.',
+        'priority': 'normal',
+        'priority_explanation': {'summary': "Priority 'normal' (score 0.48) from recurring scan pattern."},
+        'status': 'resolved',
+        'latitude': 25.94980,
+        'longitude': 82.18290,
+        'location_accuracy': 6.5,
+        'location_source': 'drone_gps',
+        'has_location': true,
+        'human_inspection_required': false,
+        'is_demo': false,
+        'created_at': t1,
+        'updated_at': t2,
+        'reasoning_trace': [
+          {
+            'step': 1,
+            'stage': 'Historical analysis',
+            'status': 'completed',
+            'detail': '2 prior measured scans flagged Zone D1.',
+            'source': 'crop_memory',
+            'timestamp': t1,
+          },
+        ],
+      },
+      'evidence': [],
+      'questions': [
+        {
+          'id': 'q-d1-1',
+          'question_key': 'nearby_comparison',
+          'question_text': 'Is the crop growing normally in nearby areas around this zone?',
+          'question_order': 1,
+          'farmer_explanation': 'Comparing Zone D1 with nearby plants shows if the issue is spreading.',
+          'operator_explanation': {'why_generated': 'Spatial boundary check.', 'evidence_values': []},
+          'answer_options': ['Yes', 'No', 'Not sure', 'Not applicable'],
+        },
+      ],
+      'response_comparison': [
+        {
+          'question_id': 'q-d1-1',
+          'question_text': 'Is the crop growing normally in nearby areas around this zone?',
+          'farmer_response': {
+            'id': 'r-d1-1f',
+            'question_id': 'q-d1-1',
+            'submitted_by': 'farmer-1',
+            'submitted_by_role': 'farmer',
+            'selected_answer': 'Yes',
+            'submitted_at': t2,
+          },
+          'operator_response': {
+            'id': 'r-d1-1o',
+            'question_id': 'q-d1-1',
+            'submitted_by': 'operator-1',
+            'submitted_by_role': 'operator',
+            'selected_answer': 'Yes',
+            'submitted_at': t2,
+          },
+          'has_conflict': false,
+        },
+      ],
+      'attachments': [],
+      'timeline': [
+        {
+          'id': 'aud-d1-1',
+          'actor_role': 'operator',
+          'action_type': 'inquiry_resolved',
+          'event_source': 'operator',
+          'reason': 'Localized drainage cleared and verified.',
+          'created_at': t2,
+        },
+      ],
+    };
   }
 
   static Future<Map<String, dynamic>> getFieldInquiriesWithFallback({
@@ -1447,5 +1642,111 @@ class ApiService {
       return {'inquiry': inq};
     }
     return updateInquiryStatus(inquiryId, status, reason: reason);
+  }
+
+  // ---------- Potato Disease Knowledge Base ----------
+  static final Map<String, Map<String, dynamic>> _fallbackDiseaseKb = {
+    'potato-early-blight': {
+      'id': 'kb-potato-early-blight',
+      'crop_name': 'Potato',
+      'disease_name': 'Early Blight',
+      'slug': 'potato-early-blight',
+      'scientific_name': 'Alternaria solani',
+      'short_description': 'Brown-black angular or oval leaf spots with concentric rings.',
+      'symptoms': [
+        {'text': 'Brown-black necrotic spots on leaves.'},
+        {'text': 'Angular or oval lesions with concentric rings.'},
+        {'text': 'Multiple spots may merge across leaves.'},
+      ],
+      'favourable_conditions': {
+        'weather_summary': 'Dry and warm weather (25–30°C) with intermittent rainfall.',
+        'disclaimer': 'These conditions can favour disease development. They do not confirm that the disease is present.',
+      },
+      'prevention': [
+        {'text': 'Use disease-free seed tubers.'},
+        {'text': 'Remove and destroy infected plant debris.'},
+      ],
+      'non_chemical_management': [
+        {'text': 'Field sanitation and balanced crop nutrition.'},
+        {'text': 'Variety Kufri Sindhuri (TNAU reference; verify regionally).'},
+      ],
+      'chemical_guidance_status': 'unavailable',
+      'chemical_guidance_message':
+          'Chemical recommendations are currently unavailable. Please consult an authorised agricultural expert.',
+      'verification_status': 'needs_review',
+      'last_reviewed_at': '2026-12-31',
+      'sources': [
+        {
+          'organisation': 'Tamil Nadu Agricultural University (TNAU)',
+          'source_title': 'Crop Protection :: Diseases of Potato',
+          'source_url': 'https://agritech.tnau.ac.in/crop_protection/potato/potato_1.html',
+          'reliability_status': 'source_reported',
+        }
+      ],
+    },
+    'potato-late-blight': {
+      'id': 'kb-potato-late-blight',
+      'crop_name': 'Potato',
+      'disease_name': 'Late Blight',
+      'slug': 'potato-late-blight',
+      'scientific_name': 'Phytophthora infestans',
+      'short_description': 'Water-soaked leaf spots turning dark brown/black with possible white underside growth.',
+      'symptoms': [
+        {'text': 'Water-soaked spots on leaves turning purple-brown or black.'},
+        {'text': 'White growth may appear on the underside of leaves.'},
+        {'text': 'Infection may spread to petioles and stems.'},
+      ],
+      'favourable_conditions': {
+        'weather_summary': 'Cloudiness, rainfall, >90% relative humidity, 10–25°C (night ~10°C).',
+        'disclaimer': 'These conditions can favour disease development. They do not confirm that the disease is present.',
+      },
+      'prevention': [
+        {'text': 'Use disease-free planting material.'},
+        {'text': 'Avoid tuber injuries during harvesting and do not store infected tubers.'},
+      ],
+      'non_chemical_management': [
+        {'text': 'Use certified disease-free seed and rogue volunteer plants.'},
+        {'text': 'Avoid harvesting in wet conditions.'},
+      ],
+      'chemical_guidance_status': 'unavailable',
+      'chemical_guidance_message':
+          'Chemical recommendations are currently unavailable. Please consult an authorised agricultural expert.',
+      'verification_status': 'needs_review',
+      'last_reviewed_at': '2026-12-31',
+      'sources': [
+        {
+          'organisation': 'Tamil Nadu Agricultural University (TNAU)',
+          'source_title': 'Crop Protection :: Diseases of Potato',
+          'source_url': 'https://agritech.tnau.ac.in/crop_protection/potato/potato_1.html',
+          'reliability_status': 'source_reported',
+        }
+      ],
+    },
+  };
+
+  static Future<Map<String, dynamic>?> getDiseaseByLabelWithFallback(String label) async {
+    final norm = label.trim().toLowerCase().replaceAll('_', ' ');
+    if (norm == 'healthy' || norm.isEmpty) return null;
+    try {
+      final raw = await get('/disease-kb/diseases/by-label/${Uri.encodeComponent(label)}');
+      final m = Map<String, dynamic>.from(asMap(raw));
+      if (m['disease'] is Map) return Map<String, dynamic>.from(m['disease'] as Map);
+      return null;
+    } catch (_) {
+      if (norm.contains('early')) return _fallbackDiseaseKb['potato-early-blight'];
+      if (norm.contains('late')) return _fallbackDiseaseKb['potato-late-blight'];
+      return null;
+    }
+  }
+
+  static Future<List<Map<String, dynamic>>> getPotatoDiseasesWithFallback() async {
+    try {
+      final raw = await get('/disease-kb/diseases');
+      final items = asMap(raw)['items'] as List? ?? const [];
+      if (items.isNotEmpty) {
+        return items.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+      }
+    } catch (_) {}
+    return _fallbackDiseaseKb.values.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 }

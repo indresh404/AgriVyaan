@@ -1058,9 +1058,32 @@ export default function Slide120AiEngine({ active, step, reducedMotion, t }: Sli
         </div>
       )}
 
+      <div
+        style={{
+          padding: '8px 12px',
+          borderRadius: 10,
+          background: 'rgba(16, 185, 129, 0.08)',
+          border: '1px solid rgba(16, 185, 129, 0.35)',
+          fontSize: '0.73rem',
+          color: 'var(--text)',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 10,
+          flexWrap: 'wrap',
+        }}
+      >
+        <span>
+          <b>Potato Disease Knowledge Base:</b> Early Blight (<i>Alternaria solani</i>) &amp; Late Blight (<i>Phytophthora infestans</i>) — TNAU-grounded symptoms, favourable conditions &amp; non-chemical care.
+        </span>
+        <span style={{ color: 'var(--warn)', fontWeight: 700 }}>
+          AI Prediction → KB Lookup → Field Inquiry · Chemical guidance gated on CIBRC/CPRI verification
+        </span>
+      </div>
+
       <SourceFooter
         sources={meta.sources}
-        extraNote="Slide 6.5: UAV 2022 test split (n=908), lesion-gated Stage 2 verification, and NADAMS / Reservoir / Bhuvan agricultural disaster integration."
+        extraNote="Slide 6.5: UAV 2022 test split (n=908), lesion-gated Stage 2 verification, Potato Disease Knowledge Base (TNAU), and NADAMS / Reservoir / Bhuvan integration."
       />
     </div>
   );
