@@ -33,8 +33,8 @@ class Settings(BaseSettings):
 
     # --- Auth (required unless running health check only) ---
     jwt_secret: str = Field(alias="JWT_SECRET")
-    jwt_access_minutes: int = Field(default=60, alias="JWT_ACCESS_MINUTES")
-    jwt_refresh_days: int = Field(default=30, alias="JWT_REFRESH_DAYS")
+    jwt_access_minutes: int = Field(default=43200, alias="JWT_ACCESS_MINUTES")
+    jwt_refresh_days: int = Field(default=180, alias="JWT_REFRESH_DAYS")
     otp_provider: str = Field(default="none", alias="OTP_PROVIDER")  # none|twilio|supabase
 
     # --- Supabase (server-side only) ---

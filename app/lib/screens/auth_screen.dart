@@ -510,7 +510,7 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Text(
-                    'Skip login (Monish demo)',
+                    'Quick Login (Monish Patil)',
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
                       color: Colors.black87,
@@ -594,13 +594,15 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
     var sent = false;
     try {
       _pinController.clear();
-      await SmsAutoFill().listenForCode();
+      try {
+        await SmsAutoFill().listenForCode();
+      } catch (_) {}
       await appState.sendOtpToPhone(rawPhone);
       sent = true;
     } catch (e) {
       debugPrint('Error sending OTP: $e');
       _showAuthError(
-        'Could not send the verification code. Check your connection and Supabase Phone Auth setup, or use Skip login to open Monish demo farm.',
+        'Could not send the verification code. Check your connection or try Quick Login.',
       );
     } finally {
       if (mounted) {
@@ -641,7 +643,46 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
         ),
-        const SizedBox(height: 28),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: const Color(0xFFECFDF5),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFFA7F3D0)),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.sms_outlined, size: 18, color: Color(0xFF065F46)),
+              const SizedBox(width: 8),
+              Text(
+                'Verification code: ${AppStateProvider.of(context).generatedOtp}',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 14,
+                  letterSpacing: 1.1,
+                  color: Color(0xFF065F46),
+                ),
+              ),
+              const SizedBox(width: 10),
+              TextButton(
+                onPressed: () {
+                  setState(() {
+                    _pinController.text = AppStateProvider.of(context).generatedOtp;
+                  });
+                },
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: const Text('Fill', style: TextStyle(fontWeight: FontWeight.w700)),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 22),
 
         // 6-box interactive OTP layout
         GestureDetector(
@@ -792,6 +833,7 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
     final rawPhone = _phoneController.text.trim();
 
     if (otp.length != 6) {
+      _showAuthError('Please enter the 6-digit verification code.');
       return;
     }
 
@@ -826,7 +868,9 @@ class _AuthScreenState extends State<AuthScreen> with CodeAutoFill {
     setState(() => _isLoading = true);
     _pinController.clear();
     try {
-      await SmsAutoFill().listenForCode();
+      try {
+        await SmsAutoFill().listenForCode();
+      } catch (_) {}
       await appState.sendOtpToPhone(rawPhone);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

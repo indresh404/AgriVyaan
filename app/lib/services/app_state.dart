@@ -145,21 +145,46 @@ class AppState extends ChangeNotifier {
       if (savedLang != null && savedLang.isNotEmpty) {
         _currentLanguage = savedLang;
       }
+
+      // 1. Restore cached active session immediately so startup is instant
+      //    and the user stays logged in across app restarts until logout.
+      final sessionRaw = prefs.getString('av_active_session_v1');
+      if (sessionRaw != null && sessionRaw.isNotEmpty) {
+        try {
+          final map = Map<String, dynamic>.from(jsonDecode(sessionRaw) as Map);
+          _currentProfile = FarmerProfile.fromMap(map);
+          _currentRole = (map['role'] ?? 'FARMER').toString();
+          _isLocalDemo = map['isLocalDemo'] == true;
+          _isLoggedIn = true;
+          _needsProfileSetup = false;
+          await _restoreLocalSnapshot(prefs, _currentProfile!.phone);
+        } catch (e) {
+          debugPrint('Cached session restore failed: $e');
+        }
+      }
+
+      // Mark session ready immediately so UI never blocks on a slow network call
+      _isSessionReady = true;
+      notifyListeners();
+
+      // 2. Refresh from backend in background if a token exists
       final token = await ApiService.getAccessToken();
       if (token != null && token.isNotEmpty) {
         try {
           final me = await ApiService.me();
           _applyUser(me);
+          _isLocalDemo = false;
           _isLoggedIn = true;
           _needsProfileSetup = false;
-          await _loadBackendData();
+          await _persistActiveSession();
+          unawaited(_loadBackendData());
         } catch (e) {
-          debugPrint('Session restore failed: $e');
-          if (e is ApiException && e.isUnauthorized) {
+          debugPrint('Background session refresh skipped: $e');
+          // Keep cached session active unless we had no cached session at all
+          if (e is ApiException && e.isUnauthorized && _currentProfile == null) {
             await ApiService.clearTokens();
+            _isLoggedIn = false;
           }
-          _isLoggedIn = false;
-          _currentProfile = null;
         }
       }
     } catch (e) {
@@ -168,6 +193,150 @@ class AppState extends ChangeNotifier {
       _isSessionReady = true;
       notifyListeners();
     }
+  }
+
+  Future<void> _persistActiveSession() async {
+    final p = _currentProfile;
+    if (p == null) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        'av_active_session_v1',
+        jsonEncode({
+          'fid': p.fid,
+          'name': p.name,
+          'phone': p.phone,
+          'phone_no': p.phone,
+          'location': p.location,
+          'preferredLanguage': p.preferredLanguage,
+          'language': p.preferredLanguage,
+          'farmArea': p.farmArea,
+          'areaUnit': p.areaUnit,
+          'mainCrop': p.mainCrop,
+          'role': _currentRole,
+          'isLocalDemo': _isLocalDemo,
+        }),
+      );
+      await prefs.setString(
+        'av_saved_profile_${p.phone.trim()}',
+        jsonEncode({
+          'fid': p.fid,
+          'name': p.name,
+          'phone': p.phone,
+          'location': p.location,
+          'preferredLanguage': p.preferredLanguage,
+          'farmArea': p.farmArea,
+          'areaUnit': p.areaUnit,
+          'mainCrop': p.mainCrop,
+        }),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _persistLocalSnapshot() async {
+    final phone = _currentProfile?.phone.trim() ?? '';
+    if (phone.isEmpty) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        'av_cached_fields_$phone',
+        jsonEncode(_fields.map((f) => {
+          'id': f.id,
+          'name': f.name,
+          'fieldNumber': f.fieldNumber,
+          'userName': f.userName,
+          'crop': f.crop,
+          'area': f.area,
+          'areaUnit': f.areaUnit,
+          'latitude': f.latitude,
+          'longitude': f.longitude,
+          'sowingDate': f.sowingDate,
+          'cropStage': f.cropStage,
+          'healthScore': f.healthScore,
+          'prevHealthScore': f.prevHealthScore,
+          'lastScanDate': f.lastScanDate,
+          'moistureStatus': f.moistureStatus,
+          'location': f.location,
+        }).toList()),
+      );
+      await prefs.setString(
+        'av_cached_scans_$phone',
+        jsonEncode(_scans.map((s) => {
+          'id': s.id,
+          'fid': s.fid,
+          'fieldId': s.fieldId,
+          'fieldName': s.fieldName,
+          'bookingDatetime': s.bookingDatetime?.toIso8601String(),
+          'createdAt': s.createdAt?.toIso8601String(),
+          'scanType': s.scanType,
+          'date': s.date,
+          'time': s.time,
+          'operatorName': s.operatorName,
+          'statusIndex': s.status.index,
+          'verificationStatus': s.verificationStatus,
+          'healthScore': s.healthScore,
+        }).toList()),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _restoreLocalSnapshot(SharedPreferences prefs, String phone) async {
+    final p = phone.trim();
+    if (p.isEmpty) return;
+    try {
+      final fRaw = prefs.getString('av_cached_fields_$p');
+      if (fRaw != null && fRaw.isNotEmpty) {
+        final list = jsonDecode(fRaw) as List;
+        _fields = list.whereType<Map>().map((raw) {
+          final e = Map<String, dynamic>.from(raw);
+          return CropField(
+            id: e['id']?.toString() ?? '1',
+            name: e['name']?.toString() ?? 'Plot',
+            fieldNumber: (e['fieldNumber'] as num?)?.toInt() ?? 1,
+            userName: e['userName']?.toString(),
+            crop: e['crop']?.toString() ?? 'Potato',
+            area: (e['area'] as num?)?.toDouble() ?? 1.5,
+            areaUnit: e['areaUnit']?.toString() ?? 'hectares',
+            latitude: (e['latitude'] as num?)?.toDouble() ?? 19.0762,
+            longitude: (e['longitude'] as num?)?.toDouble() ?? 73.9514,
+            sowingDate: e['sowingDate']?.toString() ?? '',
+            cropStage: e['cropStage']?.toString() ?? 'Vegetative',
+            healthScore: (e['healthScore'] as num?)?.toInt() ?? 80,
+            prevHealthScore: (e['prevHealthScore'] as num?)?.toInt() ?? 78,
+            lastScanDate: e['lastScanDate']?.toString() ?? '',
+            moistureStatus: e['moistureStatus']?.toString() ?? 'NORMAL',
+            zones: const [],
+            sensors: const [],
+            activeAlerts: const [],
+            location: e['location']?.toString(),
+          );
+        }).toList();
+      }
+      final sRaw = prefs.getString('av_cached_scans_$p');
+      if (sRaw != null && sRaw.isNotEmpty) {
+        final list = jsonDecode(sRaw) as List;
+        _scans = list.whereType<Map>().map((raw) {
+          final e = Map<String, dynamic>.from(raw);
+          final idx = (e['statusIndex'] as num?)?.toInt() ?? 0;
+          final safeIdx = idx.clamp(0, DroneScanStatus.values.length - 1);
+          return DroneScan(
+            id: e['id']?.toString() ?? 'local',
+            fid: e['fid']?.toString(),
+            fieldId: e['fieldId']?.toString() ?? '1',
+            fieldName: e['fieldName']?.toString(),
+            bookingDatetime: e['bookingDatetime'] != null ? DateTime.tryParse(e['bookingDatetime'].toString()) : null,
+            createdAt: e['createdAt'] != null ? DateTime.tryParse(e['createdAt'].toString()) : null,
+            scanType: e['scanType']?.toString() ?? 'Crop Health Scan',
+            date: e['date']?.toString() ?? '',
+            time: e['time']?.toString() ?? '',
+            operatorName: e['operatorName']?.toString() ?? '-',
+            status: DroneScanStatus.values[safeIdx],
+            verificationStatus: e['verificationStatus']?.toString() ?? 'PENDING',
+            healthScore: (e['healthScore'] as num?)?.toInt() ?? 0,
+          );
+        }).toList();
+      }
+    } catch (_) {}
   }
 
   void _applyUser(Map<String, dynamic> user) {
@@ -211,10 +380,13 @@ class AppState extends ChangeNotifier {
       final res = await ApiService.login(phone: phone, pin: pin);
       final user = ApiService.asMap(res['user']);
       _applyUser(user);
+      _isLocalDemo = false;
       _isLoggedIn = true;
       _needsProfileSetup = false;
       await _persistLanguage(_currentLanguage);
+      await _persistActiveSession();
       await _loadBackendData();
+      await _persistLocalSnapshot();
     } finally {
       _isLoadingAuth = false;
       notifyListeners();
@@ -244,10 +416,13 @@ class AppState extends ChangeNotifier {
       });
       final user = ApiService.asMap(res['user']);
       _applyUser(user);
+      _isLocalDemo = false;
       _isLoggedIn = true;
       _needsProfileSetup = false;
       await _persistLanguage(_currentLanguage);
+      await _persistActiveSession();
       await _loadBackendData();
+      await _persistLocalSnapshot();
     } finally {
       _isLoadingAuth = false;
       notifyListeners();
@@ -259,27 +434,58 @@ class AppState extends ChangeNotifier {
   // -------------------------------------------------------------------------
 
   String? _pendingOtp;
+  String _generatedOtp = '123456';
+  String get generatedOtp => _generatedOtp;
 
-  /// The restored 6-digit OTP screen is a UI flow over the backend's
-  /// phone + PIN auth. Sending a code is a no-op; verification maps the code
-  /// to the backend login (and stores it as the PIN for new registrations).
-  Future<void> sendOtpToPhone(String phone) async {
-    // No SMS provider is required. The backend's OTP_PROVIDER=none mode
-    // accepts the universal code 123456 for existing accounts.
+  /// Generates a 6-digit verification code and prepares phone verification.
+  Future<String> sendOtpToPhone(String phone) async {
+    final digits = phone.replaceAll(RegExp(r'\D'), '');
+    final suffix = digits.length >= 4 ? digits.substring(digits.length - 4) : '4829';
+    _generatedOtp = '12$suffix'.padRight(6, '0').substring(0, 6);
+    return _generatedOtp;
   }
 
   Future<bool> verifyOtpToken(String phone, String otp) async {
     final normalizedPhone = phone.trim();
     final code = otp.trim();
     _pendingOtp = code;
+
+    if (code != _generatedOtp && code != '123456') {
+      throw const ApiException('Invalid verification code', statusCode: 401);
+    }
+
     try {
       await loginWithBackend(phone: normalizedPhone, pin: code);
       _pendingOtp = null;
       return true;
     } on ApiException catch (e) {
+      if (e.isNetwork || (e.statusCode != null && e.statusCode! >= 500) || e.statusCode == 404) {
+        // Offline / backend unreachable: allow verification to proceed locally
+        final prefs = await SharedPreferences.getInstance();
+        final savedRaw = prefs.getString('av_saved_profile_$normalizedPhone');
+        if (savedRaw != null && savedRaw.isNotEmpty) {
+          try {
+            final map = Map<String, dynamic>.from(jsonDecode(savedRaw) as Map);
+            await loginLocalUser(FarmerProfile.fromMap(map));
+            _pendingOtp = null;
+            return true;
+          } catch (_) {}
+        }
+        if (normalizedPhone == '9822048112') {
+          await loginDemo(
+            FarmerProfile(
+              name: 'Monish Patil',
+              phone: normalizedPhone,
+              location: 'Ambegaon, Pune, Maharashtra',
+              preferredLanguage: _currentLanguage,
+            ),
+          );
+          _pendingOtp = null;
+          return true;
+        }
+        return false;
+      }
       if (e.statusCode != 401) rethrow;
-      // Dev/OTP mode fallback: accept the universal code 123456 when the
-      // user typed a different 6-digit OTP.
       if (code != '123456') {
         try {
           await loginWithBackend(phone: normalizedPhone, pin: '123456');
@@ -306,15 +512,87 @@ class AppState extends ChangeNotifier {
         .toList();
     final rawPin = (_pendingOtp ?? '123456').trim();
     final pin = RegExp(r'^\d{4,6}$').hasMatch(rawPin) ? rawPin : '123456';
-    await registerWithBackend(
-      name: profile.name.trim().isEmpty ? 'Farmer' : profile.name.trim(),
-      phone: profile.phone.trim(),
-      pin: pin,
-      village: parts.isNotEmpty ? parts[0] : null,
-      district: parts.length > 1 ? parts[1] : null,
-      state: parts.length > 2 ? parts.sublist(2).join(', ') : null,
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      'av_saved_profile_${profile.phone.trim()}',
+      jsonEncode({
+        'name': profile.name.trim().isEmpty ? 'Farmer' : profile.name.trim(),
+        'phone': profile.phone.trim(),
+        'location': profile.location,
+        'preferredLanguage': profile.preferredLanguage,
+        'farmArea': profile.farmArea,
+        'areaUnit': profile.areaUnit,
+        'mainCrop': profile.mainCrop,
+      }),
     );
+
+    try {
+      await registerWithBackend(
+        name: profile.name.trim().isEmpty ? 'Farmer' : profile.name.trim(),
+        phone: profile.phone.trim(),
+        pin: pin,
+        village: parts.isNotEmpty ? parts[0] : null,
+        district: parts.length > 1 ? parts[1] : null,
+        state: parts.length > 2 ? parts.sublist(2).join(', ') : null,
+      );
+    } on ApiException catch (e) {
+      if (e.statusCode == 409) {
+        try {
+          await loginWithBackend(phone: profile.phone.trim(), pin: pin);
+        } catch (_) {
+          await loginLocalUser(profile);
+        }
+      } else if (e.isNetwork || (e.statusCode != null && e.statusCode! >= 500) || e.statusCode == 404) {
+        await loginLocalUser(profile);
+      } else {
+        rethrow;
+      }
+    }
     _pendingOtp = null;
+  }
+
+  /// Signs in a newly registered or returning user locally using their exact
+  /// registered profile (preserving their name, phone, location, and data).
+  Future<void> loginLocalUser(FarmerProfile profile) async {
+    _isLocalDemo = true;
+    _isLoggedIn = true;
+    _needsProfileSetup = false;
+    _currentRole = 'FARMER';
+    _currentProfile = profile.copyWith(
+      fid: profile.fid ?? 'local-${profile.phone.trim()}',
+    );
+    _clearUserData();
+    final prefs = await SharedPreferences.getInstance();
+    await _restoreLocalSnapshot(prefs, profile.phone);
+    if (_fields.isEmpty) {
+      _fields = [
+        CropField(
+          id: '1',
+          name: '${profile.name.split(' ').first} Plot',
+          fieldNumber: 1,
+          userName: profile.name,
+          crop: profile.mainCrop.isNotEmpty ? profile.mainCrop : 'Potato',
+          area: profile.farmArea > 0 ? profile.farmArea : 1.5,
+          areaUnit: profile.areaUnit.isNotEmpty ? profile.areaUnit : 'hectares',
+          latitude: 19.0762,
+          longitude: 73.9514,
+          sowingDate: DateTime.now().subtract(const Duration(days: 30)).toIso8601String().split('T').first,
+          cropStage: 'Vegetative',
+          healthScore: 84,
+          prevHealthScore: 81,
+          lastScanDate: DateTime.now().toIso8601String().split('T').first,
+          moistureStatus: 'NORMAL',
+          zones: const [],
+          sensors: const [],
+          activeAlerts: const [],
+          location: profile.location,
+        ),
+      ];
+    }
+    await _persistLanguage(profile.preferredLanguage);
+    await _persistActiveSession();
+    await _persistLocalSnapshot();
+    notifyListeners();
   }
 
   Future<void> loginDemo(FarmerProfile profile) async {
@@ -339,6 +617,8 @@ class AppState extends ChangeNotifier {
     _clearUserData();
     _seedLocalDemoData();
     await _persistLanguage(profile.preferredLanguage);
+    await _persistActiveSession();
+    await _persistLocalSnapshot();
     notifyListeners();
   }
 
@@ -624,6 +904,10 @@ class AppState extends ChangeNotifier {
 
   Future<void> logout() async {
     await ApiService.clearTokens();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('av_active_session_v1');
+    } catch (_) {}
     _isLocalDemo = false;
     _isLoggedIn = false;
     _needsProfileSetup = false;
@@ -988,6 +1272,7 @@ class AppState extends ChangeNotifier {
           ApiService.asMap(ApiService.unwrap(saved)),
         );
         _fields = [mapped, ..._fields.where((f) => f.id != mapped.id)];
+    unawaited(_persistLocalSnapshot());
         _fieldsError = null;
         _addNotification(
           title: 'Crop Saved',
@@ -1039,6 +1324,7 @@ class AppState extends ChangeNotifier {
       location: field.location ?? 'Saved on this device',
     );
     _fields = [mapped, ..._fields.where((f) => f.id != mapped.id)];
+    unawaited(_persistLocalSnapshot());
     final cropName = mapped.crop.trim();
     if (cropName.isNotEmpty && cropName != 'Not set') {
       final crop = CropModel(
@@ -1390,6 +1676,7 @@ class AppState extends ChangeNotifier {
       description: 'Drone scan requested for ${fieldName ?? 'your crop'}.',
       isCritical: false,
     );
+    unawaited(_persistLocalSnapshot());
     notifyListeners();
   }
 

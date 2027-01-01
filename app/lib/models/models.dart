@@ -12,12 +12,12 @@ class FarmerProfile {
   FarmerProfile({
     required this.name,
     required this.phone,
-    required this.email,
+    this.email = '',
     required this.preferredLanguage,
     required this.location,
-    required this.farmArea,
-    required this.areaUnit,
-    required this.mainCrop,
+    this.farmArea = 1.8,
+    this.areaUnit = 'hectares',
+    this.mainCrop = 'Potato',
     this.fid,
   });
 
